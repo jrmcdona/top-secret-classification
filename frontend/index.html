@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dragnet most wanted</title>
+<meta name="claude:search" content="A fictional manhunt site styled as a dark film thriller. Twenty invented fugitives stare out of near darkness in realistic 3D portraits. Search the wall of faces, open a dossier, follow each trail on a black map of the United States, and send a practice tip by phone call, text chat or web form. Neo-noir and tech-noir: black, cold teal and red, with rain, film grain and an optional low drone. The public front end of a multi-agent simulation called Dragnet.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#050606;--pan:#0c0e0f;--ink:#dcd9d2;--dim:#959a98;--line:#262a2b;--red:#e2332f;--teal:#6fb3bf;--blood:#8f1215}
+*{box-sizing:border-box;min-width:0}html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ol,ul{margin:0;padding:0}h1,h2,h3,.cd{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:500;line-height:1}h2{font-size:clamp(34px,5vw,58px);font-weight:300}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit;min-height:46px;border-radius:0}
+input,select,textarea{width:100%;background:#000;border:1px solid #4a5152;padding:9px 12px}textarea{min-height:110px;resize:vertical}select option{background:#000}
+button{cursor:pointer;padding:0 20px;background:none;border:1px solid #6d7473;font-weight:500;transition:background .5s,border-color .5s}button:hover{background:#1b1f20;border-color:var(--ink)}button.go{background:var(--blood);border-color:var(--blood);color:#fff}button.go:hover{background:#b3181b}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}[hidden]{display:none!important}
+.in{max-width:1320px;margin:auto;padding-inline:clamp(16px,4vw,48px)}.acts{display:flex;flex-wrap:wrap;gap:10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#hero{position:relative;min-height:min(100vh,860px);display:grid;grid-template-rows:auto 1fr;overflow:hidden;isolation:isolate}
+#hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 30%;z-index:-2;animation:lamp 11s infinite}
+#hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#050606c4,#05060647 42%,transparent 60%),linear-gradient(0deg,#050606,transparent 26%)}
+#rain{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+@keyframes lamp{0%,43%,46%,71%,100%{opacity:1}44%{opacity:.35}45%{opacity:.85}45.5%{opacity:.2}72%{opacity:.55}73%{opacity:1}}
+#top{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;padding-block:18px}#top a{color:var(--ink);text-underline-offset:5px}#top b{font:600 24px "Barlow Condensed",sans-serif}#top p{color:var(--dim);font-size:15px;flex:1 1 200px}
+#hero .txt{align-self:end;padding-block:40px clamp(36px,7vh,80px)}h1{font-size:clamp(56px,10vw,136px);font-weight:300;line-height:.88;max-width:7ch}#hero .lead{font-size:19px;max-width:34ch;margin:22px 0}#num{font-size:clamp(34px,4.4vw,54px);font-weight:500;margin-bottom:22px}#num small{display:block;font:400 16px Barlow,sans-serif;color:var(--teal);margin-bottom:6px}
+@media(max-width:700px){#hero{min-height:820px}#hero img{object-position:66% 0;height:66%}#hero::after{background:linear-gradient(0deg,#050606 38%,#05060600 72%)}}
+</style>
+<header id="hero"><img src="assets/hero.jpg" alt="A hooded figure in the rain at night, half in shadow, city lights behind"><canvas id="rain" aria-hidden="true"></canvas>
+  <div class="in" id="top" style="width:100%"><b>Dragnet</b><p>A work of fiction. No one here is real.</p><a href="ops.html">Operations room</a><button id="snd" aria-pressed="false">Sound on</button></div>
+  <div class="in txt" style="width:100%"><h1>Twenty still at large</h1><p class="lead">If you have seen one of them, tell us where and when. We don’t need your name.</p><p id="num" class="cd"><small>Someone always answers</small>800-555-0199</p>
+    <div class="acts"><button class="go" data-go="call">Call</button><button data-go="text">Text</button><button data-go="form">Write it down</button></div></div>
+</header>
+<main>
+<style>
+#cases{padding-block:clamp(40px,7vw,90px) 0}.bar{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;margin:24px 0 10px}#count{color:var(--dim);margin-bottom:18px}
+#grid{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+#grid button{position:relative;display:block;width:100%;padding:0;border:0;background:#000;text-align:left;overflow:hidden;aspect-ratio:4/5}#grid button:focus-visible{outline-offset:-4px}
+#grid img{position:absolute;left:-13%;top:-17%;width:126%;height:126%;object-fit:cover;display:block;filter:brightness(.82);transition:filter .9s,transform 2.4s}#grid button:hover img,#grid button:focus-visible img{filter:brightness(1.55);transform:scale(1.045)}
+#grid span{position:absolute;inset:auto 0 0;padding:44px 14px 12px;background:linear-gradient(0deg,#000000e8 35%,transparent);font-weight:400;line-height:1.3;font-size:15px}#grid b{display:block;font:500 25px/1.05 "Barlow Condensed",sans-serif;margin-bottom:3px}#grid i{position:absolute;left:14px;top:10px;font:300 30px/1 "Barlow Condensed",sans-serif;color:#c9c6bf}#grid em{font-style:normal;color:#a4a9a7;display:block}
+#none{padding:40px 0}
+@media(max-width:1000px){#grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:760px){.bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#grid b{font-size:22px}#grid span{padding-inline:10px}}
+</style>
+<section id="cases"><div class="in"><h2>Know their faces</h2>
+  <div class="bar"><input id="q" type="search" placeholder="Name, alias, car or mark" aria-label="Search cases"><select id="region" aria-label="Region"></select><select id="kind" aria-label="Wanted for"></select><select id="sort" aria-label="Sort"><option value="id">Most wanted first</option><option value="seen">Seen most recently</option><option value="reward">Highest reward</option></select></div>
+  <p id="count" aria-live="polite"></p></div><ul id="grid"></ul><p id="none" class="in" hidden>Nothing in the files. <button id="clear">Clear the search</button></p></section>
+<style>
+#where{padding-block:clamp(48px,8vw,110px)}#where .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:24px 40px;align-items:end}#where p{color:var(--dim);margin-top:14px;max-width:36ch}#cap{color:var(--ink)!important;min-height:6.2em}#cap b{font:500 30px/1.1 "Barlow Condensed",sans-serif;display:block}
+#map{width:100%;display:block;overflow:visible}.pin{cursor:pointer}.pin circle{fill:var(--red)}.pin .hit{fill:transparent}.pin .p{fill:none;stroke:var(--red);animation:ping 5s infinite}.pin text{fill:var(--ink);font:500 15px "Barlow Condensed",sans-serif}.pin:focus{outline:none}.pin:focus .d,.pin.on .d{fill:#fff}
+@keyframes ping{0%{r:4px;opacity:.9}45%,100%{r:24px;opacity:0}}
+@media(max-width:860px){#where .in{grid-template-columns:minmax(0,1fr)}#cap{min-height:4.6em}}
+</style>
+<section id="where"><div class="in"><div><h2>Where they surfaced</h2><p>Each light is the last place someone saw them. Choose one.</p><p id="cap"></p></div><svg id="map" viewBox="0 0 975 610" aria-label="Map of the United States with the last known place of each fugitive"></svg></div></section>
+<style>
+#tips{background:var(--pan);border-top:1px solid var(--line);padding-block:clamp(48px,7vw,90px)}#tips h2+p{margin:14px 0 28px;color:var(--dim);max-width:56ch}
+#tabs{display:flex;border-bottom:1px solid var(--line)}#tabs button{border:0;border-bottom:3px solid transparent;color:var(--dim);font:500 23px "Barlow Condensed",sans-serif;padding-inline:20px}#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--red)}#tabs button:hover{background:none;color:var(--ink)}
+.pane{padding-block:30px;min-height:450px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin-bottom:6px}.wide{grid-column:1/-1}label{display:block;font-weight:500}label input,label select,label textarea{margin-top:6px;font-weight:400}label small{font-weight:400;color:var(--dim);font-size:15px}
+.err{color:#ff8078;font-weight:500;min-height:1.6em}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px;align-items:start}.big{font:300 clamp(46px,7vw,84px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}.split>div>p{color:var(--dim)}.split>div>p.big{color:var(--ink)}
+#phone{border:1px solid #3a4041;background:#000;display:flex;flex-direction:column;height:450px}#phone header{padding:12px 16px;border-bottom:1px solid var(--line);color:var(--dim)}
+#chat{list-style:none;flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}#chat li{max-width:84%;padding:9px 14px;background:#17191a;width:fit-content;overflow-wrap:anywhere}#chat li.me{align-self:flex-end;background:#d5d2ca;color:#0a0b0b}
+#say{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}#quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px}#quick button{min-height:44px}
+#line{background:#000;border:1px solid #3a4041;padding:26px;min-height:320px}#line ol{list-style:none;margin:0 0 16px;font-size:20px;line-height:1.45}#line li{margin-bottom:8px}.keys{display:grid;gap:8px;margin:12px 0}.keys button{text-align:left}
+#sent{border-top:1px solid var(--line);padding-top:26px}#sent ul{list-style:none}#sent li{display:grid;grid-template-columns:8.5rem 5rem minmax(0,1fr);gap:4px 16px;padding:12px 0;border-top:1px solid var(--line)}#sent li b{font-weight:500}#sent li span:last-child{overflow-wrap:anywhere}#sent h3{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;font-size:28px;margin-bottom:12px}#sent h3 button{font:500 16px Barlow,sans-serif}#sent>p{color:var(--dim);margin-top:12px}
+@media(max-width:760px){.two,.split{grid-template-columns:minmax(0,1fr)}#tabs button{flex:1;padding-inline:6px}#sent li{grid-template-columns:auto 1fr}#sent li span:last-child{grid-column:1/-1}#line{padding:18px}}
+</style>
+<section id="tips"><div class="in"><h2>Tell us what you saw</h2><p>Speak, text or write. Every tip gets a number, and every tip is read.</p>
+  <div id="tabs" role="tablist"><button role="tab" data-tab="form" id="t-form">Write</button><button role="tab" data-tab="text" id="t-text">Text</button><button role="tab" data-tab="call" id="t-call">Call</button></div>
+  <form class="pane" id="form" role="tabpanel" aria-labelledby="t-form" novalidate><div class="two">
+    <label for="who">Who did you see?<select id="who"></select></label><label for="where_">Where? <small>City, street or business</small><input id="where_" autocomplete="off"></label>
+    <label for="when">When?<input id="when" type="datetime-local"></label><label for="sure">How sure are you?<select id="sure"><option>Fairly sure</option><option>Certain</option><option>It might have been them</option></select></label>
+    <label class="wide" for="what">What did you see? <small>Clothes, car, direction, who they were with</small><textarea id="what"></textarea></label>
+    <label class="wide" for="reach">How can we reach you? <small>Leave it empty to stay unknown</small><input id="reach" autocomplete="off"></label>
+    <p class="err wide" id="ferr" role="alert"></p></div><button class="go">Send it</button></form>
+  <div class="pane split" id="text" role="tabpanel" aria-labelledby="t-text" hidden><div><p>Text</p><p class="big">555-0142</p><p style="margin-top:16px">Try it here. One question at a time. Say as little as you like.</p></div>
+    <div id="phone"><header>Unknown number</header><ol id="chat" aria-live="polite"></ol><div id="quick"></div><form id="say"><input id="msg" aria-label="Message" placeholder="Message" autocomplete="off"><button>Send</button></form></div></div>
+  <div class="pane split" id="call" role="tabpanel" aria-labelledby="t-call" hidden><div><p>Call</p><p class="big">800-555-0199</p><p style="margin-top:16px">The number is invented, so this is a practice call. Type what you would say. It becomes a tip.</p></div><div id="line"></div></div>
+  <div id="sent" hidden><h3>What you told us <button id="copy">Copy as JSON</button></h3><ul id="list"></ul><p>Tips stay in this browser. No one receives them yet.</p></div>
+</div></section>
+</main>
+<style>
+footer{padding-block:36px;color:var(--dim);font-size:15px}footer p{max-width:78ch}
+dialog{width:min(1180px,calc(100vw - 20px));max-height:calc(100dvh - 20px);border:1px solid #33393a;padding:0;background:#070808;color:var(--ink);overflow:auto}dialog::backdrop{background:#000000d9}dialog[open]{animation:up .9s}@keyframes up{from{opacity:0}}
+#file{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}#shot{position:relative;background:#000;min-height:640px}#shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1.35)}#shot b{position:absolute;left:22px;top:16px;font:300 76px/1 "Barlow Condensed",sans-serif}
+#body{padding:clamp(20px,3.4vw,44px)}#body h2{font-size:clamp(40px,5vw,64px);padding-right:52px}#body>p{margin-top:12px}#pay{font:500 28px/1.1 "Barlow Condensed",sans-serif}
+#x{position:sticky;top:12px;float:right;margin:12px 12px -58px 0;width:46px;padding:0;font-size:24px;line-height:1;background:#000;z-index:2}
+#body dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;margin:22px 0;border-block:1px solid var(--line);padding-block:18px}#body dt{color:var(--dim);font-size:15px}#body dd{line-height:1.35}
+#trail{list-style:none;margin:14px 0 24px}#trail li{position:relative;padding:0 0 16px 28px;line-height:1.4}#trail li::before{content:'';position:absolute;left:3px;top:8px;width:9px;height:9px;border-radius:50%;background:#717877}#trail li:not(:last-child)::after{content:'';position:absolute;left:7px;top:20px;bottom:-6px;border-left:1px solid #4a5152}#trail li:last-child::before{background:var(--red)}#body h3{font-size:26px}
+@media(max-width:760px){#file{grid-template-columns:minmax(0,1fr)}#shot{min-height:0;aspect-ratio:1}#shot img{object-position:50% 25%}}
+#grain{position:fixed;inset:-60px;pointer-events:none;z-index:9;opacity:.055;animation:gr .7s steps(4) infinite}@keyframes gr{0%{transform:translate(0,0)}25%{transform:translate(-38px,22px)}50%{transform:translate(26px,-41px)}75%{transform:translate(-19px,-24px)}}
+</style>
+<footer><div class="in"><p>Dragnet is fiction. The faces are 3D renders of people who don’t exist, and no agency runs this page. If you have information about a real crime, contact your local police, or call 911 in an emergency.</p></div></footer>
+<dialog id="case" aria-labelledby="cname"><button id="x" aria-label="Close">×</button><div id="file"></div></dialog>
+<div id="grain" aria-hidden="true"></div>
+
+<script src="usmap.js"></script>
+<script src="people.js"></script>
+<script>
+{
+const $=(i)=>document.getElementById(i), P=window.PEOPLE, esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>`&#${c.charCodeAt(0)};`);
+const usd=(n)=>"$"+n.toLocaleString("en-US"), day=(d)=>new Date(d+"T12:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}), by=(id)=>P.find((p)=>p.id===+id), calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+// ---- Film grain: one small tile of noise, repeated ----
+{const c=document.createElement("canvas");c.width=c.height=180;const g=c.getContext("2d"),d=g.createImageData(180,180);for(let i=0;i<d.data.length;i+=4){d.data[i]=d.data[i+1]=d.data[i+2]=Math.random()*255;d.data[i+3]=255}g.putImageData(d,0,0);$("grain").style.background=`url(${c.toDataURL()})`}
+
+// ---- Rain, only while the opening is on screen ----
+if(!calm){const c=$("rain"),g=c.getContext("2d");let on=true,W,H;const fit=()=>{W=c.width=c.clientWidth;H=c.height=c.clientHeight};const rs=new ResizeObserver(fit);rs.observe(c);fit();
+  const D=Array.from({length:230},()=>{const z=Math.random()**2;return{x:Math.random()*1.2,y:Math.random(),z:.25+z}}),eye=new IntersectionObserver((e)=>{on=e[0].isIntersecting;if(on)requestAnimationFrame(fall)});let was=0;
+  const fall=(t)=>{if(!on)return;const dt=Math.min(50,t-was)/1000;was=t;g.clearRect(0,0,W,H);for(const d of D){d.y+=dt*(1.1+1.5*d.z);d.x-=dt*.12*d.z;if(d.y>1.05){d.y=-.1;d.x=Math.random()*1.2}const x=d.x*W,y=d.y*H,l=22+52*d.z;g.strokeStyle=`rgba(${x>W*.72?"255,150,140":"165,215,225"},${.07+.22*d.z})`;g.lineWidth=.5+d.z;g.beginPath();g.moveTo(x,y);g.lineTo(x-l*.07,y+l);g.stroke()}requestAnimationFrame(fall)};eye.observe(c)}
+
+// ---- Sound: a low room tone, made in the browser ----
+let ac=null,out=null;$("snd").onclick=()=>{
+  const on=$("snd").getAttribute("aria-pressed")!=="true";
+  if(!ac){ac=new AudioContext();out=ac.createGain();out.gain.value=0;out.connect(ac.destination);
+    for(const [f,v] of [[36.7,.32],[37.1,.32],[55.3,.12],[110.8,.02]]){const o=ac.createOscillator(),g=ac.createGain();o.type=f<50?"sawtooth":"sine";o.frequency.value=f;g.gain.value=v;const l=ac.createBiquadFilter();l.type="lowpass";l.frequency.value=130;o.connect(l).connect(g).connect(out);o.start()}
+    const b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),a=b.getChannelData(0);let y=0;for(let i=0;i<a.length;i++){y+=(Math.random()*2-1-y)*.02;a[i]=y*2.4}const n=ac.createBufferSource();n.buffer=b;n.loop=true;const g=ac.createGain();g.gain.value=.22;n.connect(g).connect(out);n.start()}
+  ac.resume();out.gain.setTargetAtTime(on?.5:0,ac.currentTime,on?1.6:.3);$("snd").setAttribute("aria-pressed",on);$("snd").textContent=on?"Sound off":"Sound on"};
+
+// ---- Map ----
+$("map").innerHTML=`<path d="${USMAP.land}" fill="#0b0d0e"/><path d="${USMAP.inner}" fill="none" stroke="#2c3233" stroke-width="1"/><g id="pins">${P.map((p,i)=>`<g class="pin" tabindex="0" role="button" data-id="${p.id}" aria-label="Number ${p.id}, ${p.n}, last seen in ${p.city}"><circle class="hit" r="22"/><circle class="p" r="4" style="animation-delay:-${(i*1.37%5).toFixed(2)}s"/><circle class="d" r="4.5"/><text x="10" y="5">${p.id}</text></g>`).join("")}</g>`;
+const place=()=>{const z=Math.max(1,.8*975/($("map").clientWidth||975));for(const g of $("pins").children){const p=by(g.dataset.id);g.setAttribute("transform",`translate(${p.x} ${p.y}) scale(${z})`)}};
+const sight=new ResizeObserver(place);sight.observe($("map"));place();
+const show=(p)=>{$("cap").innerHTML=`<b>${p.n}</b>${p.city}, ${day(p.seen)}. ${p.trail[2][2]}.`;for(const g of $("pins").children)g.classList.toggle("on",+g.dataset.id===p.id)};show(P[0]);
+const hint=(e)=>{const g=e.target.closest?.(".pin");if(g)show(by(g.dataset.id))};$("map").addEventListener("pointerover",hint);$("map").addEventListener("focusin",hint);
+$("map").addEventListener("click",(e)=>{const g=e.target.closest(".pin");if(g)open(g.dataset.id)});$("map").addEventListener("keydown",(e)=>{const g=e.target.closest(".pin");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();open(g.dataset.id)}});
+
+// ---- Cases ----
+const opts=(el,first,list)=>el.innerHTML=`<option value="">${first}</option>`+list.map((v)=>`<option>${v}</option>`).join("");
+opts($("region"),"Anywhere",[...new Set(P.map((p)=>p.region))].sort());opts($("kind"),"Any crime",[...new Set(P.map((p)=>p.kind))].sort());
+function list(){
+  const q=$("q").value.trim().toLowerCase(),k=$("sort").value;
+  const hits=P.filter((p)=>(!$("region").value||p.region===$("region").value)&&(!$("kind").value||p.kind===$("kind").value)&&(!q||[p.n,...p.aka,p.for,p.city,p.car,p.marks,p.code].join(" ").toLowerCase().includes(q))).sort((a,b)=>k==="id"?a.id-b.id:k==="seen"?b.seen.localeCompare(a.seen):b.reward-a.reward);
+  $("count").textContent=hits.length===20?"None of them has been found.":`${hits.length} of 20`;$("none").hidden=hits.length>0;
+  $("grid").innerHTML=hits.map((p)=>`<li><button data-id="${p.id}"><img src="assets/${p.id}.jpg" alt="" loading="lazy" width="480" height="600"><i>${p.id}</i><span><b>${p.n}</b>${p.for}<em>${p.city}, ${day(p.seen)}</em></span></button></li>`).join("");
+}
+for(const i of ["q","region","kind","sort"])$(i).addEventListener("input",list);
+$("clear").onclick=()=>{$("q").value=$("region").value=$("kind").value="";list()};$("grid").onclick=(e)=>{const b=e.target.closest("button");if(b)open(b.dataset.id)};
+function open(id){
+  const p=by(id);if(!p)return;show(p);
+  $("file").innerHTML=`<div id="shot"><img src="assets/${p.id}.jpg" alt="${p.n}, a 3D render"><b>${p.id}</b></div><div id="body"><h2 id="cname">${p.n}</h2><p>${p.for}. Also known as ${p.aka.join(", ").replace(/\.$/,"")}.</p><p>${p.story}</p><p id="pay">Reward up to ${usd(p.reward)}</p>
+  <dl>${[["Age",2026-p.born],["Height and weight",`${p.ht}, ${p.wt} lb`],["Hair",p.hair],["Eyes",p.eyes],["Look for",p.marks],["Vehicle",p.car]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
+  <h3>The trail</h3><ol id="trail">${p.trail.map(([d,c,t])=>`<li>${c}, ${day(d)}<br><span style="color:var(--dim)">${t}</span></li>`).join("")}</ol>
+  <div class="acts"><button class="go" data-go="form" data-id="${p.id}">I saw them</button><button data-go="text" data-id="${p.id}">Text</button><button data-go="call" data-id="${p.id}">Call</button></div><p style="font-size:15px;color:var(--dim)">Case ${p.code}. Do not approach. Do not follow.</p></div>`;
+  if(!$("case").open)$("case").showModal();$("case").scrollTop=0;
+}
+$("x").onclick=()=>$("case").close();$("case").onclick=(e)=>{if(e.target===$("case"))$("case").close()};
+
+// ---- Tips: every channel ends in the same record, ready for the intake agents ----
+const KEY="dragnet-tips";let tips=[];try{tips=JSON.parse(localStorage.getItem(KEY))||[]}catch{}
+function save(t){const p=by(t.who),tip={id:"T"+Date.now().toString(36).toUpperCase(),channel:t.channel,case:p?.code??null,name:p?.n??null,where:t.where,when:t.when,sure:t.sure,what:t.what,contact:t.contact||null,sent:new Date().toISOString()};tips.unshift(tip);try{localStorage.setItem(KEY,JSON.stringify(tips))}catch{}sent();return tip.id}
+function sent(){$("sent").hidden=!tips.length;$("list").innerHTML=tips.map((t)=>`<li><b>${esc(t.id)}</b><span>${esc(t.channel)}</span><span>${esc(t.name??"Not sure who")}, ${esc(t.where)}. ${esc(t.what)}</span></li>`).join("")}
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(tips,null,2));$("copy").textContent="Copied"}catch{$("copy").textContent="Couldn’t copy"}setTimeout(()=>$("copy").textContent="Copy as JSON",1800)};
+$("who").innerHTML='<option value="">Choose a person</option>'+P.map((p)=>`<option value="${p.id}">${p.id}. ${p.n}</option>`).join("")+'<option value="0">I’m not sure who it was</option>';
+function tab(t){for(const b of $("tabs").children){const on=b.dataset.tab===t;b.setAttribute("aria-selected",on);$(b.dataset.tab).hidden=!on}}
+$("tabs").onclick=(e)=>{const b=e.target.closest("button");if(b)tab(b.dataset.tab)};tab("form");
+document.addEventListener("click",(e)=>{const b=e.target.closest("[data-go]");if(!b)return;const id=b.dataset.id;$("case").close();tab(b.dataset.go);if(id){if(b.dataset.go==="form")$("who").value=id;if(b.dataset.go==="text")chat(id);if(b.dataset.go==="call")ring(id)}$("tips").scrollIntoView({behavior:calm?"auto":"smooth"})});
+$("form").addEventListener("submit",(e)=>{e.preventDefault();const v=(i)=>$(i).value.trim(),bad=[["who","Choose who you saw, or say that you’re not sure."],["where_","Tell us where you saw them."],["what","Tell us what you saw."]].find(([i])=>!v(i));
+  if(bad){$("ferr").textContent=bad[1];$(bad[0]).focus();return}
+  const id=save({channel:"Form",who:v("who"),where:v("where_"),when:v("when")||"Not given",sure:v("sure"),what:v("what"),contact:v("reach")});$("form").reset();$("ferr").textContent="";
+  const ok=document.createElement("p");ok.className="wide";ok.id="ok";ok.setAttribute("role","status");ok.innerHTML=`<b>Tip ${id} is saved.</b> It’s listed below.`;$("ok")?.remove();$("form").append(ok)});
+
+// ---- Text line ----
+let c=null;const bub=(t,me)=>{const li=document.createElement("li");li.textContent=t;if(me)li.className="me";$("chat").append(li);$("chat").scrollTop=1e6};
+const ASK={who:["Who did you see? Send a name or a number from 1 to 20.",["Not sure"]],where:["Where was it? A city and a street or business is best.",[]],when:["When was it?",["Just now","Today","Yesterday"]],what:["What did you see? Clothes, car, who they were with.",[]],sure:["How sure are you that it was them?",["Certain","Fairly sure","Maybe"]]},ORDER=Object.keys(ASK);
+const next=()=>{const k=ORDER.find((o)=>c[o]===undefined);c.on=k;const quick=k?ASK[k][1]:["Send another tip"];if(k)bub(ASK[k][0]);else bub(`We have it. Your tip number is ${save({...c,channel:"Text"})}. If you can see them, leave.`);$("quick").innerHTML=quick.map((q)=>`<button type="button">${q}</button>`).join("");$("chat").scrollTop=1e6};
+function chat(id){c={};$("chat").textContent="";bub("You found us. This is a practice line. Don’t tell us your name.");if(id){c.who=id;bub(`This is about ${by(id).n}.`)}next()}
+function reply(t){if(!t)return;bub(t,1);if(!c.on){chat();return}
+  if(c.on==="who"){const s=t.toLowerCase(),n=+(s.match(/^\D{0,3}(\d{1,2})$/)||[])[1],hits=by(n)?[by(n)]:s.length>2?P.filter((p)=>[p.n,...p.aka].some((a)=>a.toLowerCase().includes(s)||s.includes(p.n.toLowerCase()))):[];
+    if(/not sure|don.?t know/.test(s))c.who=0;else if(hits.length===1){c.who=hits[0].id;bub(`Got it: ${hits[0].n}, wanted for ${hits[0].for.toLowerCase()}.`)}else{bub(hits.length?`That could be ${hits.map((p)=>p.n).join(" or ")}. Which one?`:"I can’t match that to one of the 20. Try a last name, or send “not sure”.");return}}
+  else c[c.on]=t;next()}
+$("say").addEventListener("submit",(e)=>{e.preventDefault();const t=$("msg").value.trim();$("msg").value="";reply(t)});$("quick").onclick=(e)=>{if(e.target.tagName==="BUTTON")reply(e.target.textContent)};chat();
+
+// ---- Practice call ----
+function ring(id){
+  let t=null;const line=$("line"),step=(said,html)=>{line.innerHTML=`<ol aria-live="polite">${said.map((s)=>`<li>${esc(s)}</li>`).join("")}</ol>${html}`};
+  const ready=()=>step(["The line is open."],`<button id="ring" class="go">Start the call</button>`);
+  const menu=()=>{step([`“You’ve reached Dragnet.${id?` You’re calling about ${by(id).n}.`:""} If anyone is in danger, hang up and call 911.”`],`<div class="keys"><button data-k="Seen now">1. I can see them right now</button><button data-k="Seen earlier">2. I saw them earlier</button><button data-k="Knows something">3. I know something else</button></div><button class="o" id="hang">Hang up</button>`)};
+  const talk=()=>{step(["“We’re listening. Who, where, and what you saw.”"],`<label for="spoke">Type what you would say<textarea id="spoke"></textarea></label><p class="err" id="cerr" role="alert"></p><div class="acts"><button id="done" class="go">Finish the call</button><button class="o" id="hang">Hang up</button></div>`);$("spoke").focus({preventScroll:true})};
+  line.onclick=(e)=>{const b=e.target.closest("button");if(!b)return;
+    if(b.id==="ring")menu();else if(b.id==="hang"){id=0;ready()}else if(b.dataset.k){t=b.dataset.k;talk()}
+    else if(b.id==="done"){const s=$("spoke").value.trim();if(!s){$("cerr").textContent="Say something first, or hang up.";return}
+      const who=id||P.find((p)=>[p.n,...p.aka].some((a)=>s.toLowerCase().includes(a.toLowerCase())))?.id||0;const n=save({channel:"Phone",who,where:"See the call transcript",when:t,sure:"Not asked",what:s});id=0;step([`“Understood. Your tip number is ${n}.”`,"The call has ended. Your words are saved as a transcript below."],`<button id="ring" class="go">Call again</button>`)}};
+  id?menu():ready();
+}
+ring();sent();list();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The common record for anything that arrives. Stored before any processing.",
+  "type": "object",
+  "required": ["id", "channel", "receivedAt", "mime", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^itm_" },
+    "channel": { "enum": ["email", "document", "web", "text", "social", "phone"] },
+    "from": { "enum": ["inbox", "docs", "calls", "tips", "stations"] },
+    "office": { "type": ["string", "null"] },
+    "receivedAt": { "type": "string", "format": "date-time" },
+    "mime": { "type": "string" },
+    "subject": { "type": ["string", "null"] },
+    "text": { "type": ["string", "null"] },
+    "language": { "type": ["string", "null"] },
+    "form": { "type": ["string", "null"] },
+    "messages": { "type": ["integer", "null"] },
+    "pages": { "type": ["integer", "null"] },
+    "seconds": { "type": ["number", "null"] },
+    "contentHash": { "type": ["string", "null"] },
+    "blob": { "type": ["string", "null"] },
+    "caseHint": { "type": ["string", "null"] },
+    "contact": { "type": ["string", "null"] },
+    "mark": {
+      "type": ["object", "null"],
+      "required": ["level", "why", "confirm"],
+      "properties": {
+        "level": { "enum": ["Unclassified", "Sensitive", "Secret", "Top Secret"] },
+        "why": { "type": "array", "items": { "type": "string" } },
+        "confirm": { "type": "boolean" },
+        "confirmedBy": { "type": ["string", "null"] }
+      }
+    },
+    "status": { "enum": ["received", "marked", "routed", "read", "waiting", "done", "failed"] }
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+bin/
+obj/
+.env
+*.user
+tools/faces/out/
+tools/faces/__pycache__/
+.DS_Store

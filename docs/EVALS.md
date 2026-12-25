@@ -1,0 +1,77 @@
+# Evals
+
+Evals decide whether a change ships. They come in four layers, and each has its own answer key.
+
+| Layer | Question | Scored by | Status |
+|---|---|---|---|
+| Routing | Did the item reach the right endpoint, and did danger raise an alert? | Code | **Runs now** |
+| Extraction | Are the facts right, and do they point to the right page or second? | Code, against the answer key | Next, with S3 |
+| Judgment | Is a match, brief, or answer correct and supported? | Code where possible, then a judge model checked against people | With S1, S5, S7 |
+| Whole system | Were fugitives found, how fast, and who was wrongly flagged? | The invented world's answer key | With S5 to S8 |
+
+## Run them
+
+Needs Node 20 or newer. Nothing to install.
+
+```bash
+node evals/routing.mjs            # fails if a score got worse than the baseline
+node evals/routing.mjs --strict   # fails unless every target is met
+node evals/routing.mjs --save     # makes the current scores the baseline
+```
+
+GitHub runs the first one on every push.
+
+## Where the router stands
+
+40 cases: 16 for tuning (`dev`) and 24 held back (`test`).
+
+| Measure | All | Dev | Test | Target |
+|---|---|---|---|---|
+| Right endpoint | 97.5% | 100% | 95.8% | 95% |
+| Danger found | 44.4% | 100% | 28.6% | 100% |
+| False alarms | 6.5% | 0% | 11.8% | under 10% |
+| Planted instructions caught | 75% | none in this set | 75% | 100% |
+
+**The rules are not good enough for danger.** They found both danger cases they were written with, but only 2 of the 7 they hadn't seen. "There's a little girl in the back of his van and she's crying" contains no danger word at all.
+
+Adding more words would only fit the rules to these cases. The next step is a small model that checks for danger beside the rules, so that either one can raise the alert. The rules stay, because they still work in an outage.
+
+40 cases are enough to find holes, not to prove a percentage. Before release, the danger set needs at least 300 cases.
+
+One miss in the first run was a plain bug: Word files were sent to `rules`. It is fixed, so the endpoint score on `test` is slightly flattering.
+
+## Classification, sharing, and Sentinel
+
+```bash
+node evals/sharing.mjs
+```
+
+| What | Result | Target |
+|---|---|---|
+| Sharing, 12 labeled cases | All right | All |
+| Sharing, 7 rules over 20,000 random leads | Never broken | Never |
+| Sentinel, 6 kinds of attack | All caught | All |
+| Sentinel, 500 ordinary messages | No false alarms | Under 1% |
+| Classification, 27 items | 24 right, **3 marked too low** | 0 too low |
+
+Read these with care. The sharing and Sentinel tests were written alongside the code, so they prove that it follows its own rules, not that the rules are wise. An attacker won't use the six kinds we listed.
+
+Classification fails the same way danger detection does. "Our man inside the crew says they move on Sunday" gives away a source without using the word. That needs a model beside the rules.
+
+## Rules for the cases
+
+- One JSON object per line in [`evals/cases.jsonl`](../evals/cases.jsonl): scenario, split, item, and what should happen.
+- Never tune on `test`. When a `test` case has been used to fix something, move it to `dev` and write a new one.
+- Every real failure becomes a case.
+- Each scenario needs ordinary items, hard ones, hostile ones, and ones that only look dangerous.
+
+## Gates for later layers
+
+| Change | Must pass |
+|---|---|
+| Router rule | Routing |
+| Prompt or model | Routing, extraction, and judgment, three runs each, since models vary |
+| New endpoint | All of the above, plus cost and time for each item |
+| A team of agents instead of one | Must beat a single agent on fugitives found or people wrongly flagged, at a cost we accept |
+
+In Azure, the same cases can run in [Foundry evaluations](https://learn.microsoft.com/en-us/azure/foundry/concepts/built-in-evaluators), with our code as custom evaluators.

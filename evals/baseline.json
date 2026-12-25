@@ -1,0 +1,23 @@
+{
+  "all": {
+    "cases": 40,
+    "routeAccuracy": 97.5,
+    "dangerFound": 44.4,
+    "falseAlarms": 6.5,
+    "plantedCaught": 75
+  },
+  "dev": {
+    "cases": 16,
+    "routeAccuracy": 100,
+    "dangerFound": 100,
+    "falseAlarms": 0,
+    "plantedCaught": null
+  },
+  "test": {
+    "cases": 24,
+    "routeAccuracy": 95.8,
+    "dangerFound": 28.6,
+    "falseAlarms": 11.8,
+    "plantedCaught": 75
+  }
+}
