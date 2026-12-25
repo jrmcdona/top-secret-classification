@@ -2,12 +2,12 @@
 import world from "./world.js";
 const D = Math.PI / 180, vec = (lon, lat) => [Math.cos(lat * D) * Math.cos(lon * D), Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D)];
 const pack = (a, k) => { const o = new Float32Array(a.length / 2 * 3); for (let i = 0, j = 0; i < a.length; i += 2) { const v = vec(a[i] / k, a[i + 1] / k); o[j++] = v[0]; o[j++] = v[1]; o[j++] = v[2]; } return o; };
-const DOTS = pack(world.dots, 10), US = pack(world.us, 100), STATES = world.states.map((l) => pack(l, 100)), COAST = world.coast.map((l) => pack(l, 100));
+const DOTS = pack(world.dots, 10), US = pack(world.us, 100), FINE = pack(world.fine, 10), BORDERS = world.borders.map((l) => pack(l, 100)), STATES = world.states.map((l) => pack(l, 100)), COAST = world.coast.map((l) => pack(l, 100));
 // 3:14 in the morning, Central time, on December 22
 const SUN = vec(41, -23.4), ease = (t) => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
 export class Globe {
-  constructor() { this.lon = -40; this.lat = 25; this.zoom = 1; this.trip = null; this.cx = this.cy = this.r = 1; }
+  constructor() { this.arcs = []; this.lon = -40; this.lat = 25; this.zoom = 1; this.trip = null; this.cx = this.cy = this.r = 1; }
   resize(w, h) { this.w = w; this.h = h; this.cx = w * .33; this.cy = h * .5; this.base = Math.min(w * .30, h * .42); }
   /** Fly to a place. The camera pulls back on the way when it has far to go. */
   fly(lon, lat, zoom, ms) { let d = lon - this.lon; d -= 360 * Math.round(d / 360); this.trip = { from: [this.lon, this.lat, this.zoom], to: [this.lon + d, lat, zoom], at: performance.now(), ms: Math.max(1, ms), dip: Math.min(.75, Math.hypot(d, lat - this.lat) / 90) }; }
@@ -17,14 +17,23 @@ export class Globe {
     this.r = this.base * this.zoom; const a = this.lon * D, b = this.lat * D; this.m = [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b), -Math.sin(a), Math.cos(a), 0, -Math.sin(b) * Math.cos(a), -Math.sin(b) * Math.sin(a), Math.cos(b)];
   }
   put(x, y, z) { const m = this.m; return [this.cx + this.r * (m[3] * x + m[4] * y), this.cy - this.r * (m[6] * x + m[7] * y + m[8] * z), m[0] * x + m[1] * y + m[2] * z]; }
+  /** A line over the surface between two places. It stays lit, and fades to a dull red. */
+  arc(a, b, now, ms) { const p = vec(...a), q = vec(...b), w = Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) || 1e-4, n = 48, pts = []; for (let i = 0; i <= n; i++) { const t = i / n, u = Math.sin((1 - t) * w) / Math.sin(w), v = Math.sin(t * w) / Math.sin(w), h = 1 + Math.sin(Math.PI * t) * w * .16; pts.push([(p[0] * u + q[0] * v) * h, (p[1] * u + q[1] * v) * h, (p[2] * u + q[2] * v) * h]); } this.arcs.push({ pts, at: now, ms: Math.max(1, ms), end: b }); if (this.arcs.length > 60) this.arcs.shift(); }
+  drawArcs(g, now) {
+    const { cx, cy, r } = this; g.lineCap = "round";
+    for (const a of this.arcs) { const k = Math.min(1, (now - a.at) / a.ms), age = Math.max(0, 1 - (now - a.at) / 14000), last = Math.floor(k * (a.pts.length - 1)); g.strokeStyle = `rgba(255,${52 + 10 * age},44,${.28 + .6 * age})`; g.lineWidth = 1 + 1.3 * age; g.beginPath(); let pen = false, tip = null;
+      for (let i = 0; i <= last; i++) { const [x, y, z] = this.put(...a.pts[i]); if (z < 0 && Math.hypot(x - cx, y - cy) < r) { pen = false; continue; } pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; tip = [x, y]; } g.stroke();
+      if (k < 1 && tip) { const gl = g.createRadialGradient(...tip, 0, ...tip, 30); gl.addColorStop(0, "#fff"); gl.addColorStop(.15, "#ff3b30cc"); gl.addColorStop(1, "#ff3b3000"); g.fillStyle = gl; g.fillRect(tip[0] - 30, tip[1] - 30, 60, 60); }
+      if (k === 1) { const [x, y, z] = this.at(...a.end); if (z > 0) { g.fillStyle = "#ff3b30"; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); } } }
+  }
   at(lon, lat) { return this.put(...vec(lon, lat)); }
   draw(g) {
     const { cx, cy, r, w, h, zoom } = this;
     const sea = g.createRadialGradient(cx - r * .3, cy - r * .35, r * .1, cx, cy, r); sea.addColorStop(0, "#0a1a1e"); sea.addColorStop(1, "#030708"); g.fillStyle = sea; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-    if (zoom < 2.6) { const halo = g.createRadialGradient(cx, cy, r * .97, cx, cy, r * 1.12); halo.addColorStop(0, "#3d8e9d55"); halo.addColorStop(1, "#3d8e9d00"); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, r * 1.12, 0, 7); g.arc(cx, cy, r * .97, 0, 7, true); g.fill(); }
+    if (zoom < 2.6) { const halo = g.createRadialGradient(cx, cy, r * .97, cx, cy, r * 1.12); halo.addColorStop(0, "#3d8e9d55"); halo.addColorStop(1, "#3d8e9d00"); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, r * 1.12, 0, Math.PI * 2); g.closePath(); g.moveTo(cx + r * .97, cy); g.arc(cx, cy, r * .97, 0, Math.PI * 2, true); g.closePath(); g.fill(); }
     const lines = (set, style, width) => { g.strokeStyle = style; g.lineWidth = width; g.beginPath(); for (const l of set) { let pen = false; for (let i = 0; i < l.length; i += 3) { const [x, y, z] = this.put(l[i], l[i + 1], l[i + 2]); if (z < .02 || x < -200 || x > w + 200 || y < -200 || y > h + 200) { pen = false; continue; } pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; } } g.stroke(); };
-    lines(COAST, "#3a7480aa", 1); if (zoom > 1.6) lines(STATES, `rgba(70,132,145,${Math.min(.55, (zoom - 1.6) * .35)})`, .8);
-    const dot = (set, size) => { for (const night of [true, false]) { g.fillStyle = night ? "#2b5a64" : "#8fb9bf"; for (let i = 0; i < set.length; i += 3) { const a = set[i], b = set[i + 1], c = set[i + 2]; if ((a * SUN[0] + b * SUN[1] + c * SUN[2] < 0) !== night) continue; const [x, y, z] = this.put(a, b, c); if (z < .04 || x < 0 || x > w || y < 0 || y > h) continue; const s = size * (.45 + .55 * z); g.fillRect(x - s / 2, y - s / 2, s, s); } } };
-    dot(DOTS, Math.min(2.6, 1.3 + zoom * .35)); if (zoom > 1.8) dot(US, 1.7);
+    lines(COAST, "#3a7480aa", 1); if (zoom > 1.25) lines(BORDERS, `rgba(70,132,145,${Math.min(.5, (zoom - 1.25) * .5)})`, .8); if (zoom > 1.6) lines(STATES, `rgba(70,132,145,${Math.min(.55, (zoom - 1.6) * .35)})`, .8);
+    const cut = Math.sqrt(Math.max(0, 1 - Math.min(1, Math.hypot(w * .7, h * .55) / r) ** 2)); const dot = (set, size) => { for (const night of [true, false]) { g.fillStyle = night ? "#2b5a64" : "#8fb9bf"; for (let i = 0; i < set.length; i += 3) { const a = set[i], b = set[i + 1], c = set[i + 2]; if (a * this.m[0] + b * this.m[1] + c * this.m[2] < cut) continue; if ((a * SUN[0] + b * SUN[1] + c * SUN[2] < 0) !== night) continue; const [x, y, z] = this.put(a, b, c); if (z < .04 || x < 0 || x > w || y < 0 || y > h) continue; const s = size * (.45 + .55 * z); g.fillRect(x - s / 2, y - s / 2, s, s); } } };
+    if (zoom > 1.7) dot(FINE, 1.7); else dot(DOTS, 1.3 + zoom * .35); if (zoom > 1.8) dot(US, 1.5);
   }
 }

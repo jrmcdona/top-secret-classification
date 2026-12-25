@@ -7,7 +7,7 @@ import { classify } from "../frontend/rules/classify.js";
 import { route } from "../frontend/rules/router.js";
 import { CASES } from "../frontend/rules/cases.js";
 import { random } from "../frontend/rules/engine.js";
-const file = (n) => new URL(`../contracts/golden/${n}.jsonl`, import.meta.url), r = random(42), any = (a) => a[Math.floor(r() * a.length)], ids = Object.keys(AGENCIES);
+const file = (n) => new URL(`../contracts/golden/${n}.jsonl`, import.meta.url), r = random(42), any = (a) => a[Math.floor(r() * a.length)], ids = Object.keys(AGENCIES).filter((k) => !AGENCIES[k].abroad);
 const RUN = {
   classification: ({ item }) => classify(item),
   routing: ({ item, seen }) => route(item, new Set(seen)),

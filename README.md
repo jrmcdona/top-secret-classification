@@ -18,7 +18,7 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 | Part | State |
 |---|---|
 | Website | Works. Tips stay in the browser |
-| Control center | Works. The agents in it are scripted. The rules it follows are real code |
+| Control center | Works, in the USA and worldwide. The sample cases are scripted. New signals are read live by a model when the page runs on claude.ai. The rules it follows are real code |
 | Classification, routing, sharing, and Sentinel rules | Work, with evals. Danger detection and classification need a model |
 | Azure, Cosmos DB, agents | Designed, not built |
 

@@ -23,7 +23,7 @@ const LABELED = [
 for (const [what, p, to, want] of LABELED) check(decide(p, to).verdict === want, `${what}: wanted ${want}, got ${decide(p, to).verdict}`);
 check(!mayAct("cia", "arrest"), "the CIA was asked to arrest someone"); check(mayAct("marshals", "arrest"), "the Marshals can't arrest");
 
-const r = random(1), any = (a) => a[Math.floor(r() * a.length)], ids = Object.keys(AGENCIES), rank = (l) => LEVELS.indexOf(l), sent = (d) => d.verdict === "full" || d.verdict === "tearline", count = {};
+const r = random(1), any = (a) => a[Math.floor(r() * a.length)], ids = Object.keys(AGENCIES).filter((k) => !AGENCIES[k].abroad), rank = (l) => LEVELS.indexOf(l), sent = (d) => d.verdict === "full" || d.verdict === "tearline", count = {};
 const RULES = {
   "nothing above a recipient's clearance": (p, d, m) => !sent(d) || rank(m.level) <= rank(AGENCIES[d.to].clears),
   "the CIA gets nothing purely domestic": (p, d) => !(sent(d) && d.to === "cia" && !p.foreign),

@@ -20,6 +20,17 @@ One message crossing the network. The operations room already plays these, from 
   "from": "exchange", "to": "border", "kind": "tearline", "says": "Border: tear line only" }
 ```
 
-- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local`
+- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack`
 - `says` never contains secret text. The operations room is not cleared for everything.
+
+## Proposed: the model reads a signal
+
+Not built yet. The control center already does this with Claude when it runs on claude.ai, in `frontend/room/reader.js`. This route would let it use a Foundry model everywhere else.
+
+`POST /api/read` with `{ "text": "…", "from": "tips" }` answers with the fields that `read()` in `reader.js` returns: `person level levelWhy danger dangerWhy planted source city country at abroad foreign needs tearline act unsure`. It answers `503` when the model is down, and the page then goes on with the rules alone. It needs a limit for each caller, because each call costs money.
+
+## Added for cases abroad
+
+- New recipients: `host`, `interpol`, `ally`. New fields on a lead: `abroad`, `releasable`.
+- New golden answers: `golden/sharing-world.jsonl`. The older files are unchanged, so earlier ports of the rules still match them.

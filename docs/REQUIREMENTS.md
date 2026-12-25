@@ -122,6 +122,27 @@ A red light goes off. Something has come in. Before anyone reads it, it is marke
 - The machine suggests, with a reason. A person confirms Secret and above.
 - Marking too low is the serious mistake. When unsure, mark higher and ask.
 
+### S12. Cases abroad
+
+A fugitive turns up in Lisbon. The FBI can't arrest him there. The police in Portugal can, if someone tells them.
+
+- Only the police of that country can act there. Interpol passes word on and arrests no one.
+- State and local police hear nothing about a case abroad. Other countries hear nothing about a case at home.
+- A person agrees before anything leaves the country, unless a life is at risk.
+- A Secret report goes to an ally in full only when it is marked for release. Otherwise, a tear line.
+- On the map, every agency stands where it really is: Interpol in Lyon, the state police in the state capital, the border at the nearest port of entry.
+
+### S13. Signals nobody has seen
+
+Sample data proves the plumbing, not the intelligence. So anyone can put a new signal on the wire.
+
+- A person writes one, or a model invents one with a sealed answer. The model that reads it never sees the answer.
+- The rules go first, then the model. The screen shows both, side by side, with a running score.
+- The model can raise a mark or an alarm. It can never lower one.
+- What the model returns is checked in code. A tear line that names its source is thrown away.
+- If the model is busy, slow, or missing, the rules carry on alone and the screen says so.
+- A signal that matches no one shows no face.
+
 ## What the system must do
 
 | ID | Requirement | Scenarios |

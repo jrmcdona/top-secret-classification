@@ -4,7 +4,7 @@ export const KIND = { stations: "Cable", inbox: "Email", docs: "Scanned document
 const SENDER = { 10: ["Teller 4", "First Omaha branch", "The note he left"], 13: ["Weigh station 12", "Eastbound I-70", "Same truck, twice"], 16: ["Compliance desk", "Las Vegas", "Ledger question"], 18: ["Unknown sender", "No return address", "she has a new name"] };
 const PAPER = { 3: "Charter agreement", 7: "Pharmacy record", 9: "Invoice 20417", 15: "Letter, postmarked Boise", 19: "Customs declaration" };
 /** Marks the secret parts, so they can be blacked out later. */
-const mark = (p) => { let t = esc(p.headline); const s = esc(p.source), n = esc(p.name); if (/^(asset|intercept) /.test(p.source)) t = t.replaceAll(s, `<s class="src">${s}</s>`); return t.replaceAll(n, `<s class="nm">${n}</s>`); };
+const mark = (p) => { let t = esc(p.headline); const s = esc(p.source), n = esc(p.name); if (p.secret || /^(asset|intercept) /.test(p.source)) t = t.replaceAll(s, `<s class="src">${s}</s>`); return t.replaceAll(n, `<s class="nm">${n}</s>`); };
 export function evidence(p, when) {
   const body = mark(p), ref = String(100000 + p.id * 7919 % 899999);
   if (p.from === "stations") return `<div class="cable"><p>FLASH ${ref}<br>FROM: STATION<br>TO: HEADQUARTERS<br>TIME: ${when} CENTRAL</p><p class="type">${body}</p><p>END</p></div>`;

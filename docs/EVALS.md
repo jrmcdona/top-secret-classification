@@ -58,6 +58,18 @@ Read these with care. The sharing and Sentinel tests were written alongside the 
 
 Classification fails the same way danger detection does. "Our man inside the crew says they move on Sunday" gives away a source without using the word. That needs a model beside the rules.
 
+## Cases abroad
+
+`node evals/world.mjs`: 361 of 361 checks pass, including 7 rules over 20,000 random leads. As above, this proves that the code follows its own rules.
+
+## Signals nobody has seen
+
+The control center keeps a running score for invented signals: marking, danger, orders to the machine, and who it is about, for the rules and for the model. Read it with care:
+
+- The writer and the reader are both Claude, in separate calls. The reader never gets the answer, but two calls to one model may share blind spots.
+- The writer's own answer can be wrong. A person should check the disagreements.
+- A handful of signals is a demonstration, not a measurement. To measure, save a few hundred, have people label them, and add them to `evals/`.
+
 ## Rules for the cases
 
 - One JSON object per line in [`evals/cases.jsonl`](../evals/cases.jsonl): scenario, split, item, and what should happen.
