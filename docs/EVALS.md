@@ -58,6 +58,28 @@ Read these with care. The sharing and Sentinel tests were written alongside the 
 
 Classification fails the same way danger detection does. "Our man inside the crew says they move on Sunday" gives away a source without using the word. That needs a model beside the rules.
 
+## The API
+
+```bash
+pip install -r backend/requirements-dev.txt
+export TEST_DATABASE_URL=postgresql://postgres:local@localhost:5432/dragnet_test   # its tables are emptied
+python evals/api/run.py
+```
+
+20 cases for each of the seven calls, in [`evals/api/`](../evals/api/). Each one goes to a real server with a real Postgres.
+
+| Call | Result |
+|---|---|
+| `POST /api/items` | 20 of 20 |
+| `GET /api/items/{id}` | 20 of 20 |
+| `GET /api/cases` | 20 of 20 |
+| `GET /api/cases/{id}` | 20 of 20 |
+| `GET /api/events` | 20 of 20 |
+| `GET /api/releases` | 20 of 20 |
+| `POST /api/releases/{id}` | 20 of 20 |
+
+Read this with care too. The cases were written alongside the code, so they show that the API keeps its contract. They don't show that the marks are right: the misses above are in the same rules.
+
 ## Rules for the cases
 
 - One JSON object per line in [`evals/cases.jsonl`](../evals/cases.jsonl): scenario, split, item, and what should happen.

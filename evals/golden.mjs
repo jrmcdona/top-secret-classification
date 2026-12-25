@@ -1,4 +1,4 @@
-// Golden answers: inputs with the decision the rules must give. The C# back end is tested against the same files.
+// Golden answers: inputs with the decision the rules must give. The Python back end is tested against the same files.
 //   node evals/golden.mjs           checks that the JavaScript rules still match
 //   node evals/golden.mjs --write   rewrites them. Do this only after changing a rule on purpose
 import { readFileSync, writeFileSync } from "node:fs";

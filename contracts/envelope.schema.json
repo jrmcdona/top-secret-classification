@@ -33,6 +33,15 @@
         "confirmedBy": { "type": ["string", "null"] }
       }
     },
+    "route": {
+      "type": ["object", "null"],
+      "required": ["endpoint", "alert", "why"],
+      "properties": {
+        "endpoint": { "enum": ["human-now", "quarantine", "rules", "form", "document", "speech", "fast", "reason"] },
+        "alert": { "type": "boolean" },
+        "why": { "type": "array", "items": { "type": "string" } }
+      }
+    },
     "status": { "enum": ["received", "marked", "routed", "read", "waiting", "done", "failed"] }
   }
 }

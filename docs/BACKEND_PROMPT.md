@@ -1,5 +1,7 @@
 # Prompt for the back-end session
 
+> **Out of date.** The back end was started in Python with Supabase, not .NET and Cosmos DB. See [backend/README.md](../backend/README.md) for what exists. The rules and tests below still say what it must do.
+
 Start a new session with this repo attached, and paste everything below the line.
 
 ---

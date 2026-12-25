@@ -1,0 +1,16 @@
+# The back end on your own machine: docker compose up --build
+# The password and token below are for this local database only.
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_PASSWORD: local, POSTGRES_DB: dragnet }
+    volumes: ["./supabase/migrations:/docker-entrypoint-initdb.d:ro"]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "dragnet"], interval: 2s, retries: 30 }
+  api:
+    build: backend
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgresql://postgres:local@db:5432/dragnet
+      DEV_OFFICER_TOKEN: local-officer
+      CORS_ORIGINS: http://localhost:8000

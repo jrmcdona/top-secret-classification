@@ -6,3 +6,6 @@ obj/
 tools/faces/out/
 tools/faces/__pycache__/
 .DS_Store
+__pycache__/
+.pytest_cache/
+.venv/

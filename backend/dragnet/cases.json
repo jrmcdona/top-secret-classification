@@ -1,0 +1,830 @@
+[
+ {
+  "n": "Ray Colter",
+  "aka": [
+   "R. Coulter",
+   "Raymond C."
+  ],
+  "for": "Armored car robbery",
+  "kind": "Robbery",
+  "reward": 250000,
+  "city": "Tulsa, OK",
+  "region": "South",
+  "x": 487,
+  "y": 375,
+  "seen": "2026-12-22",
+  "born": 1979,
+  "ht": "6 ft 1 in",
+  "wt": 195,
+  "hair": "Brown",
+  "eyes": "Hazel",
+  "marks": "Burn mark on left palm",
+  "car": "White Ford F-150, Oklahoma plates",
+  "story": "Led a four-person crew that emptied three armored trucks in eleven weeks. He pays cash and stays at motels near truck stops.",
+  "trail": [
+   [
+    "2026-10-30",
+    "Wichita, KS",
+    "Third robbery"
+   ],
+   [
+    "2026-12-09",
+    "Amarillo, TX",
+    "Plate reader hit on the truck"
+   ],
+   [
+    "2026-12-22",
+    "Tulsa, OK",
+    "Motel clerk’s tip"
+   ]
+  ],
+  "id": 1,
+  "code": "DN-401"
+ },
+ {
+  "n": "Maren Ostlund",
+  "aka": [
+   "Halcyon",
+   "M. Lund"
+  ],
+  "for": "Ransomware attacks on hospitals",
+  "kind": "Cyber",
+  "reward": 500000,
+  "city": "Seattle, WA",
+  "region": "West",
+  "x": 97,
+  "y": 50,
+  "seen": "2026-12-18",
+  "born": 1991,
+  "ht": "5 ft 6 in",
+  "wt": 130,
+  "hair": "Blond",
+  "eyes": "Blue",
+  "marks": "Small wave tattoo on right wrist",
+  "car": "None known. Uses ferries and trains",
+  "story": "Locked the records of nine hospitals and demanded payment. She rents desks in shared offices under borrowed names.",
+  "trail": [
+   [
+    "2026-09-14",
+    "Portland, OR",
+    "Rented office raided, already empty"
+   ],
+   [
+    "2026-11-27",
+    "Spokane, WA",
+    "Bought two laptops with cash"
+   ],
+   [
+    "2026-12-18",
+    "Seattle, WA",
+    "Seen on the Bremerton ferry"
+   ]
+  ],
+  "id": 2,
+  "code": "DN-408"
+ },
+ {
+  "n": "Desmond Achterberg",
+  "aka": [
+   "Des Archer"
+  ],
+  "for": "Investment fraud",
+  "kind": "Fraud",
+  "reward": 150000,
+  "city": "Miami, FL",
+  "region": "South",
+  "x": 821,
+  "y": 572,
+  "seen": "2026-12-20",
+  "born": 1968,
+  "ht": "5 ft 10 in",
+  "wt": 210,
+  "hair": "Gray",
+  "eyes": "Brown",
+  "marks": "Wears a signet ring",
+  "car": "Silver Mercedes sedan",
+  "story": "Took $84 million from 1,300 retirees in a fake real estate fund, then vanished the day before his audit.",
+  "trail": [
+   [
+    "2026-06-02",
+    "Charlotte, NC",
+    "Missed his court date"
+   ],
+   [
+    "2026-10-11",
+    "Savannah, GA",
+    "Sold a watch at auction"
+   ],
+   [
+    "2026-12-20",
+    "Miami, FL",
+    "Asked about boat charters"
+   ]
+  ],
+  "id": 3,
+  "code": "DN-415"
+ },
+ {
+  "n": "Tobias Wrenfield",
+  "aka": [
+   "Toby Wren"
+  ],
+  "for": "Museum and gallery theft",
+  "kind": "Theft",
+  "reward": 200000,
+  "city": "Boston, MA",
+  "region": "Northeast",
+  "x": 910,
+  "y": 167,
+  "seen": "2026-12-16",
+  "born": 1984,
+  "ht": "5 ft 8 in",
+  "wt": 150,
+  "hair": "Red",
+  "eyes": "Green",
+  "marks": "Walks with a slight limp",
+  "car": "Gray Subaru wagon, Maine plates",
+  "story": "Walks in as a restorer and walks out with the original. Eleven paintings are still missing.",
+  "trail": [
+   [
+    "2026-08-21",
+    "Providence, RI",
+    "Painting swapped for a copy"
+   ],
+   [
+    "2026-11-05",
+    "Portland, ME",
+    "Rented a storage unit"
+   ],
+   [
+    "2026-12-16",
+    "Boston, MA",
+    "Seen at a framing shop"
+   ]
+  ],
+  "id": 4,
+  "code": "DN-422"
+ },
+ {
+  "n": "Yolanda Prewitt",
+  "aka": [
+   "Yoli P.",
+   "Dana Pruitt"
+  ],
+  "for": "Escape from federal custody",
+  "kind": "Escape",
+  "reward": 100000,
+  "city": "Atlanta, GA",
+  "region": "South",
+  "x": 715,
+  "y": 408,
+  "seen": "2026-12-23",
+  "born": 1987,
+  "ht": "5 ft 9 in",
+  "wt": 160,
+  "hair": "Black",
+  "eyes": "Brown",
+  "marks": "Tattoo of a swallow on her neck",
+  "car": "Blue Nissan Altima, stolen",
+  "story": "Left a prison transport van at a gas station in a guard’s jacket. She was serving nine years for robbery.",
+  "trail": [
+   [
+    "2026-12-04",
+    "Macon, GA",
+    "Escaped from the van"
+   ],
+   [
+    "2026-12-12",
+    "Birmingham, AL",
+    "Called her sister"
+   ],
+   [
+    "2026-12-23",
+    "Atlanta, GA",
+    "Seen at the bus station"
+   ]
+  ],
+  "id": 5,
+  "code": "DN-429"
+ },
+ {
+  "n": "Garrick Vandehey",
+  "aka": [
+   "G. Vandy"
+  ],
+  "for": "Arson for hire",
+  "kind": "Arson",
+  "reward": 125000,
+  "city": "Fargo, ND",
+  "region": "Midwest",
+  "x": 485,
+  "y": 118,
+  "seen": "2026-12-11",
+  "born": 1974,
+  "ht": "6 ft 3 in",
+  "wt": 240,
+  "hair": "Red-brown, cropped, under a hood",
+  "eyes": "Blue",
+  "marks": "Burn scars on both hands",
+  "car": "Green Dodge Ram with a camper top",
+  "story": "Burns down warehouses for owners who want the insurance. Two night guards were badly hurt.",
+  "trail": [
+   [
+    "2026-07-19",
+    "Duluth, MN",
+    "Warehouse fire"
+   ],
+   [
+    "2026-10-28",
+    "Sioux Falls, SD",
+    "Bought fuel cans"
+   ],
+   [
+    "2026-12-11",
+    "Fargo, ND",
+    "Seen at a hardware store"
+   ]
+  ],
+  "id": 6,
+  "code": "DN-436"
+ },
+ {
+  "n": "Lucille Fairbairn",
+  "aka": [
+   "Nurse Lucy",
+   "L. Fairchild"
+  ],
+  "for": "Medicare billing fraud",
+  "kind": "Fraud",
+  "reward": 75000,
+  "city": "Phoenix, AZ",
+  "region": "West",
+  "x": 198,
+  "y": 400,
+  "seen": "2026-12-19",
+  "born": 1961,
+  "ht": "5 ft 3 in",
+  "wt": 140,
+  "hair": "White",
+  "eyes": "Gray",
+  "marks": "Hums while she works",
+  "car": "Beige Buick Enclave",
+  "story": "Billed $31 million for home visits that never happened, many to people who had already died.",
+  "trail": [
+   [
+    "2026-05-08",
+    "Tucson, AZ",
+    "Clinic closed overnight"
+   ],
+   [
+    "2026-09-30",
+    "Yuma, AZ",
+    "Used an old bank card"
+   ],
+   [
+    "2026-12-19",
+    "Phoenix, AZ",
+    "Seen at a pharmacy"
+   ]
+  ],
+  "id": 7,
+  "code": "DN-443"
+ },
+ {
+  "n": "Marcus Thibodeaux-Lane",
+  "aka": [
+   "Captain Lane"
+  ],
+  "for": "Weapons trafficking",
+  "kind": "Trafficking",
+  "reward": 300000,
+  "city": "New Orleans, LA",
+  "region": "South",
+  "x": 611,
+  "y": 501,
+  "seen": "2026-12-21",
+  "born": 1981,
+  "ht": "6 ft 0 in",
+  "wt": 185,
+  "hair": "Black",
+  "eyes": "Brown",
+  "marks": "Gold upper left tooth",
+  "car": "30-foot shrimp boat, the Second Wind",
+  "story": "Moves stolen rifles along the Gulf coast hidden under ice and shrimp. He knows every small dock.",
+  "trail": [
+   [
+    "2026-08-02",
+    "Mobile, AL",
+    "Boat searched, cargo gone"
+   ],
+   [
+    "2026-11-18",
+    "Gulfport, MS",
+    "Bought ice for no catch"
+   ],
+   [
+    "2026-12-21",
+    "New Orleans, LA",
+    "Boat seen at a private dock"
+   ]
+  ],
+  "id": 8,
+  "code": "DN-450"
+ },
+ {
+  "n": "Ingrid Sallow",
+  "aka": [
+   "The Printer"
+  ],
+  "for": "Counterfeiting",
+  "kind": "Counterfeiting",
+  "reward": 100000,
+  "city": "Pittsburgh, PA",
+  "region": "Northeast",
+  "x": 767,
+  "y": 242,
+  "seen": "2026-12-14",
+  "born": 1972,
+  "ht": "5 ft 7 in",
+  "wt": 145,
+  "hair": "Dark brown",
+  "eyes": "Green",
+  "marks": "Ink stains on her fingers",
+  "car": "Black Honda CR-V",
+  "story": "Her twenties passed bank machines for six years. She prints in rented print shops at night.",
+  "trail": [
+   [
+    "2026-03-27",
+    "Erie, PA",
+    "Press found, still warm"
+   ],
+   [
+    "2026-10-06",
+    "Akron, OH",
+    "Fake notes at a flea market"
+   ],
+   [
+    "2026-12-14",
+    "Pittsburgh, PA",
+    "Bought special paper"
+   ]
+  ],
+  "id": 9,
+  "code": "DN-457"
+ },
+ {
+  "n": "Calvin Roe",
+  "aka": [
+   "Cal Rowe",
+   "Mr. Tuesday"
+  ],
+  "for": "Fourteen bank robberies",
+  "kind": "Robbery",
+  "reward": 120000,
+  "city": "Omaha, NE",
+  "region": "Midwest",
+  "x": 500,
+  "y": 246,
+  "seen": "2026-12-15",
+  "born": 1990,
+  "ht": "5 ft 11 in",
+  "wt": 170,
+  "hair": "Black",
+  "eyes": "Brown",
+  "marks": "Left-handed",
+  "car": "Changes cars after each robbery",
+  "story": "Always a Tuesday, always a polite note. He has never shown a weapon and has never been caught on a clear camera.",
+  "trail": [
+   [
+    "2026-11-10",
+    "Lincoln, NE",
+    "Bank robbery"
+   ],
+   [
+    "2026-12-01",
+    "Des Moines, IA",
+    "Bank robbery"
+   ],
+   [
+    "2026-12-15",
+    "Omaha, NE",
+    "Bank robbery"
+   ]
+  ],
+  "id": 10,
+  "code": "DN-464"
+ },
+ {
+  "n": "Petra Lindqvist-Moore",
+  "aka": [
+   "P. Moore"
+  ],
+  "for": "Theft of trade secrets",
+  "kind": "Cyber",
+  "reward": 180000,
+  "city": "San Francisco, CA",
+  "region": "West",
+  "x": 35,
+  "y": 265,
+  "seen": "2026-12-17",
+  "born": 1985,
+  "ht": "5 ft 5 in",
+  "wt": 125,
+  "hair": "Black",
+  "eyes": "Brown",
+  "marks": "Speaks almost in a whisper",
+  "car": "Uses ride shares under other names",
+  "story": "Copied battery designs from two employers and offered them for sale abroad.",
+  "trail": [
+   [
+    "2026-07-07",
+    "San Jose, CA",
+    "Badge used at 3 a.m."
+   ],
+   [
+    "2026-10-22",
+    "Sacramento, CA",
+    "Met a buyer"
+   ],
+   [
+    "2026-12-17",
+    "San Francisco, CA",
+    "Seen in a hotel lobby"
+   ]
+  ],
+  "id": 11,
+  "code": "DN-471"
+ },
+ {
+  "n": "Hollis Barrow",
+  "aka": [
+   "Doc Hollis"
+  ],
+  "for": "Selling fake medicine",
+  "kind": "Fraud",
+  "reward": 160000,
+  "city": "Nashville, TN",
+  "region": "South",
+  "x": 667,
+  "y": 356,
+  "seen": "2026-12-13",
+  "born": 1965,
+  "ht": "5 ft 9 in",
+  "wt": 175,
+  "hair": "Bald",
+  "eyes": "Brown",
+  "marks": "Carries a doctor’s bag",
+  "car": "Maroon Chrysler minivan",
+  "story": "Sold sugar pills as cancer drugs at church halls and county fairs in six states.",
+  "trail": [
+   [
+    "2026-04-18",
+    "Knoxville, TN",
+    "Sold at a county fair"
+   ],
+   [
+    "2026-09-09",
+    "Paducah, KY",
+    "Rented a church hall"
+   ],
+   [
+    "2026-12-13",
+    "Nashville, TN",
+    "Seen at a print shop"
+   ]
+  ],
+  "id": 12,
+  "code": "DN-478"
+ },
+ {
+  "n": "Wade Tillery",
+  "aka": [
+   "Tilly"
+  ],
+  "for": "Cargo theft",
+  "kind": "Theft",
+  "reward": 60000,
+  "city": "Denver, CO",
+  "region": "West",
+  "x": 349,
+  "y": 272,
+  "seen": "2026-12-10",
+  "born": 1983,
+  "ht": "6 ft 2 in",
+  "wt": 220,
+  "hair": "Brown",
+  "eyes": "Blue",
+  "marks": "Missing tip of right thumb",
+  "car": "Red Kenworth truck",
+  "story": "Drives off with loaded trailers from rest stops. His last one held $2 million in electronics.",
+  "trail": [
+   [
+    "2026-08-30",
+    "Cheyenne, WY",
+    "Trailer stolen"
+   ],
+   [
+    "2026-11-02",
+    "Pueblo, CO",
+    "Empty trailer found"
+   ],
+   [
+    "2026-12-10",
+    "Denver, CO",
+    "Seen at a truck wash"
+   ]
+  ],
+  "id": 13,
+  "code": "DN-485"
+ },
+ {
+  "n": "Simone Garrity",
+  "aka": [
+   "Sister Simone"
+  ],
+  "for": "Charity fraud",
+  "kind": "Fraud",
+  "reward": 50000,
+  "city": "Chicago, IL",
+  "region": "Midwest",
+  "x": 634,
+  "y": 224,
+  "seen": "2026-12-24",
+  "born": 1976,
+  "ht": "5 ft 8 in",
+  "wt": 155,
+  "hair": "Black, curly",
+  "eyes": "Brown",
+  "marks": "Speaks with a soft lisp",
+  "car": "Yellow taxis only",
+  "story": "Raised $6 million for flood victims who never saw a dollar. She is working the holidays again.",
+  "trail": [
+   [
+    "2026-06-25",
+    "Peoria, IL",
+    "Fake flood appeal"
+   ],
+   [
+    "2026-11-29",
+    "Gary, IN",
+    "Collected at a mall"
+   ],
+   [
+    "2026-12-24",
+    "Chicago, IL",
+    "Seen with a donation box"
+   ]
+  ],
+  "id": 14,
+  "code": "DN-492"
+ },
+ {
+  "n": "Emmett Krause",
+  "aka": [
+   "E. Cross"
+  ],
+  "for": "Threats against judges",
+  "kind": "Threats",
+  "reward": 175000,
+  "city": "Boise, ID",
+  "region": "West",
+  "x": 170,
+  "y": 159,
+  "seen": "2026-12-08",
+  "born": 1970,
+  "ht": "5 ft 11 in",
+  "wt": 180,
+  "hair": "Gray, long",
+  "eyes": "Blue",
+  "marks": "Deep voice, heavy smoker",
+  "car": "Tan Jeep Cherokee",
+  "story": "Mailed threats to five judges in three states. Each letter came from a different small town.",
+  "trail": [
+   [
+    "2026-09-03",
+    "Twin Falls, ID",
+    "Letter mailed"
+   ],
+   [
+    "2026-11-12",
+    "Baker City, OR",
+    "Letter mailed"
+   ],
+   [
+    "2026-12-08",
+    "Boise, ID",
+    "Seen at a post office"
+   ]
+  ],
+  "id": 15,
+  "code": "DN-499"
+ },
+ {
+  "n": "Bianca Rourke",
+  "aka": [
+   "B. Rook",
+   "Ace"
+  ],
+  "for": "Casino cheating and money laundering",
+  "kind": "Laundering",
+  "reward": 90000,
+  "city": "Las Vegas, NV",
+  "region": "West",
+  "x": 153,
+  "y": 330,
+  "seen": "2026-12-21",
+  "born": 1988,
+  "ht": "5 ft 10 in",
+  "wt": 140,
+  "hair": "Red",
+  "eyes": "Green",
+  "marks": "Rook chess piece tattooed on her shoulder",
+  "car": "White Tesla, rented",
+  "story": "Ran a team of card cheats that also washed drug money through eleven casinos.",
+  "trail": [
+   [
+    "2026-05-16",
+    "Reno, NV",
+    "Banned from a casino"
+   ],
+   [
+    "2026-10-19",
+    "Laughlin, NV",
+    "Cashed $90,000 in chips"
+   ],
+   [
+    "2026-12-21",
+    "Las Vegas, NV",
+    "Seen at a poker table"
+   ]
+  ],
+  "id": 16,
+  "code": "DN-506"
+ },
+ {
+  "n": "Silas Quade",
+  "aka": [
+   "S. Quaid"
+  ],
+  "for": "Kidnapping for ransom",
+  "kind": "Kidnapping",
+  "reward": 350000,
+  "city": "Houston, TX",
+  "region": "South",
+  "x": 511,
+  "y": 504,
+  "seen": "2026-12-19",
+  "born": 1986,
+  "ht": "6 ft 0 in",
+  "wt": 190,
+  "hair": "Dark brown",
+  "eyes": "Gray",
+  "marks": "Long scar on right forearm",
+  "car": "Black Chevrolet Tahoe",
+  "story": "Took an oil executive for nine days. The victim is safe. Quade left with the ransom.",
+  "trail": [
+   [
+    "2026-10-02",
+    "Galveston, TX",
+    "Victim released"
+   ],
+   [
+    "2026-11-21",
+    "Beaumont, TX",
+    "Marked bills spent"
+   ],
+   [
+    "2026-12-19",
+    "Houston, TX",
+    "Seen at a storage yard"
+   ]
+  ],
+  "id": 17,
+  "code": "DN-513"
+ },
+ {
+  "n": "Opal Dunmore",
+  "aka": [
+   "Opal D.",
+   "Mrs. Dunn"
+  ],
+  "for": "Identity theft",
+  "kind": "Fraud",
+  "reward": 45000,
+  "city": "Billings, MT",
+  "region": "West",
+  "x": 300,
+  "y": 130,
+  "seen": "2026-12-05",
+  "born": 1958,
+  "ht": "5 ft 2 in",
+  "wt": 135,
+  "hair": "Gray",
+  "eyes": "Blue",
+  "marks": "Often wears a green scarf",
+  "car": "RV with changing plates",
+  "story": "Has lived as at least 23 other people. Most of them found out from a debt collector.",
+  "trail": [
+   [
+    "2026-07-30",
+    "Casper, WY",
+    "Loan in a false name"
+   ],
+   [
+    "2026-10-13",
+    "Bozeman, MT",
+    "Left an RV park unpaid"
+   ],
+   [
+    "2026-12-05",
+    "Billings, MT",
+    "Opened a mailbox"
+   ]
+  ],
+  "id": 18,
+  "code": "DN-520"
+ },
+ {
+  "n": "Andre Whitlock",
+  "aka": [
+   "Dre Lock"
+  ],
+  "for": "Smuggling endangered animals",
+  "kind": "Trafficking",
+  "reward": 65000,
+  "city": "El Paso, TX",
+  "region": "South",
+  "x": 299,
+  "y": 452,
+  "seen": "2026-12-12",
+  "born": 1993,
+  "ht": "5 ft 7 in",
+  "wt": 155,
+  "hair": "Black",
+  "eyes": "Brown",
+  "marks": "Bite scar on left forearm",
+  "car": "Refrigerated van, no markings",
+  "story": "Ships parrots and turtles in cooler boxes to private collectors. Most of the animals die on the way.",
+  "trail": [
+   [
+    "2026-08-14",
+    "Laredo, TX",
+    "Crates seized"
+   ],
+   [
+    "2026-11-08",
+    "Las Cruces, NM",
+    "Van seen at a farm"
+   ],
+   [
+    "2026-12-12",
+    "El Paso, TX",
+    "Bought pet carriers"
+   ]
+  ],
+  "id": 19,
+  "code": "DN-527"
+ },
+ {
+  "n": "Conrad Pell",
+  "aka": [
+   "C. Bell",
+   "The Accountant"
+  ],
+  "for": "Bribery and witness tampering",
+  "kind": "Corruption",
+  "reward": 110000,
+  "city": "Jacksonville, FL",
+  "region": "South",
+  "x": 776,
+  "y": 472,
+  "seen": "2026-12-07",
+  "born": 1977,
+  "ht": "5 ft 10 in",
+  "wt": 165,
+  "hair": "Blond",
+  "eyes": "Blue",
+  "marks": "Never seen without a briefcase",
+  "car": "Gray Volvo sedan",
+  "story": "Kept the books for a port bribery ring, then paid two witnesses to forget him.",
+  "trail": [
+   [
+    "2026-06-15",
+    "Savannah, GA",
+    "Skipped bail"
+   ],
+   [
+    "2026-10-25",
+    "Brunswick, GA",
+    "Met a witness"
+   ],
+   [
+    "2026-12-07",
+    "Jacksonville, FL",
+    "Opened a safe deposit box"
+   ]
+  ],
+  "id": 20,
+  "code": "DN-534"
+ }
+]

@@ -2,7 +2,7 @@
 
 How Dragnet turns a flood of emails, documents, web leads, and calls into a few decisions for a person. The scenarios (S1 to S11) and requirements (F1 to F14) are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Status:** the website, the operations room simulation, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The Azure parts are a design and haven't been built. They belong in [`backend/`](../backend/), and [BACKEND_PROMPT.md](BACKEND_PROMPT.md) starts that work.
+**Status:** the website, the operations room simulation, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API routes, the queue, and the release screen's data exist in [`backend/`](../backend/), on Postgres. The agents, the readers, and everything in Azure are a design and haven't been built.
 
 - [The whole system](#the-whole-system)
 - [Life of one item](#life-of-one-item)
@@ -10,7 +10,7 @@ How Dragnet turns a flood of emails, documents, web leads, and calls into a few 
 - [How the agencies share](#how-the-agencies-share)
 - [Sentinel](#sentinel)
 - [Agents](#agents)
-- [Data in Cosmos DB](#data-in-cosmos-db)
+- [Data in Supabase](#data-in-supabase)
 - [When things break](#when-things-break)
 - [Security](#security)
 - [Decisions](#decisions)
@@ -24,9 +24,9 @@ flowchart LR
     E[Inbox]; D[Documents]; W[Web, text, social]; P[Phone recordings]
   end
   E & D & W & P --> G[Intake API<br/>gives a number, stores first]
-  G --> B[(Blob Storage<br/>originals)]
-  G --> C[(Cosmos DB)]
-  C -- change feed --> CL[Classification<br/>marks it first]
+  G --> B[(Supabase Storage<br/>originals)]
+  G --> C[(Supabase<br/>Postgres)]
+  C -- queue --> CL[Classification<br/>marks it first]
   CL --> R{Router}
   R -- danger --> H[Human alert]
   R --> EP[Endpoints<br/>rules, readers, models]
@@ -41,11 +41,11 @@ flowchart LR
 |---|---|---|
 | Intake API | Azure Container Apps | Accepts items, gives a number, stores them. Calls no model |
 | Workers | Azure Container Apps | Route items and run the steps |
-| Workflow engine | Durable Task | Remembers which steps are done, retries, and waits for people |
+| Workflow engine | A queue in Postgres, and a record of finished steps | Remembers which steps are done, retries, and waits for people |
 | Models | Microsoft Foundry | Reading, matching, arguing |
 | Readers | Content Understanding, Document Intelligence | Audio and documents to text and fields |
-| Database | Azure Cosmos DB for NoSQL | Items, facts, cases, decisions |
-| Files | Azure Blob Storage | Original emails, scans, and audio |
+| Database | Supabase (Postgres) | Items, facts, cases, decisions |
+| Files | Supabase Storage | Original emails, scans, and audio |
 | Tracing | Application Insights | One trace for each item, from arrival to decision |
 
 ## Life of one item
@@ -54,7 +54,7 @@ flowchart LR
 sequenceDiagram
   participant S as Caller
   participant I as Intake API
-  participant DB as Cosmos DB
+  participant DB as Postgres
   participant R as Router
   participant T as Transcriber
   participant M as Model
@@ -62,7 +62,7 @@ sequenceDiagram
   S->>I: 40-second recording
   I->>DB: envelope, status "received"
   I-->>S: tip number
-  DB->>R: change feed
+  DB->>R: queue
   R->>T: route "speech"
   T-->>DB: transcript with times
   R->>R: danger check on the transcript
@@ -159,7 +159,7 @@ Anything Secret or above waits for a release officer, except when a life is at r
 
 **What AI does here:** it proposes who needs to know, and drafts the tear line. **What it doesn't do:** decide. The rules decide, and a person releases. After an agent drafts a tear line, code checks that it doesn't contain the source.
 
-**In Azure,** each agency gets its own Cosmos DB account and identity. The Exchange is the only service that can reach more than one. A mistake in one agent then can't open another agency's files.
+**In the database,** each agency gets its own schema and its own role. The Exchange is the only service whose role can read more than one. This isn't built yet, and it is weaker than a separate database for each agency. A mistake in one agent then can't open another agency's files.
 
 This is a simplified model for a story, not a real rulebook. The main line is real: by law, the CIA has [no police, subpoena, or law enforcement powers](https://www.intel.gov/how-the-ic-works/our-organizations/cia).
 
@@ -193,18 +193,21 @@ It has no access to case files and can't open a line again by itself. In Azure, 
 
 The case agent is an actor, like the stars and planes in the [actors](https://github.com/jrmcdona/actors) projects: private state, a mailbox, and one message at a time. The other ideas carry over too. A busy endpoint pushes back, as in Manhattan at Night. A restarted agent rebuilds itself from the database, as a plane asks `who_am_i`.
 
-## Data in Cosmos DB
+## Data in Supabase
 
-Files stay in Blob Storage. Cosmos DB holds records, facts, and state.
+Files stay in Supabase Storage. Postgres holds records, facts, and state.
 
-| Container | Partition key | Holds | Kept |
-|---|---|---|---|
-| `items` | `/id` | Envelope, route, status, steps done | 90 days |
-| `facts` | `/office` | One fact with its source and its embedding | With the case |
-| `cases` | `/caseId` | Case, timeline, matches, recommendations | For good |
-| `decisions` | `/caseId` | Who approved what, and what they saw. Only ever added to | For good |
-| `inbox` | `/office` | Briefs, by day | 1 year |
-| `evals` | `/suite` | Eval runs and scores | For good |
+| Table | Holds | State |
+|---|---|---|
+| `items` | Envelope, mark, route, status. Also the queue | Built |
+| `hops` | Every message that crossed the network | Built |
+| `releases` | What may be sent, with its exact text | Built |
+| `decisions` | Who approved what, and what they saw. Only ever added to | Built |
+| `facts` | One fact with its source and its embedding | Later |
+| `cases` | Timeline, matches, recommendations | Later. The twenty are a file today |
+| `inbox` | Briefs, by office and day | Later |
+
+The tables are in a schema of their own, `dragnet`, which Supabase's public Data API doesn't expose.
 
 ```json
 {
@@ -216,10 +219,8 @@ Files stay in Blob Storage. Cosmos DB holds records, facts, and state.
 }
 ```
 
-- **The change feed starts the work.** A new item or fact wakes the router or the case agent. It can deliver the same change more than once, so each step checks whether it has already been done.
-- **A case and its timeline share a partition**, so they can be updated in one transaction.
-- **S7 uses hybrid search** on `facts`: words and meaning together, in the same database as the records.
-- **Watch `facts`.** One office is one partition. Before an office nears the 20 GB limit of a logical partition, split the key by month.
+- **The items table is the queue.** A worker locks the next item, marks and routes it, and saves everything in one transaction. Another worker skips what is locked.
+- **S7 uses hybrid search** on `facts`: words and meaning together, with `pgvector`, in the same database as the records.
 
 ## When things break
 
@@ -227,7 +228,7 @@ Files stay in Blob Storage. Cosmos DB holds records, facts, and state.
 |---|---|---|
 | A worker dies in the middle of an item | Another one continues from the last finished step | Kill test |
 | A model hangs | Timeout, one retry, then one endpoint up | Freeze test |
-| Foundry is down | `human-now` and `rules` still work. The rest waits in Cosmos DB | Outage test |
+| Foundry is down | `human-now` and `rules` still work. The rest waits in Postgres | Outage test |
 | 3,000 tips in an hour | Tips are stored at once and worked through at a fixed rate, urgent ones first | Load test |
 | The same tip 400 times | Grouped by content, counted as one source | Eval case |
 | An agent loops | Limit on steps and spending for each item, then a person | Budget test |
@@ -246,8 +247,9 @@ A model call can be paid for twice if a worker dies between the answer and the s
 
 | Decision | Instead of | Because |
 |---|---|---|
-| Cosmos DB for records and search | A separate search index | One place to write, and nothing to keep in sync |
-| Durable Task for workflows and case actors | Orleans, suggested earlier | It has actors *and* long workflows with human waits, and an extension for Microsoft Agent Framework |
+| Python | .NET, Rust, TypeScript | Good libraries for documents and models, and speed isn't the problem at this size |
+| Supabase for records, files, sign-in, and search | Cosmos DB, planned earlier | One service does four jobs, and Postgres can be the queue too |
+| The items table is the queue | Durable Task, planned earlier, or Supabase Queues | An item and its result are saved in one transaction, so a crash can't lose or repeat a step. Look again when the agents need long workflows |
 | Routing in code | A model that routes | Repeatable, free, testable, and it works in an outage |
 | Danger check in code first, then a model | A model only | Code can't be down. But the evals show that code alone misses too much |
 | Skeptic on a different model | The same model twice | Two copies tend to make the same mistake |
@@ -256,7 +258,7 @@ A model call can be paid for twice if a worker dies between the answer and the s
 ## Build order
 
 1. **The world:** 2,000 invented items with an answer key.
-2. **Intake and Cosmos DB:** envelope, storage, change feed.
+2. **Intake and the database:** envelope, storage, queue. *Done, for text.*
 3. **S3 online leads, end to end.** The simplest channel, with the router and one model.
 4. **S4 calls and S2 documents.**
 5. **S1 inbox briefs.**
@@ -265,7 +267,5 @@ A model call can be paid for twice if a worker dies between the answer and the s
 
 ## Sources
 
-- [Cosmos DB overview](https://learn.microsoft.com/en-us/azure/cosmos-db/overview) and [vector search](https://learn.microsoft.com/en-us/azure/cosmos-db/vector-search)
 - [Choosing a document tool](https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/choosing-right-ai-tool) and [audio in Content Understanding](https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/audio/overview)
 - [Model router in Foundry](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router-models)
-- [Durable extension for Agent Framework](https://learn.microsoft.com/en-us/agent-framework/integrations/durable-extension)

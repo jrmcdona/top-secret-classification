@@ -1,0 +1,20 @@
+{"id": "get-cases-01", "what": "There are twenty", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "count": 20}}
+{"id": "get-cases-02", "what": "Every case has its own code", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "unique": "code"}}
+{"id": "get-cases-03", "what": "They come in order", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "first": {"id": 1, "code": "DN-401"}, "last": {"id": 20, "code": "DN-534"}}}
+{"id": "get-cases-04", "what": "The list leaves out the trail", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "lacks": ["\"trail\""]}}
+{"id": "get-cases-05", "what": "No sign-in is needed: the website is public", "request": {"method": "GET", "path": "/api/cases", "auth": "wrong"}, "expect": {"status": 200, "count": 20}}
+{"id": "get-cases-06", "what": "A question mark changes nothing", "request": {"method": "GET", "path": "/api/cases?limit=1"}, "expect": {"status": 200, "count": 20}}
+{"id": "get-cases-07", "what": "The list can't be posted to", "request": {"method": "POST", "path": "/api/cases", "body": {}}, "expect": {"status": 405}}
+{"id": "get-cases-08", "what": "The list can't be deleted", "request": {"method": "DELETE", "path": "/api/cases"}, "expect": {"status": 405}}
+{"id": "get-cases-09", "what": "Colter's reward", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"code": "DN-401", "n": "Ray Colter", "reward": 250000}}}
+{"id": "get-cases-10", "what": "Ostlund's other names", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"code": "DN-408", "aka": ["Halcyon", "M. Lund"]}}}
+{"id": "get-cases-11", "what": "Achterberg's crime", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"code": "DN-415", "for": "Investment fraud", "kind": "Fraud"}}}
+{"id": "get-cases-12", "what": "Wrenfield's city", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"code": "DN-422", "city": "Boston, MA", "region": "Northeast"}}}
+{"id": "get-cases-13", "what": "Prewitt's place on the map", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"code": "DN-429", "x": 715, "y": 408}}}
+{"id": "get-cases-14", "what": "Vandehey was last seen", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"code": "DN-436", "seen": "2026-12-11"}}}
+{"id": "get-cases-15", "what": "Quade's marks", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"n": "Silas Quade", "marks": "Long scar on right forearm"}}}
+{"id": "get-cases-16", "what": "Garrity's car", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"n": "Simone Garrity", "car": "Yellow taxis only"}}}
+{"id": "get-cases-17", "what": "Roe's height and weight", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"n": "Calvin Roe", "ht": "5 ft 11 in", "wt": 170}}}
+{"id": "get-cases-18", "what": "Krause's birth year is a number", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"n": "Emmett Krause", "born": 1970}}}
+{"id": "get-cases-19", "what": "A name with a hyphen survives", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"n": "Petra Lindqvist-Moore"}}}
+{"id": "get-cases-20", "what": "A curly apostrophe survives", "request": {"method": "GET", "path": "/api/cases"}, "expect": {"status": 200, "find": {"n": "Hollis Barrow", "marks": "Carries a doctor’s bag"}}}
