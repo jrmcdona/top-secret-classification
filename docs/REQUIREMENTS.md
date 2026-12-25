@@ -143,6 +143,17 @@ Sample data proves the plumbing, not the intelligence. So anyone can put a new s
 - If the model is busy, slow, or missing, the rules carry on alone and the screen says so.
 - A signal that matches no one shows no face.
 
+### S14. The arrest
+
+The FBI goes into a hotel room and takes one of the twenty.
+
+- The control center sees it first, as **flash traffic** from the field team's camera: team in position, entry, subject in custody.
+- The public finds out last, outside in the rain, as **breaking news**. A command center doesn't call it that. A newsroom does.
+- It happens only in the USA, because the FBI can't arrest anyone abroad.
+- A person presses the button. No agent can start it.
+- No weapons and no violence are shown. The word "Fiction" stays on screen the whole time, so a screenshot can't pass for news.
+- The person is then marked "In custody" in the control center and on the wall of faces.
+
 ## What the system must do
 
 | ID | Requirement | Scenarios |

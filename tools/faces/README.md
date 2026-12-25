@@ -11,3 +11,9 @@ python grade.py                       # film look, saved to frontend/assets
 ```
 
 About a minute for each face on two CPU cores.
+
+`scene.py` renders the arrest: posed bodies in the corridor, at the door, and outside. It needs the `rigs` folder of the same model.
+
+```bash
+mkdir -p arrest && python scene.py 1440 28 corridor door walk   # width, samples, which shots
+```
