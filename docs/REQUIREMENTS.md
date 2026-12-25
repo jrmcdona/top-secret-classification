@@ -171,7 +171,10 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 - **Motion** is slow. A light flickers, a face surfaces. Nothing bounces.
 - **Words** are short and flat, the way an operative would say them.
 - **It must still work.** Text stays readable, everything can be reached by keyboard, and motion stops for people who ask for that.
-- **The operations room** is the signature shot: a red light sweeps the room, then red traffic crosses the network from one agency to the next.
+- **The control center** is the signature shot. The globe flies to the place, a red light sweeps the room, the evidence appears, and it is stamped. Then red traffic crosses the network from one agency to the next.
+- **The evidence looks like itself:** a cable, an email, a scanned page, a recording. The source is blacked out as soon as a tear line leaves.
+- **A radio voice** reads the moments that matter. It can be turned off.
+- **Built for one large desktop screen.**
 - The CIA and FBI are named as characters in a story. No seals are used, nothing poses as their website, and every page says it is fiction.
 
 ## First release

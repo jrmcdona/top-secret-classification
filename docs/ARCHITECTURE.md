@@ -2,7 +2,7 @@
 
 How Dragnet turns a flood of emails, documents, web leads, and calls into a few decisions for a person. The scenarios (S1 to S11) and requirements (F1 to F14) are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Status:** the website, the operations room simulation, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The Azure parts are a design and haven't been built. They belong in [`backend/`](../backend/), and [BACKEND_PROMPT.md](BACKEND_PROMPT.md) starts that work.
+**Status:** the website, the control center simulation, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The Azure parts are a design and haven't been built. They belong in [`backend/`](../backend/), and [BACKEND_PROMPT.md](BACKEND_PROMPT.md) starts that work.
 
 - [The whole system](#the-whole-system)
 - [Life of one item](#life-of-one-item)
@@ -129,7 +129,7 @@ flowchart TD
 
 ## How the agencies share
 
-The FBI and the CIA don't connect to each other, and neither connects to the states. Everything passes through **the Exchange**, which decides for each receiver. The rules are in [`frontend/rules/policy.js`](../frontend/rules/policy.js). See it run in the [operations room](../frontend/ops.html).
+The FBI and the CIA don't connect to each other, and neither connects to the states. Everything passes through **the Exchange**, which decides for each receiver. The rules are in [`frontend/rules/policy.js`](../frontend/rules/policy.js). See it run in the [control center](../frontend/ops.html).
 
 ```mermaid
 flowchart LR

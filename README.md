@@ -10,7 +10,7 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 | [Requirements](docs/REQUIREMENTS.md) | The eleven scenarios and what the system must do |
 | [Architecture](docs/ARCHITECTURE.md) | Parts, routing, agents, Cosmos DB, failures |
 | [Evals](docs/EVALS.md) | How we measure it, and today's scores |
-| [Operations room](frontend/ops.html) | The live simulation: leads cross the network between the CIA, FBI, and police |
+| [Control center](frontend/ops.html) | The live simulation: leads cross the network between the CIA, FBI, and police |
 | [Website](frontend/index.html) | The most wanted, and three ways to send a tip |
 
 ## Status
@@ -18,7 +18,7 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 | Part | State |
 |---|---|
 | Website | Works. Tips stay in the browser |
-| Operations room | Works. The agents in it are scripted. The rules it follows are real code |
+| Control center | Works. The agents in it are scripted. The rules it follows are real code |
 | Classification, routing, sharing, and Sentinel rules | Work, with evals. Danger detection and classification need a model |
 | Azure, Cosmos DB, agents | Designed, not built |
 
@@ -32,8 +32,9 @@ npm run evals
 ## Layout
 
 ```text
-frontend/      the site: index.html (the twenty), ops.html (operations room)
+frontend/      the site: index.html (the twenty), ops.html (control center)
   rules/       classification, routing, sharing, Sentinel. Runs in the browser and in the evals
+  room/        the control center's globe, places, and evidence screen
   assets/      portraits
 backend/       .NET services on Azure. Not started
 contracts/     what both sides must agree on: the API, the records, and golden answers
