@@ -12,14 +12,6 @@ jobs:
       - run: npm run evals
   backend:
     runs-on: ubuntu-latest
-    services:
-      db:
-        image: postgres:17
-        env: { POSTGRES_PASSWORD: local, POSTGRES_DB: dragnet_test }
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
-    env:
-      TEST_DATABASE_URL: postgresql://postgres:local@localhost:5432/dragnet_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,7 +34,6 @@ jobs:
     concurrency: { group: deploy, cancel-in-progress: false }
     env:
       GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SITE: https://${{ github.repository_owner }}.github.io
     steps:
       - uses: actions/checkout@v4
@@ -62,8 +53,10 @@ jobs:
       - name: Deploy
         run: |
           URL=$(az deployment group create --resource-group "$GROUP" --name "dragnet-api-$GITHUB_RUN_NUMBER" --template-file infra/app.bicep \
-            --parameters image="$IMAGE" supabaseUrl="$SUPABASE_URL" corsOrigins="$SITE" --query properties.outputs.url.value -o tsv)
+            --parameters image="$IMAGE" corsOrigins="$SITE" --query properties.outputs.url.value -o tsv)
           echo "URL=$URL" >> "$GITHUB_ENV"
+      - name: Switch the agents off, or they cost money until someone does
+        run: bash infra/demo.sh off
       - name: Wait until the new version answers
         run: |
           for _ in $(seq 60); do

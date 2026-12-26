@@ -1,64 +1,132 @@
-"""Marks and routes what has arrived. Plain code: it works when every model is down.
+"""How work is handed on. Every item says which step is `next`, and each step's worker looks for its own name there.
 
-One item is one transaction. If the worker dies in the middle, nothing was saved, and the item is taken again.
+1. Claim the item for a short time. If two try, one is refused.
+2. Do the work.
+3. Save the answer and the name of the next step, in one write. That change wakes the next agent.
+
+A worker that dies leaves its claim behind. When the claim runs out, another one starts the step again.
+So a step can run twice, but its answer is saved once, and its messages appear once.
 """
 import asyncio
 import logging
+import os
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 
-from psycopg.types.json import Jsonb
-from psycopg_pool import AsyncConnectionPool
-
+from .db import Conflict, Unavailable
+from . import tracing
 from .rules.classify import classify
 from .rules.router import full_text, route
-from .store import NAMES, add_hops, known_case
+from .store import NAMES, add_hops, change_item, new_id, now_iso, within_budget
 
 log = logging.getLogger("dragnet.worker")
+CLAIM_SECONDS = 100  # longer than every try of every model in llm.py together
+MAX_TRIES = 3
+SWEEP_SECONDS = 15  # how often to look for claims that ran out
+DAILY_ITEMS = int(os.environ.get("DAILY_ITEMS", "200"))
 
 
-async def work_one(db: AsyncConnectionPool) -> bool:
-    """Handles the next item, urgent ones first. False when nothing is waiting."""
-    item_id = None
+@dataclass
+class Result:
+    hops: list[tuple[str, str, str, str]] = field(default_factory=list)
+    next: str | None = None
+    status: str | None = None  # None leaves it as it is
+    record: dict | None = None  # what the agent answered
+    changes: dict = field(default_factory=dict)
+
+
+Step = Callable[..., Awaitable[Result]]
+
+
+async def mark(db, item: dict, llm=None) -> Result:
+    """The first step. Plain code, inside the API: it works when every model is down."""
+    seen = bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"]))
+    text = full_text(item["subject"], item["text"])
+    level, routed = classify(text, NAMES, item["from"]), route(item, seen=seen)
+    hops = [("classify", "vault", "store", "Sealed copy stored"), ("classify", "router", "mark", f"{level['level']}. {level['why'][0]}")]
+    if routed["alert"]:
+        hops.append(("router", "officer", "alert", "Danger now. The duty officer is awake"))
+    person = routed["endpoint"] == "quarantine"
+    hops.append(("router", "officer" if person else "fbi", "read", f"Routed to {routed['endpoint']}"))
+    following = None if person or routed["endpoint"] == "rules" else "intake"
+    if following and not await within_budget(db, DAILY_ITEMS):
+        following = None
+        hops.append(("router", "officer", "hold", "Today's limit for the agents is reached. A person has to read it"))
+    return Result(hops, following, "routed", changes={"mark": {**level, "confirmedBy": None}, "route": routed})
+
+
+async def work_one(db, name: str = "mark", step: Step = mark, llm=None) -> bool:
+    """Handles the next item for this step, urgent ones first. False when nothing is waiting."""
+    me = new_id("worker")
+    for found in await db.find("due", 5, step=name, now=time.time()):
+        found.update(claimedBy=me, claimUntil=time.time() + CLAIM_SECONDS, tries=found["tries"] + 1)
+        try:
+            await db.write("items", found["id"], replace=[found])
+        except Conflict:
+            continue  # another worker was faster
+        await _do(db, name, step, llm, found, me)
+        return True
+    return False
+
+
+async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
+    item_id = item["id"]
+
+    def mine(d: dict) -> bool:
+        return d["claimedBy"] == me and d["next"] == name
+
+    def let_go(d: dict):
+        if not mine(d):
+            return False
+        d.update(claimedBy=None, claimUntil=0)
+
     try:
-        async with db.connection() as conn:
-            r = await (await conn.execute(
-                "select * from dragnet.items where status = 'received' order by urgent desc, arrival limit 1 for update skip locked")).fetchone()
-            if not r:
-                return False
-            item_id = r["id"]
-            seen = await (await conn.execute("select 1 from dragnet.items where content_hash = %s and arrival < %s limit 1",
-                                             (r["content_hash"], r["arrival"]))).fetchone()
-            mark = classify(full_text(r["subject"], r["body"]), NAMES, r["source"])
-            routed = route({"subject": r["subject"], "text": r["body"], "mime": r["mime"], "form": r["form"],
-                            "messages": r["messages"], "contentHash": r["content_hash"]}, seen=bool(seen))
-            hops = [("classify", "vault", "store", "Sealed copy stored"),
-                    ("classify", "router", "mark", f"{mark['level']}. {mark['why'][0]}")]
-            if routed["alert"]:
-                hops.append(("router", "officer", "alert", "Danger now. The duty officer is awake"))
-            to = "officer" if routed["endpoint"] == "quarantine" else "fbi"
-            hops.append(("router", to, "read", f"Routed to {routed['endpoint']}"))
-            await conn.execute("update dragnet.items set mark = %s, route = %s, status = 'routed' where id = %s",
-                               (Jsonb({**mark, "confirmedBy": None}), Jsonb(routed), item_id))
-            await add_hops(conn, item_id, known_case(r["case_hint"]), hops)
-        return True
+        if item["tries"] > MAX_TRIES:
+            raise RuntimeError("tried too often")
+        with tracing.step(name, item_id, tries=item["tries"]) as span:
+            r = await step(db, item, llm)
+            await add_hops(db, item_id, r.changes.get("caseId", item["caseId"]), name, r.hops)
+            span.set_attributes({"next": r.next or "nobody", "to_a_person": any(h[1] == "officer" for h in r.hops)})
+    except asyncio.CancelledError:
+        # Told to stop, for example by a new version. Give the item back at once.
+        await asyncio.shield(change_item(db, item_id, let_go))
+        raise
+    except Unavailable:
+        raise
     except Exception:
-        if item_id is None:
-            raise
-        log.exception("item %s failed", item_id)
+        log.exception("%s failed on %s, try %d", name, item_id, item["tries"])
+        if item["tries"] < MAX_TRIES:
+            await change_item(db, item_id, let_go)
+            return
         # Set it aside for a person, so that one bad item can't block the rest.
-        async with db.connection() as conn:
-            done = await conn.execute("update dragnet.items set status = 'failed' where id = %s and status = 'received'", (item_id,))
-            if done.rowcount:
-                await add_hops(conn, item_id, None, [("router", "officer", "alert", "An item could not be processed. A person has to read it")])
-        return True
+        r = Result(status="failed")
+        await add_hops(db, item_id, item["caseId"], f"{name}:failed", [("router", "officer", "alert", "An item could not be processed. A person has to read it")])
+
+    def save(d: dict):
+        if not mine(d):
+            log.warning("%s was too slow with %s. Another worker has it", name, item_id)
+            return False
+        d.update(r.changes, next=r.next, claimedBy=None, claimUntil=0, tries=0)
+        if r.status:
+            d["status"] = r.status
+        if r.record is not None:
+            d["steps"][name] = {"at": now_iso(), **r.record}
+    await change_item(db, item_id, save)
 
 
-async def run(db: AsyncConnectionPool, idle: float = 0.5) -> None:
+async def run(db, name: str = "mark", step: Step = mark, llm=None, every: float = 1.0) -> None:
+    """Waits for changes to the items, and works until nothing is left."""
+    bookmark, swept = None, 0.0
     while True:
         try:
-            busy = await work_one(db)
-        except Exception:
-            log.exception("the worker can't reach the database")
-            busy = False
-            await asyncio.sleep(2)
-        if not busy:
-            await asyncio.sleep(idle)
+            changed, bookmark = await db.changed(bookmark)
+            if changed or time.monotonic() - swept > SWEEP_SECONDS or not swept:
+                while await work_one(db, name, step, llm):
+                    pass
+                swept = time.monotonic()
+        except Exception as e:
+            log.error("%s: %s %s", name, type(e).__name__, e if isinstance(e, Unavailable) else "", exc_info=not isinstance(e, Unavailable))
+            bookmark, swept = None, 0.0
+            await asyncio.sleep(3)
+        await asyncio.sleep(every)

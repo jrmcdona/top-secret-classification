@@ -1,13 +1,30 @@
 # Back end
 
-The API in [contracts/API.md](../contracts/API.md), in Python with FastAPI. Records are in Postgres, which is Supabase in production.
+The API in [contracts/API.md](../contracts/API.md) and four agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
+
+```text
+tip -> api -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> release officer
+        \______________ each arrow is one saved change in Cosmos DB ______________/
+```
+
+## How agents hand on work
+
+Every item has a field `next`, with the name of the agent whose turn it is.
+
+1. The agent hears from the change feed that something changed, and looks for items with its own name. Every 15 seconds it looks anyway.
+2. It claims one for 100 seconds. If two try, Cosmos DB refuses one, because the document has changed since it was read.
+3. It asks its model, then saves the answer and the next name in one write. That change wakes the next agent.
+
+An agent that dies leaves its claim behind, and the step starts again when the claim runs out. So a model may be paid twice, but an answer is saved once and a message appears once. An agent that is told to stop gives its item back at once.
+
+If a model fails or refuses, there is one retry, then another model, then a person. A refused danger check is an alert.
 
 ## Run it
 
 ```bash
-docker compose up --build      # from the top folder
-curl -X POST localhost:8080/api/items -H 'content-type: application/json' -d '{"channel":"web","text":"I saw Ray Colter at the truck stop."}'
-curl -N localhost:8080/api/events
+docker compose up --build      # from the top folder. Nothing is saved, and the models are stand-ins
+curl -X POST localhost:8080/api/items -H 'content-type: application/json' -d '{"channel":"web","text":"I saw Ray Colter at the truck stop.","caseHint":"DN-401"}'
+curl -N localhost:8080/api/events -H 'last-event-id: 0'
 curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 ```
 
@@ -15,56 +32,51 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 
 | File | Job |
 |---|---|
-| `dragnet/app.py` | The routes |
-| `dragnet/models.py` | What a sender may send |
-| `dragnet/store.py` | Everything that touches the database |
-| `dragnet/worker.py` | Marks and routes each item. Runs inside the API for now |
+| `dragnet/app.py` | The routes. Also marks and routes each item, in code |
+| `dragnet/__main__.py` | Starts one agent: `python -m dragnet intake` |
+| `dragnet/agents.py` | What each agent asks its model, and what code does with the answer |
+| `dragnet/worker.py` | Claims, retries, and handing on |
+| `dragnet/llm.py` | The only place that calls a model |
+| `dragnet/store.py` | What is kept, and the rules for changing it |
+| `dragnet/db.py` | Cosmos DB, and a stand-in in memory for tests |
+| `dragnet/tracing.py` | One trace for each item, across all containers |
+| `dragnet/people.py` | The twenty, new people, and who is in custody |
+| `dragnet/images.py` | Stores finished drawings: `python -m dragnet.images 21 face.jpg arrest.jpg` |
 | `dragnet/exchange.py` | Decides who may be told, and queues it for an officer |
-| `dragnet/auth.py` | Checks Supabase sign-in |
 | `dragnet/rules/` | The rules from `frontend/rules/`, in Python |
-
-## What's missing
-
-- Nothing calls the Exchange yet. An agent has to say who needs to know and draft the tear line, so `/api/releases` stays empty outside the tests.
-- Files and audio. Only text can be sent.
-- A limit on how often one sender may post.
-- The website and the operations room still run on their own.
 
 ## Settings
 
 | Variable | |
 |---|---|
-| `DATABASE_URL` | Needed. A secret |
-| `SUPABASE_URL` | `https://….supabase.co`. Turns on real sign-in |
-| `DEV_OFFICER_TOKEN` | A stand-in for signing in, on your own machine only. The API won't start with this and `SUPABASE_URL` together |
+| `COSMOS_URL` | Needed, unless `LOCAL=true` |
+| `AI_ENDPOINT` | The models. Without it, stand-ins answer |
+| `OFFICER_PASSCODE` | What the release officer signs in with. A secret |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | Where traces go. Without it there are none |
+| `AZURE_CLIENT_ID` | Which identity to use, in Azure. There are no keys |
+| `IMAGES_URL` | Where drawings are, such as `https://….blob.core.windows.net/subjects`. Without it none are shown |
 | `CORS_ORIGINS` | Websites that may call the API, with commas between |
-| `RUN_WORKER` | `false` to run the API without the worker |
+| `DAILY_ITEMS` | How many items a day may go to the models. 200 unless set |
+| `LOCAL` | `true` runs without Cosmos DB and saves nothing |
 
-## Supabase
+## Azure
 
-1. Create a project, then apply `supabase/migrations/`, with `supabase db push` or in the SQL editor.
-2. Copy the connection string for the **pooler**. The direct one may need IPv6.
-3. Use asymmetric signing keys for Auth. Older projects that share one secret for all tokens have to switch.
-4. Make someone a release officer by setting `app_metadata.role` to `release_officer`, in SQL or with the admin API. Signing up is not enough.
+Everything is in [`infra/`](../infra/), in East US 2.
 
-## Azure Container Apps
+```bash
+bash infra/setup.sh       # once. Shows what it will create and what that costs, and asks first
+bash infra/demo.sh on     # and off, when you are done. Off, the containers cost nothing
+az containerapp logs show -g dragnet -n dragnet-intake --follow
+az containerapp secret show -g dragnet -n dragnet-api --secret-name officer-passcode --query value -o tsv
+```
 
-Everything is in [`infra/`](../infra/), and the region is East US 2. No password or key is stored in GitHub.
+Copy the values that `setup.sh` prints into the repo's settings on GitHub. From then on, every push to `main` that passes the tests is deployed, with the demo off.
 
-1. Set up Supabase first, as above.
-2. Open Azure Cloud Shell and choose Bash. You need to be an owner of the subscription, because the script gives out access.
+## What's missing
 
-   ```bash
-   git clone https://github.com/jrmcdona/top-secret-classification && cd top-secret-classification
-   bash infra/setup.sh
-   ```
-
-3. It shows what it will create and what that costs, and asks before it starts. Then it lists the models you already have, and gives the app access to the resource you choose. It creates no models.
-4. Copy the values it prints into the repo's settings on GitHub.
-
-From then on, every push to `main` that passes the tests is deployed. The job waits until the new version answers `/readyz`, and until then the old one keeps running.
-
-- One copy always runs, or nothing works through the queue. More than one is safe.
-- Changes to the tables aren't applied by the deployment. Apply a new migration first.
-- After a new database password, run `setup.sh` again.
-- A deleted key vault keeps its name for 90 days. To set up again after deleting everything, run `az keyvault purge --name <name>` first.
+- The job that draws new people. They stay silhouettes until someone runs `tools/faces/` and stores the result.
+- The agents only know the twenty. A tip about a new person isn't matched to that person's case.
+- Files and audio. Only text can be sent.
+- A limit on how often one sender may post. There is only the daily limit for the models.
+- The website and the operations room still run on their own.
+- Agencies share one database. In a real system each would have its own.

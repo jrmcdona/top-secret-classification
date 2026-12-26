@@ -62,11 +62,10 @@ Classification fails the same way danger detection does. "Our man inside the cre
 
 ```bash
 pip install -r backend/requirements-dev.txt
-export TEST_DATABASE_URL=postgresql://postgres:local@localhost:5432/dragnet_test   # its tables are emptied
 python evals/api/run.py
 ```
 
-20 cases for each of the seven calls, in [`evals/api/`](../evals/api/). Each one goes to a real server with a real Postgres.
+At least 20 cases for each of the ten calls, in [`evals/api/`](../evals/api/). Each one goes to a real server, with the database in memory. They don't test Cosmos DB itself.
 
 | Call | Result |
 |---|---|

@@ -42,6 +42,17 @@
         "why": { "type": "array", "items": { "type": "string" } }
       }
     },
+    "caseId": { "type": ["string", "null"], "description": "The fugitive it is about, once code has checked that the case exists." },
+    "steps": {
+      "type": "object",
+      "description": "What each agent answered, by agent. Suggestions, never decisions.",
+      "propertyNames": { "enum": ["intake", "case", "skeptic", "liaison"] },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["at", "model"],
+        "properties": { "at": { "type": "string", "format": "date-time" }, "model": { "type": ["string", "null"] }, "error": { "type": "string" } }
+      }
+    },
     "status": { "enum": ["received", "marked", "routed", "read", "waiting", "done", "failed"] }
   }
 }

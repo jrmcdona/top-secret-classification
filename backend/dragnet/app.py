@@ -5,16 +5,15 @@ import json
 import logging
 from typing import Annotated
 
-import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from psycopg_pool import PoolTimeout
 
-from . import store, worker
-from .auth import Auth, officer
-from .models import Decision, NewItem
+from . import people, store, tracing, worker
+from .auth import officer
+from .db import Unavailable
+from .models import Decision, NewArrest, NewItem, NewSubject
 from .settings import Settings
 
 MAX_BODY = 300_000
@@ -54,27 +53,33 @@ class BodyLimit:
         return await self.app(scope, receive, send)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, db=None) -> FastAPI:
+    """db: one that is already open, to share it with the agents or a test."""
     s = settings or Settings.from_env()
+    if not settings:  # started on its own, as in Azure
+        tracing.start("api")
     logging.basicConfig(level=logging.INFO)
+    logging.getLogger("azure").setLevel(logging.WARNING)
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.db = store.pool(s.database_url)
-        await app.state.db.open()
+        app.state.db = db or s.database()
+        if not db:
+            await app.state.db.open()
         job = asyncio.create_task(worker.run(app.state.db)) if s.run_worker else None
         yield
         if job:
             job.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await job
-        await app.state.db.close()
+        if not db:
+            await app.state.db.close()
 
     app = FastAPI(title="Dragnet", description="Everything here is fiction.", lifespan=lifespan)
-    app.state.auth = Auth(s)
+    app.state.passcode = s.passcode
     app.add_middleware(BodyLimit)
     if s.cors_origins:
-        app.add_middleware(CORSMiddleware, allow_origins=list(s.cors_origins), allow_methods=["GET", "POST"],
+        app.add_middleware(CORSMiddleware, allow_origins=list(s.cors_origins), allow_methods=["GET", "POST", "DELETE"],
                            allow_headers=["authorization", "content-type", "last-event-id"])
 
     @app.exception_handler(RequestValidationError)
@@ -82,10 +87,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Says what is wrong without repeating what was sent.
         return JSONResponse({"detail": [{"field": ".".join(str(x) for x in i["loc"][1:]), "problem": i["msg"]} for i in e.errors()]}, 422)
 
-    @app.exception_handler(PoolTimeout)
-    @app.exception_handler(psycopg.OperationalError)
+    @app.exception_handler(Unavailable)
     async def down(_: Request, e: Exception):
-        logging.getLogger("dragnet").error("database: %s", type(e).__name__)
+        logging.getLogger("dragnet").error("database: %s", e)
         return JSONResponse({"detail": "The database can't be reached. Try again"}, 503, {"Retry-After": "5"})
 
     @app.get("/healthz")
@@ -94,8 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/readyz")
     async def ready(request: Request):
-        async with request.app.state.db.connection() as conn:
-            await conn.execute("select 1 from dragnet.items limit 1")
+        await request.app.state.db.ping()
         return {"ok": True}
 
     @app.post("/api/items", status_code=202)
@@ -110,14 +113,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return found
 
     @app.get("/api/cases")
-    async def cases():
-        return [{k: v for k, v in c.items() if k != "trail"} for c in store.CASES]
+    async def cases(request: Request):
+        return [{k: v for k, v in c.items() if k != "trail"} for c in await people.everyone(request.app.state.db, s.images_url)]
 
     @app.get("/api/cases/{code}")
-    async def case(code: str):
-        if code not in store.CASE_BY_CODE:
+    async def case(code: str, request: Request):
+        for c in await people.everyone(request.app.state.db, s.images_url):
+            if c["code"] == code:
+                return c
+        raise HTTPException(404, "No such case")
+
+    @app.post("/api/subjects", status_code=201)
+    async def add_subject(new: NewSubject, request: Request, who: Officer):
+        result = await people.open_subject(request.app.state.db, new.itemId, new.look.model_dump(), who, s.images_url)
+        if result == "missing":
+            raise HTTPException(404, "No such item")
+        if result == "exists":
+            raise HTTPException(409, "This item already has a case")
+        return result
+
+    # No agent may call these. Agents have no passcode, and nothing in agents.py leads here.
+    @app.post("/api/arrests", status_code=201)
+    async def add_arrest(new: NewArrest, request: Request, who: Officer):
+        result = await people.arrest(request.app.state.db, new.caseId, who)
+        if result == "missing":
             raise HTTPException(404, "No such case")
-        return store.CASE_BY_CODE[code]
+        if result == "already":
+            raise HTTPException(409, "Already in custody")
+        return result
+
+    @app.delete("/api/arrests", status_code=204)
+    async def free_everyone(request: Request, who: Officer):
+        await people.free_everyone(request.app.state.db, who)
+        return Response(status_code=204)
 
     @app.get("/api/events")
     async def events(request: Request, last_event_id: Annotated[str | None, Header()] = None):
@@ -136,7 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             while not await request.is_disconnected():
                 try:
                     hops = await store.hops_after(db, seq)
-                except (psycopg.OperationalError, PoolTimeout):
+                except Unavailable:
                     return  # the browser reconnects from where it was
                 for seq, hop in hops:
                     yield f"id: {seq}\nevent: hop\ndata: {json.dumps(hop, ensure_ascii=False)}\n\n"

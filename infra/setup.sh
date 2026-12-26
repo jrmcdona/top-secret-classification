@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepares Azure for Dragnet. Run it once, in Azure Cloud Shell (Bash), from the top folder of the repo:
 #   bash infra/setup.sh
-# It shows what it will create and asks first. It creates no models. It is safe to run again.
+# It shows what it will create and asks first. It is safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,10 +31,12 @@ Region:          $LOCATION
 Resource group:  $GROUP
 
 This will create, in that resource group:
-  a container registry (Basic), a Container Apps environment, a log workspace, a key vault,
-  and two identities without passwords: one for the app, one for GitHub.
+  Cosmos DB (free tier, limited to what is free), five model deployments, a container registry (Basic),
+  a Container Apps environment, a log workspace, Application Insights, a key vault, storage for images, and two identities without passwords:
+  one for the API and the agents, one for GitHub.
 
-These cost money, about 20 US dollars a month once the app is running. That is an estimate, so set a budget alert.
+These cost money: about 5 US dollars a month for the registry, models by the token, and about 30 to 100 dollars a month
+if the containers are left on. infra/demo.sh switches them off. These are estimates, so set a budget alert.
 To remove it all later: az group delete --name $GROUP
 TEXT
 if [[ $(az group exists --name "$GROUP") == true ]]; then
@@ -43,52 +45,21 @@ fi
 read -rp "Type yes to continue: " OK
 [[ $OK == yes ]] || stop "Nothing was created."
 
-say "Supabase: Project > Connect > the pooler connection string, with your password in it. It won't show as you paste it."
+say "The release officer's passcode, at least 20 characters. It won't show as you type."
 echo "Press Enter to skip, if it is already stored."
-read -rsp "Connection string: " DATABASE_URL; echo
-export DATABASE_URL
-if [[ -n $DATABASE_URL ]]; then
-  [[ $DATABASE_URL =~ ^postgres(ql)?:// ]] || stop "That doesn't start with postgresql://. Nothing was created."
-  [[ $DATABASE_URL != *"[YOUR-PASSWORD]"* ]] || stop "Put your database password in place of [YOUR-PASSWORD]. Nothing was created."
-  if command -v psql >/dev/null; then
-    if ! PGCONNECT_TIMEOUT=15 psql "$DATABASE_URL" -Atqc "select 1" >/dev/null; then stop "The database didn't accept that. Nothing was created."; fi
-    PGCONNECT_TIMEOUT=15 psql "$DATABASE_URL" -Atqc "select 1 from dragnet.items limit 1" >/dev/null 2>&1 ||
-      say "The database works, but it has no Dragnet tables yet. Apply supabase/migrations/ before the first deployment."
-  fi
-fi
+read -rsp "Passcode: " OFFICER_PASSCODE; echo
+[[ -z $OFFICER_PASSCODE || ${#OFFICER_PASSCODE} -ge 20 ]] || stop "That is too short. Nothing was created."
+export OFFICER_PASSCODE
 
 say "Creating. This takes a few minutes."
-for p in Microsoft.App Microsoft.ContainerRegistry Microsoft.KeyVault Microsoft.ManagedIdentity Microsoft.OperationalInsights; do
+for p in Microsoft.App Microsoft.CognitiveServices Microsoft.ContainerRegistry Microsoft.DocumentDB Microsoft.Insights Microsoft.Storage Microsoft.KeyVault Microsoft.ManagedIdentity Microsoft.OperationalInsights; do
   az provider register --namespace "$p" --wait --output none
 done
 az group create --name "$GROUP" --location "$LOCATION" --output none
-OUT=$(az deployment group create --resource-group "$GROUP" --name dragnet-setup --parameters infra/main.bicepparam \
-  --query "[properties.outputs.githubClientId.value, properties.outputs.appPrincipalId.value]" -o tsv)
-unset DATABASE_URL
-CLIENT_ID=$(sed -n 1p <<<"$OUT"); APP_ID=$(sed -n 2p <<<"$OUT")
-
-say "Your AI resources in $LOCATION, and the models deployed in them:"
-mapfile -t AI < <(az cognitiveservices account list --query "[?location=='$LOCATION' && (kind=='AIServices' || kind=='OpenAI')].[name, resourceGroup, id]" -o tsv)
-if [[ ${#AI[@]} -eq 0 ]]; then
-  echo "None found in this subscription."
-else
-  for i in "${!AI[@]}"; do
-    IFS=$'\t' read -r NAME RG _ <<<"${AI[$i]}"
-    printf '\n%d. %s\n' "$((i + 1))" "$NAME"
-    az cognitiveservices account deployment list --name "$NAME" --resource-group "$RG" \
-      --query "[].{deployment:name, model:properties.model.name, version:properties.model.version, type:sku.name}" -o table || true
-  done
-  echo
-  read -rp "Which one may the app use? Type its number, or press Enter for none: " N
-  if [[ $N =~ ^[1-9][0-9]*$ ]] && ((N <= ${#AI[@]})); then
-    IFS=$'\t' read -r NAME _ ID <<<"${AI[$((N - 1))]}"
-    az role assignment create --assignee-object-id "$APP_ID" --assignee-principal-type ServicePrincipal \
-      --role "Cognitive Services User" --scope "$ID" --output none
-    echo "The app may now call the models in $NAME. It needs no key."
-  else
-    echo "No model access was given. Run this again to add it."
-  fi
-fi
+az deployment group create --resource-group "$GROUP" --name dragnet-models --template-file infra/models.bicep --output none
+CLIENT_ID=$(az deployment group create --resource-group "$GROUP" --name dragnet-setup --parameters infra/main.bicepparam \
+  --query properties.outputs.githubClientId.value -o tsv)
+unset OFFICER_PASSCODE
 
 cat <<TEXT
 
@@ -100,8 +71,7 @@ Secrets
   AZURE_SUBSCRIPTION_ID  $SUBSCRIPTION
 
 Variables
-  SUPABASE_URL           https://<your project>.supabase.co
   AZURE_RESOURCE_GROUP   $GROUP        (add this one last: it turns deployment on)
 
-The next push to main deploys.
+The next push to main deploys, and leaves the demo off. Switch it on with: bash infra/demo.sh on
 TEXT

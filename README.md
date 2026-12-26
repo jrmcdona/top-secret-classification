@@ -20,14 +20,14 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 | Website | Works. Tips stay in the browser |
 | Operations room | Works. The agents in it are scripted. The rules it follows are real code |
 | Classification, routing, sharing, and Sentinel rules | Work, with evals. Danger detection and classification need a model |
-| API routes | Work on Postgres, with 20 evals each. Not deployed, and not yet connected to the website |
-| Azure, agents | Designed, not built |
+| API | Works on Cosmos DB, with 20 evals for each route. Not yet connected to the website |
+| Agents | Intake, case, skeptic, and liaison work, each in its own container. The others are a design |
 
 ## Run it
 
 ```bash
 npm start                    # the site, at http://localhost:8000
-docker compose up --build    # the API, at http://localhost:8080
+docker compose up --build    # the API and the agents with stand-in models, at http://localhost:8080
 npm run evals
 ```
 
@@ -37,8 +37,7 @@ npm run evals
 frontend/      the site: index.html (the twenty), ops.html (operations room)
   rules/       classification, routing, sharing, Sentinel. Runs in the browser and in the evals
   assets/      portraits
-backend/       the API, in Python. Runs in a container
-supabase/      the database tables
+backend/       the API and the agents, in Python. Each runs in a container
 infra/         sets up Azure and deploys to it
 contracts/     what both sides must agree on: the API, the records, and golden answers
 evals/         labeled cases and scoring

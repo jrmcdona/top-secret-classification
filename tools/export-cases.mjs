@@ -7,4 +7,4 @@ const at = (p) => new URL(`../${p}`, import.meta.url), box = { window: {} }, out
 vm.runInNewContext(readFileSync(at("frontend/people.js"), "utf8"), box);
 const json = JSON.stringify(box.window.PEOPLE, null, 1) + "\n";
 if (!process.argv.includes("--check")) writeFileSync(out, json);
-else if (readFileSync(out, "utf8") !== json) { console.error("backend/dragnet/cases.json is out of date. Run: node tools/export-cases.mjs"); process.exit(1); }
+else if (readFileSync(out, "utf8").replaceAll("\r\n", "\n") !== json) { console.error("backend/dragnet/cases.json is out of date. Run: node tools/export-cases.mjs"); process.exit(1); }

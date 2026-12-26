@@ -1,14 +1,11 @@
-"""Evals for the API: 20 for each route, sent to a real server with a real Postgres behind it.
+"""Evals for the API: 20 for each route, sent to a real server. The database is the one in memory, from backend/dragnet/db.py.
 
     python evals/api/run.py              all routes
     python evals/api/run.py get-events   one route
-
-Needs TEST_DATABASE_URL. It must be a local database with "test" in its name, because every case empties the tables.
 """
 import asyncio
 import json
 import logging
-import os
 import sys
 import threading
 import time
@@ -19,42 +16,26 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 import httpx
-import psycopg
 import uvicorn
 from jsonschema import Draft202012Validator, FormatChecker
-from psycopg.conninfo import conninfo_to_dict
-from psycopg.rows import dict_row
 
-from dragnet import exchange, store, worker
+from dragnet import exchange, people, store, worker
 from dragnet.app import create_app
+from dragnet.db import Memory
 from dragnet.settings import Settings
 
 ROUTES = {"post-items": "POST /api/items", "get-item": "GET /api/items/{id}", "get-cases": "GET /api/cases", "get-case": "GET /api/cases/{id}",
-          "get-events": "GET /api/events", "get-releases": "GET /api/releases", "post-release": "POST /api/releases/{id}"}
+          "get-events": "GET /api/events", "get-releases": "GET /api/releases", "post-release": "POST /api/releases/{id}",
+          "post-subjects": "POST /api/subjects", "post-arrests": "POST /api/arrests", "delete-arrests": "DELETE /api/arrests"}
 TOKEN = "for-tests-only"
 PACKET = {"name": "NAME-7", "headline": "NAME-7 seen by SRC-9", "source": "SRC-9", "tearline": "NAME-7 may be in Tulsa", "level": "Sensitive", "origin": "fbi",
           "foreign": False, "danger": False, "usPerson": True, "originatorControl": False, "consent": False, "sourced": True, "needs": [], "needsName": []}
 ENVELOPE = Draft202012Validator(json.loads((ROOT / "contracts/envelope.schema.json").read_text()), format_checker=FormatChecker())
 
 
-def test_database() -> str:
-    url = os.environ.get("TEST_DATABASE_URL", "")
-    d = conninfo_to_dict(url) if url else {}
-    if d.get("host") not in ("localhost", "127.0.0.1") or "test" not in (d.get("dbname") or ""):
-        raise SystemExit('Set TEST_DATABASE_URL to a local database with "test" in its name. Its tables are emptied.')
-    return url
-
-
-def reset(url: str) -> None:
-    with psycopg.connect(url, autocommit=True) as c:
-        c.execute("drop schema if exists dragnet cascade")
-        for f in sorted((ROOT / "supabase/migrations").glob("*.sql")):
-            c.execute(f.read_text())
-
-
 class Server:
-    def __init__(self, url: str, **settings):
-        self.s = uvicorn.Server(uvicorn.Config(create_app(Settings(database_url=url, **settings)), host="127.0.0.1", port=0, log_level="warning", timeout_graceful_shutdown=1))
+    def __init__(self, db, **settings):
+        self.s = uvicorn.Server(uvicorn.Config(create_app(Settings(**settings), db), host="127.0.0.1", port=0, log_level="warning", timeout_graceful_shutdown=1))
         self.t = threading.Thread(target=self.s.run, daemon=True)
 
     def __enter__(self):
@@ -94,9 +75,8 @@ class Case:
             s = s.replace(f"${k}", self.ids[k])
         return s
 
-    async def rows(self, sql: str, *a) -> list[dict]:
-        async with self.db.connection() as conn:
-            return await (await conn.execute(sql, a)).fetchall()
+    def docs(self, kind: str, type: str, order: str) -> list[dict]:
+        return sorted((d for d in self.db.docs[kind].values() if d["type"] == type), key=lambda d: d[order])
 
     async def step(self, s: dict) -> str | None:
         if "item" in s:
@@ -107,26 +87,37 @@ class Case:
                 pass
         elif "share" in s:
             await exchange.share(self.db, self.last, None, {**PACKET, **s["share"]["packet"]}, s["share"]["to"])
-            for r in await self.rows("select id from dragnet.releases order by created_at"):
+            for r in self.docs("releases", "release", "createdAt"):
                 if r["id"] not in self.ids.values():
                     self.ids[f"rel{sum(k.startswith('rel') for k in self.ids) + 1}"] = r["id"]
         elif "decide" in s:
-            assert await store.decide_release(self.db, self.fill(s["decide"]["release"]), s["decide"]["approve"], "local officer") == "ok"
+            assert await store.decide_release(self.db, self.fill(s["decide"]["release"]), s["decide"]["approve"], "release officer") == "ok"
+        elif "subject" in s:
+            assert isinstance(await people.open_subject(self.db, self.last, s["subject"], "release officer", None), dict)
+        elif "arrest" in s:
+            assert isinstance(await people.arrest(self.db, s["arrest"], "release officer"), dict)
+        elif "free" in s:
+            await people.free_everyone(self.db, "release officer")
+        elif "records" in s:
+            got = [d["caseId"] if d["type"] == "arrest" else d["caseIds"] for d in self.db.docs["hops"].values() if d["type"] in ("arrest", "freed")]
+            return differs(s["records"], got, "records")
         elif "get" in s:
             r = await self.http.get(self.fill(s["get"]), headers={"authorization": f"Bearer {TOKEN}"})
             if r.status_code != 200:
                 return f"{s['get']} answered {r.status_code}"
             if "count" in s and len(r.json()) != s["count"]:
                 return f"{s['get']}: wanted {s['count']}, got {len(r.json())}"
+            if "custody" in s and (got := [c["code"] for c in r.json() if c["state"] == "in custody"]) != s["custody"]:
+                return f"wanted {s['custody']} in custody, got {got}"
             return differs(s["expect"], r.json(), s["get"]) if "expect" in s else None
         elif "decisions" in s:
-            got = [r["approved"] for r in await self.rows("select approved from dragnet.decisions order by decided_at")]
+            got = [r["approved"] for r in self.docs("releases", "decision", "decided_at")]
             return differs(s["decisions"], got, "decisions")
         elif "sent" in s:
-            got = [r["receiver"] for r in await self.rows("select receiver from dragnet.hops where kind in ('full','tearline') order by seq")]
+            got = [r["to"] for r in self.docs("hops", "hop", "seq") if r["kind"] in ("full", "tearline")]
             return differs(s["sent"], got, "sent")
         elif "record" in s:
-            return differs(s["record"], (await self.rows("select * from dragnet.decisions"))[0], "record")
+            return differs(s["record"], self.docs("releases", "decision", "decided_at")[0], "record")
         else:
             raise ValueError(f"unknown step {s}")
         return None
@@ -138,15 +129,16 @@ class Case:
         return h
 
     async def run(self) -> str | None:
-        async with self.db.connection() as conn:
-            await conn.execute("truncate dragnet.items, dragnet.hops, dragnet.releases, dragnet.decisions")
-        begin = await self.top()
+        for kind in self.db.docs.values():  # all but the counter: numbers are never used twice
+            for id in [i for i in kind if i != "counter"]:
+                del kind[id]
+        begin = await store.last_hop(self.db)
         for s in self.c.get("given", []):
             await self.step(s)
         q, e = self.c["request"], self.c["expect"]
         if "kinds" in e:
             return await self.listen(q, e, begin)
-        kw = {"content": json.dumps({"channel": "web", "text": "x" * q["big"]})} if "big" in q else {"json": q["body"]} if "body" in q else {}
+        kw = {"content": json.dumps({"channel": "web", "text": "x" * q["big"]})} if "big" in q else {"json": json.loads(self.fill(json.dumps(q["body"])))} if "body" in q else {}
         r = await self.http.request(q["method"], self.fill(q["path"]), headers=self.headers(q), **kw)
         if r.status_code != e["status"]:
             return f"wanted {e['status']}, got {r.status_code} {r.text[:200]}"
@@ -156,11 +148,6 @@ class Case:
             if d := await self.step(s):
                 return d
         return None
-
-    async def top(self) -> int:
-        """The last number used, even when the tables have been emptied."""
-        r = (await self.rows("select last_value, is_called from dragnet.hops_seq_seq"))[0]
-        return r["last_value"] if r["is_called"] else 0
 
     def judge(self, e: dict, r: httpx.Response) -> str | None:
         for word in e.get("lacks", []):
@@ -230,11 +217,9 @@ def load(name: str) -> list[dict]:
 
 async def main(names: list[str]) -> int:
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    url = test_database()
-    reset(url)
-    misses = 0
-    with Server(url, dev_token=TOKEN, run_worker=False) as server:
-        async with store.pool(url) as db, httpx.AsyncClient(base_url=server.url, timeout=10) as http:
+    db, misses = Memory(), 0
+    with Server(db, passcode=TOKEN, run_worker=False) as server:
+        async with httpx.AsyncClient(base_url=server.url, timeout=10) as http:
             for name in names:
                 cases, bad = load(name), []
                 for case in cases:

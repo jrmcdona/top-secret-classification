@@ -4,9 +4,8 @@ A fictional manhunt network with a production-grade back end. Read `docs/REQUIRE
 
 ## Layout
 - `frontend/`: plain HTML and JavaScript. No build step and no dependencies. Keep it that way.
-- `backend/`: Python and FastAPI, in a container. Records are in Supabase (Postgres).
+- `backend/`: Python. The API (FastAPI) and four agents, each in a container of its own, from one image. Records are in Cosmos DB.
 - `infra/`: Azure, in Bicep. The deploy job is in `.github/workflows/evals.yml`.
-- `supabase/migrations/`: the tables. Never edit one that has been applied. Add another.
 - `contracts/`: the API, the record schemas, and golden answers. Change these first, then both sides.
 
 ## Rules
