@@ -304,7 +304,7 @@ const enter=()=>{$("gate").classList.add("off");setTimeout(()=>$("gate").hidden=
 $("enter").onclick=()=>{$("net").textContent="Demo";enter();start()};
 if(api.on){let up=api.awake();up.then((ok)=>{if(!ok)$("gs").textContent="The network isn’t answering. Press Live to try again, or play the demo."});
   $("golive").onclick=async()=>{$("golive").disabled=true;const slow=setTimeout(()=>$("gs").textContent="Waking the network. This can take half a minute.",400);if(!await up){up=api.awake();await up}clearTimeout(slow);$("golive").disabled=false;if($("gate").classList.contains("off"))return;if(!await up){$("gs").textContent="The network isn’t answering. Press Live to try again, or play the demo.";return}enter();goLive()}}
-else{const a=document.createElement("a");a.id="golive";a.className="go";a.textContent="Live";a.href=window.DRAGNET_SITE;a.target="_blank";a.rel="noopener";$("golive").replaceWith(a);$("gs").textContent="This copy has no line to the network. Live opens on the site."}
+else{const a=document.createElement("a");a.id="golive";a.className="go";a.textContent="Live";a.href=window.DRAGNET_SITE;a.target="_blank";a.rel="noopener";$("golive").replaceWith(a);$("gs").hidden=true}
 </script>
 </body>
 </html>
