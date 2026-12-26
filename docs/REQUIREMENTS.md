@@ -176,7 +176,7 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 
 ## First release
 
-**In:** S1 to S4, S6, and S9 to S11, five offices, 20 fugitives, about 2,000 invented items with an answer key, routing, evals, Cosmos DB, and one approval screen.
+**In:** S1 to S4, S6, and S9 to S11, five offices, 20 fugitives, about 2,000 invented items with an answer key, routing, evals, a database, and one approval screen.
 
 **Next:** S5, S7, S8, and the comparison of a team of agents with a single agent.
 

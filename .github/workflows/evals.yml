@@ -10,3 +10,63 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm run evals
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python evals/api/run.py
+      - run: python -m pytest -q backend/tests
+      - run: docker build backend
+
+  # Runs only on main, only after everything above has passed, and only once infra/setup.sh has been run.
+  deploy:
+    needs: [rules, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_RESOURCE_GROUP != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency: { group: deploy, cancel-in-progress: false }
+    env:
+      GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      SITE: https://${{ github.repository_owner }}.github.io
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Build and push the image
+        run: |
+          REGISTRY=$(az acr list --resource-group "$GROUP" --query "[?starts_with(name, 'dragnet')].name | [0]" -o tsv)
+          az acr login --name "$REGISTRY"
+          IMAGE="$REGISTRY.azurecr.io/dragnet-api:$GITHUB_SHA"
+          docker build --tag "$IMAGE" backend
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Deploy
+        run: |
+          URL=$(az deployment group create --resource-group "$GROUP" --name "dragnet-api-$GITHUB_RUN_NUMBER" --template-file infra/app.bicep \
+            --parameters image="$IMAGE" corsOrigins="$SITE" --query properties.outputs.url.value -o tsv)
+          echo "URL=$URL" >> "$GITHUB_ENV"
+      - name: Switch the agents off, or they cost money until someone does
+        run: bash infra/demo.sh off
+      - name: Wait until the new version answers
+        run: |
+          for _ in $(seq 60); do
+            read -r LATEST READY < <(az containerapp show --resource-group "$GROUP" --name dragnet-api \
+              --query "[properties.latestRevisionName, properties.latestReadyRevisionName]" -o tsv | paste -sd ' ')
+            if [ "$LATEST" = "$READY" ] && curl -fsS --max-time 15 "$URL/readyz"; then
+              echo "The API is live at $URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The new version isn't ready. If the old one was running, it still is. Look at the dragnet-api logs in Azure."
+          exit 1

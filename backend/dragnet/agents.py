@@ -1,0 +1,139 @@
+"""The four agents. Each runs in a container of its own: python -m dragnet intake
+
+A model suggests here, and code decides: which case it is, whether a quote is real, what happens next, and who is told.
+What a model wrote is kept in the item's `steps`, for a signed-in person. It is never put in a hop.
+"""
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
+
+from . import exchange
+from .llm import FAST, REASON, SKEPTIC, ModelFailed
+from .rules.policy import AGENCIES
+from .rules.router import full_text
+from .store import CASE_BY_CODE, CASES, add_hops, known_case
+from .worker import Result, Step
+
+Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+SURE_ENOUGH = 0.5
+MAX_TEXT = 12_000  # longer than this goes to a person, and is never cut without saying so
+
+
+class Fact(BaseModel):
+    what: Line
+    quote: Line = Field(description="The exact words in the item that say so")
+
+
+class Intake(BaseModel):
+    danger: bool = Field(description="Someone is in danger or may soon be hurt, or a wanted person is at a known place at this moment")
+    caseCode: str | None = Field(description="The code of the fugitive it is about, or null if it isn't clear")
+    facts: Annotated[list[Fact], Field(max_length=8)]
+
+
+class Finding(BaseModel):
+    recommendation: Literal["act", "watch", "discard"]
+    action: Line = Field(description="One thing a person should do next")
+    confidence: float = Field(ge=0, le=1)
+    reasons: Annotated[list[Line], Field(max_length=5)]
+
+
+class Objections(BaseModel):
+    agrees: bool = Field(description="False if a careful person should not act on this yet")
+    objections: Annotated[list[Line], Field(max_length=5)]
+
+
+class Plan(BaseModel):
+    needs: Annotated[list[Literal[tuple(AGENCIES)]], Field(max_length=4, description="Only those who have to act or know")]
+    headline: Line = Field(description="The full report in one sentence")
+    tearline: Line = Field(description="A version for people who are not cleared: what they need to act, and nothing about who said it or how we know")
+
+
+def _words(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _person(step: str, says: str, e: Exception) -> Result:
+    return Result([(step, "officer", "alert" if step == "intake" else "hold", says)], None, "waiting", {"model": None, "error": str(e)})
+
+
+async def intake(db, item: dict, llm) -> Result:
+    text = full_text(item["subject"], item["text"])
+    try:
+        if len(text) > MAX_TEXT:
+            raise ModelFailed("too long for the agents")
+        a, model = await llm.ask(
+            FAST, "You read one tip for a manhunt network. Take out the facts that could help to find a fugitive, each with the exact words that say so. "
+            "Say which fugitive it is about, and whether it suggests danger right now. Past sightings and danger that is over are not danger.",
+            {"channel": item["channel"], "text": text, "fugitives": [{"code": c["code"], "name": c["n"], "aka": c["aka"], "car": c["car"]} for c in CASES]}, Intake)
+    except ModelFailed as e:
+        return _person("intake", "A tip could not be checked for danger. A person has to read it now", e)
+    here = _words(text)
+    facts = [f.model_dump() for f in a.facts if _words(f.quote) in here]  # a quote that isn't there is an invention
+    case_id = item["caseId"] or known_case(a.caseCode)
+    hops = []
+    if a.danger and not item["route"]["alert"]:
+        hops.append(("intake", "officer", "alert", "Danger that the word list missed. The duty officer is awake"))
+    go_on = bool(case_id and facts)
+    hops.append(("intake", "case" if go_on else "vault", "result", f"Facts with a quote: {len(facts)}. {'Case ' + case_id if case_id else 'No case fits'}"))
+    record = {"model": model, "danger": a.danger, "facts": facts, "dropped": len(a.facts) - len(facts)}
+    return Result(hops, "case" if go_on else None, "read" if go_on else "done", record, {"caseId": case_id})
+
+
+def _evidence(item: dict) -> dict:
+    c = CASE_BY_CODE[item["caseId"]]
+    return {"fugitive": {k: c[k] for k in ("n", "aka", "for", "city", "seen", "ht", "hair", "eyes", "marks", "car", "story", "trail")},
+            "tip": {"receivedAt": item["receivedAt"], "channel": item["channel"], "facts": item["steps"]["intake"]["facts"]}}
+
+
+async def case(db, item: dict, llm) -> Result:
+    try:
+        a, model = await llm.ask(REASON, "You work one fugitive's case. Compare the new facts with what is known: place, time, looks, car, habits. "
+                                 "Recommend act, watch, or discard. An innocent person may be hurt by a wrong match, so say how sure you are.", _evidence(item), Finding)
+    except ModelFailed as e:
+        return _person("case", "The case agent has no answer. A person has to decide", e)
+    record = {"model": model, **a.model_dump()}
+    if a.recommendation == "discard":
+        return Result([("case", "vault", "result", "Doesn't fit the case. Filed")], None, "done", record)
+    if a.confidence < SURE_ENOUGH:
+        return Result([("case", "officer", "hold", "Too unsure to go on. A person has to decide")], None, "waiting", record)
+    return Result([("case", "skeptic", "ask", "A recommendation to check")], "skeptic", "read", record)
+
+
+async def skeptic(db, item: dict, llm) -> Result:
+    found = item["steps"]["case"]
+    try:  # It sees the evidence and the recommendation, but not the reasons, or it might just repeat them.
+        a, model = await llm.ask(SKEPTIC, "You are the skeptic. Someone recommends the step below. Look for what is wrong with it: a detail that contradicts "
+                                 "what is known, a time or place that can't be right, a source with a motive, or so little detail that it fits many people. "
+                                 "To act means that officers go and check. It is not an arrest, and a tip is never proof, so missing proof is no reason to disagree. "
+                                 "Disagree if something contradicts the match, or if fewer than two distinctive details support it. List real doubts either way.",
+                                 {**_evidence(item), "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections)
+    except ModelFailed as e:
+        return _person("skeptic", "Nobody has checked this recommendation. A person has to decide", e)
+    record = {"model": model, **a.model_dump()}
+    if not a.agrees:
+        return Result([("skeptic", "officer", "hold", "The skeptic disagrees. A person has to decide")], None, "waiting", record)
+    return Result([("skeptic", "liaison", "ok", "No strong objection")], "liaison", "read", record)
+
+
+async def liaison(db, item: dict, llm) -> Result:
+    c, found, facts = CASE_BY_CODE[item["caseId"]], item["steps"]["case"], item["steps"]["intake"]["facts"]
+    try:
+        a, model = await llm.ask(REASON, "You are the FBI's liaison. Say which other agencies need this, and write it for them. "
+                                 "Use the fugitive's full name. The CIA only gets foreign matters.",
+                                 {**_evidence(item), "recommended": {k: found[k] for k in ("recommendation", "action")},
+                                  "agencies": {k: v["name"] for k, v in AGENCIES.items() if k != "fbi"}}, Plan)
+    except ModelFailed as e:
+        return _person("liaison", "Nobody has written this up for the other agencies. A person has to do it", e)
+    needs = [n for n in dict.fromkeys(a.needs) if n != "fbi"]
+    packet = {"name": c["n"], "headline": a.headline, "tearline": a.tearline, "source": item["contact"] or "", "level": item["mark"]["level"], "origin": "fbi",
+              "foreign": item["from"] == "stations", "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
+              "originatorControl": False, "consent": False, "sourced": bool(facts), "needs": needs, "needsName": needs}
+    await add_hops(db, item["id"], item["caseId"], "liaison:ask", [("liaison", "exchange", "ask", f"Agencies that may need this: {len(needs)}")])
+    decided = [await exchange.share(db, item["id"], item["caseId"], packet, to) for to in needs]
+    record = {"model": model, **a.model_dump(), "decided": [{k: d[k] for k in ("to", "verdict", "rule", "human")} for d in decided]}
+    # A release that waits has set the status already, and the officer may even have answered.
+    held, asked = any(d["verdict"] == "hold" for d in decided), any(d["human"] != "none" for d in decided)
+    return Result([], None, "waiting" if held else None if asked else "done", record)
+
+
+AGENTS: dict[str, Step] = {"intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison}
