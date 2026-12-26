@@ -87,3 +87,7 @@ The control center keeps a running score for invented signals: marking, danger, 
 | A team of agents instead of one | Must beat a single agent on fugitives found or people wrongly flagged, at a cost we accept |
 
 In Azure, the same cases can run in [Foundry evaluations](https://learn.microsoft.com/en-us/azure/foundry/concepts/built-in-evaluators), with our code as custom evaluators.
+
+## New people
+
+`evals/subjects.mjs` tests who may be put on the board, how a repeat is recognized, and that names are removed. It tests the code, not the model. How well a real model turns speech into those details is not measured yet. That needs a set of labeled recordings.

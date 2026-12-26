@@ -30,3 +30,9 @@ CAST={
 CAST[2]['t']={'cheek/l-cheek-bones-incr':.5,'cheek/r-cheek-bones-incr':.5}
 
 CAST[0]=P(40,0,cau,'fair','dark','buzz','Gray',hood=1,light='rim',ls=1,turn=-16,old=.3,wt=0,tilt=7,brow=1.2,red=1,fill=3,t={'chin/chin-prominent-incr':.5})
+
+UNKNOWN={
+'m':P(61,0,{'caucasian':.4,'african':.3,'asian':.3},'tan','black','short','Brown',len=.3,light='sil',ls=1,turn=8,old=.3,fill=0,t={}),
+'f':P(62,1,{'caucasian':.4,'african':.3,'asian':.3},'tan','black','long','Brown',len=1.9,light='sil',ls=-1,turn=-8,old=.3,fill=0,t={}),
+'x':P(63,0,{'caucasian':.4,'african':.3,'asian':.3},'tan','black','buzz','Brown',hood=1,light='sil',ls=1,turn=4,old=.3,fill=0,t={}),
+}

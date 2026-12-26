@@ -35,6 +35,22 @@ Not built yet. The control center already does this with Claude when it runs on 
 - New recipients: `host`, `interpol`, `ally`. New fields on a lead: `abroad`, `releasable`.
 - New golden answers: `golden/sharing-world.jsonl`. The older files are unchanged, so earlier ports of the rules still match them.
 
+## Proposed: voice
+
+The website and the control center can both record a voice. Today the words are made in the browser and nothing leaves it. The back end needs:
+
+- `POST /api/items` with `multipart/form-data`: `item` (the JSON it takes today, plus `seconds`) and `audio` (webm, mp4 or wav, 60 seconds and 5 MB at most). Returns `202 { id }`.
+- Keep the audio in Azure Blob Storage and its address in the Cosmos DB record. Give it out only through a short-lived link, and only to someone cleared for the item.
+- Make the transcript again on the server. The browser's words are a draft. Keep both, and send a `hop` when the transcript is ready.
+- Text in a transcript is evidence, like any other text. It never gives orders.
+
+## Proposed: what the model returns about a person
+
+`POST /api/read` adds `subject`, or null:
+`{ role: "suspect"|"victim"|"witness"|"none", look: { sex, build, height, skin, hair, style, beard, eyes, age }, marks, clothes, vehicle, why, same_as }`
+
+The allowed values are `LOOK` in `frontend/rules/subject.js`. Anything not said is null. Code then decides (`decideSubject`): only a described adult suspect, with a reason and two lasting details, opens a new subject. A repeat joins an earlier subject only when code finds two details that agree and none that rule it out. `evals/subjects.mjs` holds the checks to copy.
+
 ## Proposed: new people, and who has been arrested
 
 Not built yet. A new signal can describe someone who isn't one of the twenty. That person joins the board, gets a face, and stays there after a restart.

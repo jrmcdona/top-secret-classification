@@ -155,6 +155,24 @@ The FBI goes into a hotel room and takes one of the twenty.
 - No weapons and no violence are shown. The word "Fiction" stays on screen the whole time, so a screenshot can't pass for news.
 - The person is then marked "In custody" in the control center and on the wall of faces.
 
+### S15. A recorded voice
+
+Someone presses Record on the website or in the control center and speaks for up to a minute.
+
+- The page shows that it is recording, and turns the microphone off when it stops.
+- They can play it back, correct the words, start over, or send it. Nothing is sent before that.
+- It arrives as a recording: red light, the real sound, the real wave, and the words. A tip sent during a run goes next, and then the run goes on.
+- If the microphone is blocked, they can type instead.
+
+### S16. Someone new
+
+A signal describes a person who isn't one of the twenty.
+
+- The model turns loose speech into set values ("salt and pepper" is gray). What nobody said stays unknown.
+- Code decides if a new subject opens. It takes an adult suspect, a reason, and two lasting details. Victims, witnesses and children are never put on the board.
+- A second signal joins an earlier subject only when code finds two details that agree and none that rule it out.
+- They are "Subject 21", never a name. Until a face is drawn from the description, they are a shadow.
+
 ## What the system must do
 
 | ID | Requirement | Scenarios |

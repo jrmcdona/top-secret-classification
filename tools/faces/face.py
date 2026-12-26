@@ -267,10 +267,14 @@ def render(p,out,W=480,H=600,spp=56,hero=False):
     if k=='top': lamp((s*1.2,-3.6,10),1500,1.2,warm);lamp((-s*7,6,2),260,1.5,(.4,.65,.8))
     if hero: lamp((-8,-.4,3.4),1500,.8,(.30,.78,.92));lamp((7,3.5,3.5),2300,1.2,(1,.09,.05));lamp((.5,-3,10),170,1.0,(.8,.9,1))
     elif k=='rim': lamp((s*7,6.5,4.5),2400,1.4,cold);lamp((s*5.5,-7,1),170,3,(.8,.9,1));lamp((-s*7,5,3),700,1,red if p.get('red') else cold)
+    if k=='sil':      # nobody yet: a figure in front of a dim light, with a thin edge
+        lamp((s*6,8,5),420,1.2,(.45,.85,.95));lamp((-s*7,8,3),160,1.2,(1,.18,.12))
+        for z_,e_ in((.6,520),):
+            L=bpy.data.lights.new('b','POINT');L.energy=e_;L.color=(.42,.80,.90);L.shadow_soft_size=2;o=bpy.data.objects.new('b',L);o.location=(0,6.3,z_);bpy.context.collection.objects.link(o)
     if k=='low': lamp((s*2.5,-7,-6),850,1.2,warm);lamp((-s*7,6,4),700,1.4,(.4,.65,.85))
     lamp((0,-14,1),p.get('fill',9),6,(.6,.75,.9))
     w=bpy.data.worlds.new('w');sc.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.003,.004,.005,1)
-    bg=bpy.data.meshes.new('bg');bg.from_pydata([(-40,9,-20),(40,9,-20),(40,9,20),(-40,9,20)],[],[(0,1,2,3)]);bg.materials.append(plain('bg',(.02,.026,.028),1));bpy.context.collection.objects.link(bpy.data.objects.new('bg',bg));lamp((-s*5,4,5),130,2,(.5,.7,.75))
+    bg=bpy.data.meshes.new('bg');bg.from_pydata([(-40,9,-20),(40,9,-20),(40,9,20),(-40,9,20)],[],[(0,1,2,3)]);bg.materials.append(plain('bg',(.02,.026,.028),1));bpy.context.collection.objects.link(bpy.data.objects.new('bg',bg));(None if k=='sil' else lamp((-s*5,4,5),130,2,(.5,.7,.75)))
     cam=bpy.data.cameras.new('c');co=bpy.data.objects.new('c',cam);bpy.context.collection.objects.link(co);sc.camera=co;cam.lens=95;co.rotation_euler=(math.pi/2,0,0)
     if hero:
         cam.sensor_width=36;co.location=(-1.75,-15.2,-.45);cam.dof.use_dof=True;bpy.data.objects.remove(bpy.data.objects['bg'])

@@ -19,7 +19,8 @@ export function type(root, ms, now) {
   const total = nodes.reduce((a, [, t]) => a + t.length, 0), t0 = performance.now(); p.style.minHeight = p.offsetHeight + "px"; for (const [n] of nodes) n.data = "";
   const f = (t) => { let left = Math.ceil(total * Math.min(1, (t - t0) / ms)); for (const [n, s] of nodes) { n.data = s.slice(0, Math.max(0, left)); left -= s.length; } if (t - t0 < ms && p.isConnected) requestAnimationFrame(f); }; requestAnimationFrame(f);
 }
-export function wave(ms) {
-  const c = document.getElementById("wave"); if (!c) return; const g = c.getContext("2d"), t0 = performance.now(), n = 128, a = Array.from({ length: n }, (_, i) => (.12 + .88 * Math.abs(Math.sin(i * .31) * Math.sin(i * .083 + 1))) * (.35 + .65 * Math.random()));
-  const f = (t) => { if (!c.isConnected) return; const u = Math.min(1, (t - t0) / ms); g.clearRect(0, 0, 640, 150); for (let i = 0; i < n; i++) { const h = Math.max(3, a[i] * 132), on = i / n < u; g.fillStyle = on ? "#ff4a3f" : "#33585f"; g.fillRect(i * 5, 75 - h / 2, 3, h); } const s = document.getElementById("secs"); if (s) s.textContent = `0:${String(Math.floor(u * 41)).padStart(2, "0")}`; if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
+/** real: { peaks, seconds } from an actual recording. Without it, the wave is drawn. */
+export function wave(ms, real) {
+  const c = document.getElementById("wave"); if (!c) return; const g = c.getContext("2d"), t0 = performance.now(), n = 128, len = real?.seconds || 41, a = real?.peaks?.length === n ? real.peaks : Array.from({ length: n }, (_, i) => (.12 + .88 * Math.abs(Math.sin(i * .31) * Math.sin(i * .083 + 1))) * (.35 + .65 * Math.random()));
+  const f = (t) => { if (!c.isConnected) return; const u = Math.min(1, (t - t0) / ms); g.clearRect(0, 0, 640, 150); for (let i = 0; i < n; i++) { const h = Math.max(3, a[i] * 132), on = i / n < u; g.fillStyle = on ? "#ff4a3f" : "#33585f"; g.fillRect(i * 5, 75 - h / 2, 3, h); } const s = document.getElementById("secs"); if (s) s.textContent = `${Math.floor(u * len / 60)}:${String(Math.floor(u * len) % 60).padStart(2, "0")}`; if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
 }
