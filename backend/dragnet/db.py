@@ -34,6 +34,7 @@ QUERIES = {
                   lambda d, p: d["contentHash"] == p["hash"] and p["since"] < d["arrival"] < p["arrival"]),
     "unfinished": Query("items", "c.next != null and c.arrival <= @tick", "arrival", lambda d, p: d.get("next") is not None and d["arrival"] <= p["tick"]),
     "hops": Query("hops", "c.type = 'hop' and c.seq > @seq", "seq", lambda d, p: d["type"] == "hop" and d["seq"] > p["seq"]),
+    "cases": Query("hops", "c.type = 'case'", "number", lambda d, p: d["type"] == "case"),
     "subjects": Query("hops", "c.type = 'subject'", "number", lambda d, p: d["type"] == "subject"),
     "waiting": Query("releases", "c.type = 'release' and c.status = 'waiting'", "rank", lambda d, p: d["type"] == "release" and d["status"] == "waiting"),
 }
@@ -44,7 +45,7 @@ WIPE = {
     "items": Query("items", "c.arrival <= @tick", "id", lambda d, p: d["arrival"] <= p["tick"]),
     "releases": Query("releases", "not is_defined(c.createdAt) or c.createdAt <= @at", "id", lambda d, p: d.get("createdAt", "") <= p["at"]),
     "messages": Query("hops", "c.type = 'hop' and c.seq <= @seq", "id", lambda d, p: d["type"] == "hop" and d["seq"] <= p["seq"]),
-    "people": Query("hops", "c.stream = 'people'", "id", lambda d, p: d["stream"] == "people"),
+    "people": Query("hops", "c.stream = 'people' and c.type != 'case' and c.type != 'seeded'", "id", lambda d, p: d["stream"] == "people" and d["type"] not in ("case", "seeded")),
 }
 
 

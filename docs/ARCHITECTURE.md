@@ -201,7 +201,7 @@ The case agent is an actor, like the stars and planes in the [actors](https://gi
 | `hops` | `/stream` | Every message that crossed the network, numbered, and the counters. In the partition `people`: new people and arrests | 90 days. People and arrests for good |
 | `releases` | `/itemId` | What may be sent, with its exact text, and who approved it | For good |
 
-Later: `facts`, `cases`, and `inbox`. The twenty cases are a file.
+The cases are in `hops` too, in the partition `people`. Later: `facts` and `inbox`.
 
 - **All hops share one partition**, so the counter and the hops can be written together and no number is skipped. That limits how many can be added in a second. Split the stream before a real load.
 - **A release and its decision share a partition**, so two officers can't both decide.
