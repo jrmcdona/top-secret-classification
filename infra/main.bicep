@@ -124,6 +124,40 @@ resource subjects 'Microsoft.Storage/storageAccounts/blobServices/containers@202
   name: 'subjects'
   properties: { publicAccess: 'Blob' } // each image by its address, but no list of them
 }
+
+// Recordings from the tip line. Private: only the API and the transcriber can open one. Forgotten after 90 days, like the items.
+resource recordings 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobs
+  name: 'recordings'
+  properties: { publicAccess: 'None' }
+}
+resource appUsesRecordings 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(recordings.id, appIdentity.id, roles.blobContributor)
+  scope: recordings
+  properties: {
+    principalId: appIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.blobContributor)
+  }
+}
+resource forgetRecordings 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = {
+  parent: images
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'forget-recordings'
+          type: 'Lifecycle'
+          definition: {
+            filters: { blobTypes: [ 'blockBlob' ], prefixMatch: [ 'recordings/' ] }
+            actions: { baseBlob: { delete: { daysAfterCreationGreaterThan: 90 } } }
+          }
+        }
+      ]
+    }
+  }
+}
 resource testerAddsImages 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(testerObjectId)) {
   name: guid(images.id, testerObjectId, roles.blobContributor)
   scope: images

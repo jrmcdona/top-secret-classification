@@ -2,7 +2,7 @@
 
 How Dragnet turns a flood of emails, documents, web leads, and calls into a few decisions for a person. The scenarios (S1 to S11) and requirements (F1 to F14) are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and four agents (intake, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center can run on it, or play its own story. The other agents and the readers are a design and haven't been built.
+**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and five agents (transcriber, intake, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center can run on it, or play its own story. The other agents and the readers are a design and haven't been built.
 
 - [The whole system](#the-whole-system)
 - [Life of one item](#life-of-one-item)
@@ -45,7 +45,7 @@ flowchart LR
 | Models | Microsoft Foundry | Reading, matching, arguing |
 | Readers | Content Understanding, Document Intelligence | Audio and documents to text and fields |
 | Database | Azure Cosmos DB for NoSQL | Items, facts, cases, decisions |
-| Files | Azure Blob Storage | Original emails, scans, and audio. Later |
+| Files | Azure Blob Storage | Recordings, and drawn faces. Original emails and scans later |
 | Tracing | Application Insights | One trace for each item, from arrival to decision |
 
 ## Life of one item
@@ -115,7 +115,7 @@ flowchart TD
 | `rules` | Code only | Copies, empty items, spam | `fast` |
 | `form` | Document Intelligence | Booking sheets and other known forms | `document` |
 | `document` | Content Understanding | Scans, mixed files, photos of paper | A person reads it |
-| `speech` | Content Understanding, audio | S4 | A person listens |
+| `speech` | The transcriber, with a speech model in Foundry | S4 | A person listens |
 | `fast` | Small model in Foundry | Short leads, email facts, single-thread summaries | `reason` |
 | `reason` | Larger model in Foundry | S1 briefs for a whole inbox, S5, S7, conflicts | A person decides |
 
@@ -258,7 +258,7 @@ A model call can be paid for twice if a worker dies between the answer and the s
 ## Build order
 
 1. **The world:** 2,000 invented items with an answer key.
-2. **Intake and the database:** envelope, storage, queue. *Done, for text.*
+2. **Intake and the database:** envelope, storage, queue. *Done, for text and recordings.*
 3. **S3 online leads, end to end.** The simplest channel, with the router and one model.
 4. **S4 calls and S2 documents.**
 5. **S1 inbox briefs.**

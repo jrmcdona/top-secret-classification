@@ -9,8 +9,10 @@ ID=$(az group show --name "$GROUP" --query id -o tsv | tr -d '\r') || { echo "No
 api() { az rest --method "$1" --url "https://management.azure.com$ID/providers/Microsoft.App/containerApps/dragnet-$2?api-version=2024-03-01" "${@:3}" --output none; }
 FAILED=0; PIDS=()
 api patch api --body "{\"properties\":{\"template\":{\"scale\":{\"minReplicas\":$N,\"maxReplicas\":3}}}}" & PIDS+=($!)
-for APP in intake case skeptic liaison; do
-  az rest --method post --url "https://management.azure.com$ID/providers/Microsoft.App/containerApps/dragnet-$APP/$DO?api-version=2024-03-01" --output none & PIDS+=($!)
+AGENTS=$(az containerapp list --resource-group "$GROUP" --query "[?starts_with(name, 'dragnet-') && name!='dragnet-api'].name" -o tsv | tr -d '\r')
+[[ -n $AGENTS ]] || { echo "No agents found. Nothing was started or stopped." >&2; exit 1; }
+for APP in $AGENTS; do
+  az rest --method post --url "https://management.azure.com$ID/providers/Microsoft.App/containerApps/$APP/$DO?api-version=2024-03-01" --output none & PIDS+=($!)
 done
 for P in "${PIDS[@]}"; do wait "$P" || FAILED=1; done
 [[ $FAILED == 0 ]] || { echo "Not every app was switched. Run it again." >&2; exit 1; }

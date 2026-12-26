@@ -21,6 +21,34 @@
     "seconds": { "type": ["number", "null"] },
     "contentHash": { "type": ["string", "null"] },
     "blob": { "type": ["string", "null"] },
+    "held": { "type": "boolean", "description": "A recording without a transcript. Treat it as Secret, whatever the mark says." },
+    "draft": { "type": ["string", "null"], "maxLength": 600, "description": "What the sender's browser heard. It can raise an alarm, and nothing else." },
+    "transcript": {
+      "type": ["object", "null"],
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["ready", "failed"] },
+        "language": { "type": ["string", "null"] },
+        "seconds": { "type": "number" },
+        "text": { "type": "string" },
+        "segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["speaker", "from", "to", "text", "confidence"],
+            "additionalProperties": false,
+            "properties": {
+              "speaker": { "type": "string", "pattern": "^[A-Z]$" },
+              "from": { "type": "number", "minimum": 0 },
+              "to": { "type": "number", "minimum": 0 },
+              "text": { "type": "string" },
+              "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    },
     "caseHint": { "type": ["string", "null"] },
     "contact": { "type": ["string", "null"] },
     "mark": {
@@ -46,13 +74,13 @@
     "steps": {
       "type": "object",
       "description": "What each agent answered, by agent. Suggestions, never decisions.",
-      "propertyNames": { "enum": ["intake", "case", "skeptic", "liaison"] },
+      "propertyNames": { "enum": ["transcriber", "intake", "case", "skeptic", "liaison"] },
       "additionalProperties": {
         "type": "object",
         "required": ["at", "model"],
         "properties": { "at": { "type": "string", "format": "date-time" }, "model": { "type": ["string", "null"] }, "error": { "type": "string" } }
       }
     },
-    "status": { "enum": ["received", "marked", "routed", "read", "waiting", "done", "failed"] }
+    "status": { "enum": ["received", "marked", "routed", "read", "waiting", "done", "failed", "transcribing", "needs_listener"] }
   }
 }

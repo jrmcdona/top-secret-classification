@@ -1,4 +1,4 @@
-"""The four agents. Each runs in a container of its own: python -m dragnet intake
+"""The five agents. Each runs in a container of its own: python -m dragnet intake
 
 A model suggests here, and code decides: which case it is, whether a quote is real, what happens next, and who is told.
 What a model wrote is kept in the item's `steps`, for a signed-in person. It is never put in a hop.
@@ -8,11 +8,12 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from . import exchange
-from .llm import FAST, REASON, SKEPTIC, ModelFailed
+from .audio import ENDING
+from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .rules.policy import AGENCIES
-from .rules.router import full_text
-from .store import CASE_BY_CODE, CASES, add_hops, known_case
-from .worker import Result, Step
+from .rules.router import full_text, is_danger
+from .store import CASE_BY_CODE, CASES, FIRST, active, add_hops, content_hash, known_case
+from .worker import Result, Step, needs_listener
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 SURE_ENOUGH = 0.5
@@ -54,6 +55,34 @@ def _words(text: str) -> str:
 
 def _person(step: str, says: str, e: Exception) -> Result:
     return Result([(step, "officer", "alert" if step == "intake" else "hold", says)], None, "waiting", {"model": None, "error": str(e)})
+
+
+async def transcriber(db, item: dict, llm) -> Result:
+    """Turns a recording into words, and decides nothing. The rules in worker.mark read the words next, as for any tip."""
+    if not await active(db, item["id"]):
+        return Result(status="inactive")  # reset while it was being sent. Don't pay for it
+    audio = await db.audio.get(item["blob"]) if db.audio else None
+    if not audio:
+        return needs_listener({"model": None, "error": "the recording is missing"})
+    try:
+        heard, model = await llm.hear(SPEECH, audio, item["mime"], ENDING[item["mime"]])
+        if not (text := heard.text.strip()):
+            raise ModelFailed("no words")
+    except ModelFailed as e:
+        return needs_listener({"model": None, "error": str(e)})
+    letters: dict[str | None, str] = {}  # a voice is a letter, whatever the model called it, and never a person
+
+    def second(x: float) -> float:
+        return round(max(0.0, min(x, item["seconds"])), 2) if x == x else 0.0
+    said = [s for s in heard.segments or [] if s.text.strip()]
+    segments = [{"speaker": letters.setdefault(s.speaker, chr(65 + min(len(letters), 25))), "from": second(s.start), "to": max(second(s.start), second(s.end)),
+                 "text": s.text.strip(), "confidence": None} for s in said] or [{"speaker": "A", "from": 0.0, "to": item["seconds"], "text": text, "confidence": None}]
+    transcript = {"status": "ready", "language": heard.language, "seconds": item["seconds"], "text": text, "segments": segments}
+    changes = {"text": text, "transcript": transcript, "language": heard.language, "contentHash": content_hash(None, text)}
+    if is_danger(text):
+        changes["rank"] = item["arrival"] - FIRST
+    return Result([("transcriber", "router", "result", f"Transcript ready. Lines: {len(segments)}. Voices: {len({s['speaker'] for s in segments})}")], "mark",
+                  record={"model": model}, changes=changes)
 
 
 async def intake(db, item: dict, llm) -> Result:
@@ -136,4 +165,4 @@ async def liaison(db, item: dict, llm) -> Result:
     return Result([], None, "waiting" if held else None if asked else "done", record)
 
 
-AGENTS: dict[str, Step] = {"intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison}
+AGENTS: dict[str, Step] = {"transcriber": transcriber, "intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison}

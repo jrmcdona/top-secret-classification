@@ -12,6 +12,7 @@ class Settings:
     ai_endpoint: str | None = None
     passcode: str | None = field(default=None, repr=False)
     images_url: str | None = None
+    recordings_url: str | None = None
     cors_origins: tuple[str, ...] = ()
     run_worker: bool = True
 
@@ -23,6 +24,7 @@ class Settings:
             ai_endpoint=e.get("AI_ENDPOINT") or None,
             passcode=e.get("OFFICER_PASSCODE") or None,
             images_url=(e.get("IMAGES_URL") or "").rstrip("/") or None,
+            recordings_url=(e.get("RECORDINGS_URL") or "").rstrip("/") or None,
             cors_origins=tuple(o.strip() for o in e.get("CORS_ORIGINS", "").split(",") if o.strip()),
             run_worker=e.get("RUN_WORKER", "true").lower() == "true",
         )
@@ -35,7 +37,7 @@ class Settings:
         return s
 
     def database(self):
-        return Cosmos(self.cosmos_url) if self.cosmos_url else Memory()
+        return Cosmos(self.cosmos_url, recordings_url=self.recordings_url) if self.cosmos_url else Memory()
 
     def models(self):
         return Foundry(self.ai_endpoint) if self.ai_endpoint else Fake()

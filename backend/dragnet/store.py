@@ -21,6 +21,7 @@ ARRIVED = {"inbox": "New email", "docs": "New document", "calls": "New recording
 FIRST = 10**16  # taken from the rank of anything urgent, so that it sorts before the rest
 _SHOWN = ("id", "channel", "from", "office", "receivedAt", "mime", "subject", "text", "language", "form", "messages", "contentHash",
           "caseHint", "contact", "mark", "route", "caseId", "steps", "status")
+_VOICE = ("seconds", "held", "draft", "transcript")  # only a recording has these
 _RELEASE = ("id", "itemId", "caseId", "to", "verdict", "rule", "human", "level", "text", "masked", "createdAt")
 _last = 0
 
@@ -132,7 +133,8 @@ async def reset(db) -> dict:
 async def wipe(db) -> dict:
     """Deletes everything but the twenty, which are part of the app. There is no way back. A reset first, so that no agent writes after it."""
     now = await reset(db)
-    return {name: await db.wipe(name, **now) for name in ("releases", "items", "people", "messages")}
+    gone = {"recordings": await db.audio.wipe(now["tick"]) if db.audio else 0}
+    return gone | {name: await db.wipe(name, **now) for name in ("releases", "items", "people", "messages")}
 
 
 async def history(db, limit: int = 400) -> dict:
@@ -153,12 +155,12 @@ async def hops_after(db, seq: int, limit: int = 200) -> list[tuple[int, dict]]:
     return [(r["seq"], {k: r[k] for k in ("id", "at", "itemId", "caseId", "from", "to", "kind", "says")}) for r in rows]
 
 
-async def within_budget(db, limit: int) -> bool:
+async def within_budget(db, limit: int, what: str = "budget") -> bool:
     """Counts today's items that go to the models. The API is open to anyone, and models cost money."""
-    day = "budget-" + now_iso()[:10]
+    day = f"{what}-{now_iso()[:10]}"
     for attempt in range(40):
         b = await db.get("hops", day, "all")
-        if b and b["used"] >= limit:
+        if (b["used"] if b else 0) >= limit:
             return False
         try:
             if b:
@@ -174,21 +176,43 @@ async def within_budget(db, limit: int) -> bool:
 
 # ---- Items ----
 async def add_item(db, item: dict, source: str | None = None) -> str:
-    item_id, source, arrival = new_id("itm"), source or SOURCE[item["channel"]], tick()
     subject, text = item.get("subject"), item.get("text")
-    urgent = is_danger(full_text(subject, text))
+    return await _arrive(db, new_id("itm"), item, source or SOURCE[item["channel"]], is_danger(full_text(subject, text)),
+                         mime="text/plain", contentHash=content_hash(subject, text), status="received", next="mark")
+
+
+async def add_recording(db, data: bytes, mime: str, seconds: float, ending: str, about: dict) -> str:
+    """Held as Secret until there are words to judge. The draft can only raise an alarm: worker.hear reads it."""
+    item_id = new_id("itm")
+    path = f"{tick()}/{item_id}.{ending}"
+    await db.audio.put(path, data, mime)  # first, so that no item points at nothing
+    return await _arrive(db, item_id, {**about, "channel": "phone"}, "calls", is_danger(about.get("draft") or ""), mime=mime, contentHash=None, status="transcribing",
+                         next="hear", seconds=seconds, blob=path, held=True, draft=about.get("draft"), transcript=None)
+
+
+async def recording(db, item_id: str) -> tuple[bytes, str] | None:
+    d = await db.get("items", item_id, item_id)
+    if not d or not d.get("blob") or not db.audio or d["arrival"] <= (await _since(db))["tick"]:
+        return None
+    data = await db.audio.get(d["blob"])
+    return (data, d["mime"]) if data else None
+
+
+async def _arrive(db, item_id: str, item: dict, source: str, urgent: bool, **more) -> str:
+    arrival = tick()
     await db.write("items", item_id, create=[{
         **{k: item.get(k) for k in ("office", "language", "form", "messages", "caseHint", "contact")},
-        "id": item_id, "channel": item["channel"], "from": source, "receivedAt": now_iso(), "mime": "text/plain", "subject": subject, "text": text,
-        "contentHash": content_hash(subject, text), "mark": None, "route": None, "caseId": known_case(item.get("caseHint")), "steps": {},
-        "status": "received", "next": "mark", "claimedBy": None, "claimUntil": 0, "tries": 0, "arrival": arrival, "rank": arrival - (FIRST if urgent else 0)}])
+        "id": item_id, "channel": item["channel"], "from": source, "receivedAt": now_iso(), "subject": item.get("subject"), "text": item.get("text"), "mark": None, "route": None, "caseId": known_case(item.get("caseHint")), "steps": {},
+        **more, "claimedBy": None, "claimUntil": 0, "tries": 0, "arrival": arrival, "rank": arrival - (FIRST if urgent else 0)}])
     await add_hops(db, item_id, known_case(item.get("caseHint")), "arrive", [(source, "classify", "arrive", ARRIVED[source])])
     return item_id
 
 
 async def get_item(db, item_id: str) -> dict | None:
     d = await db.get("items", item_id, item_id)
-    return {k: d[k] for k in _SHOWN} if d and d["arrival"] > (await _since(db))["tick"] else None
+    if not d or d["arrival"] <= (await _since(db))["tick"]:
+        return None
+    return {k: d[k] for k in _SHOWN} | {k: d[k] for k in _VOICE if k in d}
 
 
 async def change_item(db, item_id: str, change: Callable[[dict], bool | None]) -> dict | None:

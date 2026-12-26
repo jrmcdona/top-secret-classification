@@ -1,4 +1,4 @@
-# The API and all four agents on your own machine, in one container: docker compose up --build
+# The API and every agent on your own machine, in one container: docker compose up --build
 # Nothing is saved, and the models are stand-ins that always answer the same. The passcode is for this only.
 services:
   dragnet:
