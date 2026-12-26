@@ -1,0 +1,14 @@
+"""Who is asking. One release officer, with a passcode that is kept in Key Vault. Enough for a demo, not for real people."""
+import secrets
+
+from fastapi import HTTPException, Request
+
+NAME = "release officer"  # recorded beside a decision
+
+
+async def officer(request: Request) -> str:
+    scheme, _, given = request.headers.get("authorization", "").partition(" ")
+    wanted = request.app.state.passcode
+    if wanted and scheme.lower() == "bearer" and secrets.compare_digest(given.strip().encode(), wanted.encode()):
+        return NAME
+    raise HTTPException(401, "Sign in first", headers={"WWW-Authenticate": "Bearer"})

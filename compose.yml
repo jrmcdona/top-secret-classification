@@ -1,0 +1,11 @@
+# The API and all four agents on your own machine, in one container: docker compose up --build
+# Nothing is saved, and the models are stand-ins that always answer the same. The passcode is for this only.
+services:
+  dragnet:
+    build: backend
+    command: ["python", "-m", "dragnet", "all"]
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      LOCAL: "true"
+      OFFICER_PASSCODE: local-officer
+      CORS_ORIGINS: http://localhost:8000

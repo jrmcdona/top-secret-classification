@@ -70,6 +70,27 @@ The control center keeps a running score for invented signals: marking, danger, 
 - The writer's own answer can be wrong. A person should check the disagreements.
 - A handful of signals is a demonstration, not a measurement. To measure, save a few hundred, have people label them, and add them to `evals/`.
 
+## The API
+
+```bash
+pip install -r backend/requirements-dev.txt
+python evals/api/run.py
+```
+
+At least 20 cases for each of the ten calls, in [`evals/api/`](../evals/api/). Each one goes to a real server, with the database in memory. They don't test Cosmos DB itself.
+
+| Call | Result |
+|---|---|
+| `POST /api/items` | 20 of 20 |
+| `GET /api/items/{id}` | 20 of 20 |
+| `GET /api/cases` | 20 of 20 |
+| `GET /api/cases/{id}` | 20 of 20 |
+| `GET /api/events` | 20 of 20 |
+| `GET /api/releases` | 20 of 20 |
+| `POST /api/releases/{id}` | 20 of 20 |
+
+Read this with care too. The cases were written alongside the code, so they show that the API keeps its contract. They don't show that the marks are right: the misses above are in the same rules.
+
 ## Rules for the cases
 
 - One JSON object per line in [`evals/cases.jsonl`](../evals/cases.jsonl): scenario, split, item, and what should happen.

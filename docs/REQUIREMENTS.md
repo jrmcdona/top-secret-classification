@@ -173,6 +173,16 @@ A signal describes a person who isn't one of the twenty.
 - A second signal joins an earlier subject only when code finds two details that agree and none that rule it out.
 - They are "Subject 21", never a name. Until a face is drawn from the description, they are a shadow.
 
+### S17. The live room
+
+The control center shows what the real network does, as it happens.
+
+- Each message lights up the wall as it arrives. After a break it goes on where it was.
+- Without the passcode, an item stays sealed. The passcode is kept in memory only.
+- The officer reads the exact text before it is released. What was sent at once, because a life was at risk, is reviewed afterwards.
+- Only a signed-in officer can open a case, make an arrest, or reset the arrests.
+- If the back end is down, the site says so, a tip is kept so that it can be sent again, and the story still plays.
+
 ## What the system must do
 
 | ID | Requirement | Scenarios |
@@ -230,7 +240,7 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 
 ## First release
 
-**In:** S1 to S4, S6, and S9 to S11, five offices, 20 fugitives, about 2,000 invented items with an answer key, routing, evals, Cosmos DB, and one approval screen.
+**In:** S1 to S4, S6, and S9 to S11, five offices, 20 fugitives, about 2,000 invented items with an answer key, routing, evals, a database, and one approval screen.
 
 **Next:** S5, S7, S8, and the comparison of a team of agents with a single agent.
 

@@ -1,0 +1,204 @@
+"""What is kept, and the rules for changing it. Works the same on Cosmos DB and in memory: see db.py."""
+import asyncio
+import hashlib
+import json
+import random
+import secrets
+import time
+from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .db import Conflict
+from .rules.policy import AGENCIES
+from .rules.router import full_text, is_danger
+
+CASES = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))
+CASE_BY_CODE = {c["code"]: c for c in CASES}
+NAMES = [c["n"] for c in CASES]
+SOURCE = {"email": "inbox", "document": "docs", "phone": "calls", "web": "tips", "text": "tips", "social": "tips"}
+ARRIVED = {"inbox": "New email", "docs": "New document", "calls": "New recording", "tips": "New lead", "stations": "A cable from overseas"}
+FIRST = 10**16  # taken from the rank of anything urgent, so that it sorts before the rest
+_SHOWN = ("id", "channel", "from", "office", "receivedAt", "mime", "subject", "text", "language", "form", "messages", "contentHash",
+          "caseHint", "contact", "mark", "route", "caseId", "steps", "status")
+_RELEASE = ("id", "itemId", "caseId", "to", "verdict", "rule", "human", "level", "text", "masked", "createdAt")
+_last = 0
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(12)}"
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def tick() -> int:
+    """Microseconds, and never the same number twice from one process."""
+    global _last
+    _last = max(_last + 1, time.time_ns() // 1000)
+    return _last
+
+
+def content_hash(subject: str | None, text: str | None) -> str:
+    """The same words are the same tip, however they are spaced or capitalized."""
+    words = " ".join(full_text(subject, text).casefold().split())
+    return "sha256:" + hashlib.sha256(words.encode()).hexdigest()
+
+
+def known_case(code: str | None) -> str | None:
+    return code if code in CASE_BY_CODE else None
+
+
+async def _pause(attempt: int) -> None:
+    await asyncio.sleep(random.uniform(0, min(0.02 * 2**attempt, 0.5)))
+
+
+# ---- Hops: one numbered list, so that a screen can continue from where it was ----
+
+
+async def add_hops(db, item_id: str, case_id: str | None, about: str, hops: list[tuple[str, str, str, str]]) -> None:
+    """hops: (from, to, kind, says). `about` names the step they belong to. Adding the same step again does nothing.
+
+    The counter and the hops are written together, so a number is never skipped or used twice.
+    """
+    if not hops:
+        return
+    ids = ["hop_" + hashlib.sha256(f"{item_id}|{about}|{n}".encode()).hexdigest()[:24] for n in range(len(hops))]
+    async with db.hop_lock:  # within one app. Between apps, the refused write below does the same
+        for attempt in range(40):
+            if await db.get("hops", ids[0], "all"):
+                return
+            counter = await db.get("hops", "counter", "all")
+            c = counter or {"id": "counter", "stream": "all", "type": "counter", "seq": 0, "ttl": -1}
+            new = [{"id": i, "stream": "all", "type": "hop", "seq": c["seq"] + n + 1, "at": now_iso(), "itemId": item_id, "caseId": case_id,
+                    "from": a, "to": b, "kind": kind, "says": says} for n, (i, (a, b, kind, says)) in enumerate(zip(ids, hops))]
+            c["seq"] += len(hops)
+            try:
+                return await db.write("hops", "all", create=new if counter else [c, *new], replace=[c] if counter else [])
+            except Conflict:
+                await _pause(attempt)
+    raise Conflict("hops")
+
+
+async def last_hop(db) -> int:
+    c = await db.get("hops", "counter", "all")
+    return c["seq"] if c else 0
+
+
+async def hops_after(db, seq: int, limit: int = 200) -> list[tuple[int, dict]]:
+    rows = await db.find("hops", limit, partition="all", seq=seq)
+    return [(r["seq"], {k: r[k] for k in ("id", "at", "itemId", "caseId", "from", "to", "kind", "says")}) for r in rows]
+
+
+async def within_budget(db, limit: int) -> bool:
+    """Counts today's items that go to the models. The API is open to anyone, and models cost money."""
+    day = "budget-" + now_iso()[:10]
+    for attempt in range(40):
+        b = await db.get("hops", day, "all")
+        if b and b["used"] >= limit:
+            return False
+        try:
+            if b:
+                b["used"] += 1
+                await db.write("hops", "all", replace=[b])
+            else:
+                await db.write("hops", "all", create=[{"id": day, "stream": "all", "type": "budget", "used": 1}])
+            return True
+        except Conflict:
+            await _pause(attempt)
+    return False
+
+
+# ---- Items ----
+async def add_item(db, item: dict, source: str | None = None) -> str:
+    item_id, source, arrival = new_id("itm"), source or SOURCE[item["channel"]], tick()
+    subject, text = item.get("subject"), item.get("text")
+    urgent = is_danger(full_text(subject, text))
+    await db.write("items", item_id, create=[{
+        **{k: item.get(k) for k in ("office", "language", "form", "messages", "caseHint", "contact")},
+        "id": item_id, "channel": item["channel"], "from": source, "receivedAt": now_iso(), "mime": "text/plain", "subject": subject, "text": text,
+        "contentHash": content_hash(subject, text), "mark": None, "route": None, "caseId": known_case(item.get("caseHint")), "steps": {},
+        "status": "received", "next": "mark", "claimedBy": None, "claimUntil": 0, "tries": 0, "arrival": arrival, "rank": arrival - (FIRST if urgent else 0)}])
+    await add_hops(db, item_id, known_case(item.get("caseHint")), "arrive", [(source, "classify", "arrive", ARRIVED[source])])
+    return item_id
+
+
+async def get_item(db, item_id: str) -> dict | None:
+    d = await db.get("items", item_id, item_id)
+    return {k: d[k] for k in _SHOWN} if d else None
+
+
+async def change_item(db, item_id: str, change: Callable[[dict], bool | None]) -> dict | None:
+    """Reads it, changes it, and tries again if someone else was faster. The change can stop it by returning False."""
+    for attempt in range(20):
+        d = await db.get("items", item_id, item_id)
+        if d is None or change(d) is False:
+            return None
+        try:
+            await db.write("items", item_id, replace=[d])
+            return d
+        except Conflict:
+            await _pause(attempt)
+    raise Conflict(item_id)
+
+
+# ---- Releases ----
+async def add_release(db, r: dict) -> bool:
+    """False when this item has already been put to this agency."""
+    item_id, now = r["itemId"], tick()
+    r = {**r, "id": f"rel_{item_id.removeprefix('itm_')}_{r['to']}", "type": "release", "createdAt": now_iso(),
+         "status": "sent" if r["human"] == "none" else "waiting", "rank": now - (FIRST if r["human"] == "after" else 0)}
+    try:
+        await db.write("releases", item_id, create=[r])
+        return True
+    except Conflict:
+        return False
+
+
+async def waiting_releases(db) -> list[dict]:
+    """Life at risk first: those have already been sent, and need a look soonest."""
+    return [{k: r[k] for k in _RELEASE} for r in await db.find("waiting", 200)]
+
+
+async def decide_release(db, release_id: str, approve: bool, by: str) -> str:
+    """ok | missing | decided. Two officers at once: the first one wins, and nothing is sent twice."""
+    item_id = "itm_" + release_id.removeprefix("rel_").rpartition("_")[0]
+    r = await db.get("releases", release_id, item_id)
+    if not r or r["type"] != "release":
+        return "missing"
+    answer = "decided"
+    if r["status"] == "waiting":
+        saw = {k: r[k] for k in _RELEASE}
+        r["status"] = "approved" if approve else "refused"
+        decision = {"id": f"decision_{release_id}", "itemId": item_id, "type": "decision", "releaseId": release_id, "approved": approve,
+                    "decided_by": by, "decided_at": now_iso(), "saw": saw}
+        try:
+            await db.write("releases", item_id, create=[decision], replace=[r])
+            answer = "ok"
+        except Conflict:
+            r = await db.get("releases", release_id, item_id)
+    if r["status"] in ("approved", "refused"):
+        await _announce(db, r)  # also after "decided": the app that decided may have died before it got here
+    return answer
+
+
+async def _announce(db, r: dict) -> None:
+    ok, name = r["status"] == "approved", AGENCIES[r["to"]]["name"]
+    if r["human"] == "after":
+        hop = ("officer", "exchange", "ok" if ok else "deny", f"{name}: already sent. Reviewed, and {'agreed' if ok else 'not agreed'}")
+    elif ok:
+        hop = ("exchange", r["to"], r["verdict"], sent_says(name, r["verdict"], r["masked"]))
+    else:
+        hop = ("exchange", r["to"], "deny", f"{name}: refused by the release officer")
+    await add_hops(db, r["itemId"], r["caseId"], f"decide:{r['to']}", [hop])
+    if not await db.find("waiting", 1, partition=r["itemId"]):
+        def done(d):
+            if d["status"] != "waiting":
+                return False
+            d["status"] = "done"
+        await change_item(db, r["itemId"], done)
+
+
+def sent_says(name: str, verdict: str, masked: bool) -> str:
+    return f"{name}: {'full report' if verdict == 'full' else 'tear line only'}{', name hidden' if masked else ''}"

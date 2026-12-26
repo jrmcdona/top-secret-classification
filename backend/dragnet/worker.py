@@ -1,0 +1,132 @@
+"""How work is handed on. Every item says which step is `next`, and each step's worker looks for its own name there.
+
+1. Claim the item for a short time. If two try, one is refused.
+2. Do the work.
+3. Save the answer and the name of the next step, in one write. That change wakes the next agent.
+
+A worker that dies leaves its claim behind. When the claim runs out, another one starts the step again.
+So a step can run twice, but its answer is saved once, and its messages appear once.
+"""
+import asyncio
+import logging
+import os
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+
+from .db import Conflict, Unavailable
+from . import tracing
+from .rules.classify import classify
+from .rules.router import full_text, route
+from .store import NAMES, add_hops, change_item, new_id, now_iso, within_budget
+
+log = logging.getLogger("dragnet.worker")
+CLAIM_SECONDS = 100  # longer than every try of every model in llm.py together
+MAX_TRIES = 3
+SWEEP_SECONDS = 15  # how often to look for claims that ran out
+DAILY_ITEMS = int(os.environ.get("DAILY_ITEMS", "200"))
+
+
+@dataclass
+class Result:
+    hops: list[tuple[str, str, str, str]] = field(default_factory=list)
+    next: str | None = None
+    status: str | None = None  # None leaves it as it is
+    record: dict | None = None  # what the agent answered
+    changes: dict = field(default_factory=dict)
+
+
+Step = Callable[..., Awaitable[Result]]
+
+
+async def mark(db, item: dict, llm=None) -> Result:
+    """The first step. Plain code, inside the API: it works when every model is down."""
+    seen = bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"]))
+    text = full_text(item["subject"], item["text"])
+    level, routed = classify(text, NAMES, item["from"]), route(item, seen=seen)
+    hops = [("classify", "vault", "store", "Sealed copy stored"), ("classify", "router", "mark", f"{level['level']}. {level['why'][0]}")]
+    if routed["alert"]:
+        hops.append(("router", "officer", "alert", "Danger now. The duty officer is awake"))
+    person = routed["endpoint"] == "quarantine"
+    hops.append(("router", "officer" if person else "fbi", "read", f"Routed to {routed['endpoint']}"))
+    following = None if person or routed["endpoint"] == "rules" else "intake"
+    if following and not await within_budget(db, DAILY_ITEMS):
+        following = None
+        hops.append(("router", "officer", "hold", "Today's limit for the agents is reached. A person has to read it"))
+    return Result(hops, following, "routed", changes={"mark": {**level, "confirmedBy": None}, "route": routed})
+
+
+async def work_one(db, name: str = "mark", step: Step = mark, llm=None) -> bool:
+    """Handles the next item for this step, urgent ones first. False when nothing is waiting."""
+    me = new_id("worker")
+    for found in await db.find("due", 5, step=name, now=time.time()):
+        found.update(claimedBy=me, claimUntil=time.time() + CLAIM_SECONDS, tries=found["tries"] + 1)
+        try:
+            await db.write("items", found["id"], replace=[found])
+        except Conflict:
+            continue  # another worker was faster
+        await _do(db, name, step, llm, found, me)
+        return True
+    return False
+
+
+async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
+    item_id = item["id"]
+
+    def mine(d: dict) -> bool:
+        return d["claimedBy"] == me and d["next"] == name
+
+    def let_go(d: dict):
+        if not mine(d):
+            return False
+        d.update(claimedBy=None, claimUntil=0)
+
+    try:
+        if item["tries"] > MAX_TRIES:
+            raise RuntimeError("tried too often")
+        with tracing.step(name, item_id, tries=item["tries"]) as span:
+            r = await step(db, item, llm)
+            await add_hops(db, item_id, r.changes.get("caseId", item["caseId"]), name, r.hops)
+            span.set_attributes({"next": r.next or "nobody", "to_a_person": any(h[1] == "officer" for h in r.hops)})
+    except asyncio.CancelledError:
+        # Told to stop, for example by a new version. Give the item back at once.
+        await asyncio.shield(change_item(db, item_id, let_go))
+        raise
+    except Unavailable:
+        raise
+    except Exception:
+        log.exception("%s failed on %s, try %d", name, item_id, item["tries"])
+        if item["tries"] < MAX_TRIES:
+            await change_item(db, item_id, let_go)
+            return
+        # Set it aside for a person, so that one bad item can't block the rest.
+        r = Result(status="failed")
+        await add_hops(db, item_id, item["caseId"], f"{name}:failed", [("router", "officer", "alert", "An item could not be processed. A person has to read it")])
+
+    def save(d: dict):
+        if not mine(d):
+            log.warning("%s was too slow with %s. Another worker has it", name, item_id)
+            return False
+        d.update(r.changes, next=r.next, claimedBy=None, claimUntil=0, tries=0)
+        if r.status:
+            d["status"] = r.status
+        if r.record is not None:
+            d["steps"][name] = {"at": now_iso(), **r.record}
+    await change_item(db, item_id, save)
+
+
+async def run(db, name: str = "mark", step: Step = mark, llm=None, every: float = 1.0) -> None:
+    """Waits for changes to the items, and works until nothing is left."""
+    bookmark, swept = None, 0.0
+    while True:
+        try:
+            changed, bookmark = await db.changed(bookmark)
+            if changed or time.monotonic() - swept > SWEEP_SECONDS or not swept:
+                while await work_one(db, name, step, llm):
+                    pass
+                swept = time.monotonic()
+        except Exception as e:
+            log.error("%s: %s %s", name, type(e).__name__, e if isinstance(e, Unavailable) else "", exc_info=not isinstance(e, Unavailable))
+            bookmark, swept = None, 0.0
+            await asyncio.sleep(3)
+        await asyncio.sleep(every)

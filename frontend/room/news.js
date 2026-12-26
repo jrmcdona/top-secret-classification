@@ -10,7 +10,7 @@ const LAST = { 1: "He had paid for one more night.", 2: "Three laptops were stil
 
 /** tools: { speak, hush, tone, now, sound } */
 export function broadcast(p, tools) {
-  const box = document.getElementById("news"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, hotel = HOTEL[p.id % HOTEL.length], room = 200 + (p.id * 37) % 90, town = p.city.split(",")[0], set = caught(); set.add(p.id); const left = 20 - set.size, count = WORDS[left], cap = count[0].toUpperCase() + count.slice(1);
+  const box = document.getElementById("news"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, hotel = HOTEL[p.id % HOTEL.length], room = 200 + (p.id * 37) % 90, town = p.city.split(",")[0], set = new Set(tools.custody ?? caught()); set.add(p.id); const left = 20 - set.size, count = WORDS[left], cap = count[0].toUpperCase() + count.slice(1);
   const shots = [
     { img: "corridor", ms: 6400, mode: "ops", head: "Team in position", sub: `${hotel}, ${p.city}. Second floor`, say: `Flash. F B I team in position. ${town}. Second floor.`, cls: "in" },
     { img: "door", ms: 5000, mode: "ops", head: `Entry. Room ${room}`, sub: "Hands. Let me see your hands", say: "Entry. Entry.", cls: "hit" },
@@ -22,7 +22,7 @@ export function broadcast(p, tools) {
     <div id="tick"><b>Night Desk</b><p><span>${[`${p.n} arrested in ${town}`, `Reward of up to ${"$" + p.reward.toLocaleString("en-US")} under review`, left ? `${cap} of the twenty still at large` : "All twenty in custody", "This broadcast is part of a film simulation. No real person or event is shown"].map(esc).join(" &nbsp;•&nbsp; ")}</span></p></div><button id="nx">Close</button>`;
   box.hidden = false; box.className = calm ? "calm" : ""; const all = [...box.querySelectorAll(".shot")]; let over = false, timer, rain = 0;
   return new Promise((done) => {
-    const end = (finished) => { if (over) return; over = true; clearTimeout(timer); cancelAnimationFrame(rain); tools.hush(); save(set); box.classList.add("gone"); setTimeout(() => { box.hidden = true; box.innerHTML = ""; done({ finished, left }); }, calm ? 0 : 900); };
+    const end = (finished) => { if (over) return; over = true; clearTimeout(timer); cancelAnimationFrame(rain); tools.hush(); if (!tools.custody) save(set); box.classList.add("gone"); setTimeout(() => { box.hidden = true; box.innerHTML = ""; done({ finished, left }); }, calm ? 0 : 900); };
     document.getElementById("nx").onclick = () => end(false); box.onkeydown = (e) => e.key === "Escape" && end(false); document.getElementById("nx").focus({ preventScroll: true });
     const c = document.getElementById("nrain"), g = c.getContext("2d"); c.width = 960; c.height = 540; const D = Array.from({ length: 150 }, () => [Math.random() * 1000, Math.random() * 540, .4 + Math.random()]);
     const fall = () => { if (over) return; g.clearRect(0, 0, 960, 540); g.strokeStyle = "rgba(190,215,230,.34)"; for (const d of D) { d[1] += 17 * d[2]; d[0] -= 1.2 * d[2]; if (d[1] > 560) { d[1] = -30; d[0] = Math.random() * 1000; } g.lineWidth = .6 * d[2]; g.beginPath(); g.moveTo(d[0], d[1]); g.lineTo(d[0] - 1.6, d[1] + 24 * d[2]); g.stroke(); } rain = requestAnimationFrame(fall); };

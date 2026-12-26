@@ -8,3 +8,5 @@ export async function push(s) { try { await store("readwrite", (o) => { o.add({ 
 export async function take() { try { const got = await store("readwrite", (o) => { const out = {}; o.openCursor().onsuccess = (e) => { const c = e.target.result; if (c && !out.v) { out.v = c.value; c.delete(); } }; return out; }); if (got) return got; } catch {} return memory.shift() ?? null; }
 export async function waiting() { try { return memory.length + (await store("readonly", (o) => { const out = {}; o.count().onsuccess = (e) => { out.v = e.target.result; }; return out; })); } catch { return memory.length; } }
 export const listen = (f) => { if (wire) wire.onmessage = f; };
+/** Takes out the sound that belongs to one item of the back end, if it was recorded in this browser */
+export async function pull(id) { const i = memory.findIndex((s) => s.item === id); if (i >= 0) return memory.splice(i, 1)[0]; try { return await store("readwrite", (o) => { const out = { v: null }; o.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; if (c.value.item === id) { out.v = c.value; c.delete(); } else c.continue(); }; return out; }); } catch { return null; } }

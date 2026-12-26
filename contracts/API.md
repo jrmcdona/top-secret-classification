@@ -1,15 +1,86 @@
 # API between the front end and the back end
 
-A first version. Change it here before changing either side.
+A first version. Change it here before changing either side. **Anything under a heading that starts with "Proposed" is not built.** The rest is built and tested in `backend/`. New people, arrests, and `state` and `images` on a case are not deployed yet.
+
+The back end has [questions for the front end](#questions-for-the-front-end).
+
+**Signing in** means `Authorization: Bearer <token>`, where the token is the release officer's passcode. Without it the answer is `401`.
 
 | Call | Does | Answers |
 |---|---|---|
-| `POST /api/items` | Takes a tip, email, document, or recording. Stores it, then returns. Calls no model | `202` with `{ "id": "itm_…" }` |
-| `GET /api/items/{id}` | One item: its mark, route, and status | The [envelope](envelope.schema.json) |
-| `GET /api/cases` and `/api/cases/{id}` | The twenty, and one case with its timeline | Fields as in `frontend/people.js` |
-| `GET /api/events` | Live messages for the operations room, as server-sent events | Hops, below |
-| `GET /api/releases` | What is waiting for a release officer | Decisions with the exact text to be sent |
-| `POST /api/releases/{id}` | `{ "approve": true }`. Needs a signed-in person | `204`, or `409` if already decided |
+| `POST /api/items` | Takes a tip, email, document, or recording. Stores it, then returns. Calls no model | `202` with `{ "id": "itm_…" }`, `422` if something is wrong with it, `413` over 300 KB |
+| `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered. Needs a signed-in person, because it shows the words and the contact | The [envelope](envelope.schema.json), or `404` |
+| `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. The site asks here first, and uses `frontend/people.js` only when the back end is down | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
+| `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }`. Needs a signed-in person | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
+| `POST /api/arrests` | `{ "caseId": "DN-541" }`. Needs a signed-in person. No agent may call it | `201` with `id caseId at by`, `404`, or `409` if already in custody |
+| `DELETE /api/arrests` | Sets everyone loose, for the next demo. Needs a signed-in person | `204` |
+| `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
+| `GET /api/releases` | What is waiting for a release officer. Needs a signed-in person, because it shows the text | Decisions with the exact text to be sent |
+| `POST /api/releases/{id}` | `{ "approve": true }`. Needs a signed-in person | `204`, `409` if already decided, or `404` |
+
+## A new item
+
+```json
+{ "channel": "web", "text": "I saw him at the ferry.", "caseHint": "DN-408", "contact": "caller 7" }
+```
+
+- `channel` and either `text` or `subject` are needed. Also allowed: `office`, `language`, `form`, `messages`.
+- Anything else is refused. The sender can't set the mark, the route, or where the item came from.
+- Files and audio can't be sent yet. Only their text can. For audio, see [the proposal](#proposed-voice).
+
+## New people, and who has been arrested
+
+A signal can describe someone who isn't one of the twenty. That person joins the board, gets a face, and stays there after a restart.
+
+```json
+{ "n": "Subject 21", "id": 21, "code": "DN-541", "seen": "2026-12-25", "for": null, "city": null, "reward": null,
+  "look": { "sex": "f", "age": 40, "build": "thin", "skin": "olive", "hair": "red", "style": "long", "beard": null, "eyes": "Green" },
+  "state": "at large",
+  "images": { "status": "ready", "face": "https://…/subjects/21/face.jpg", "arrest": "https://…/subjects/21/arrest.jpg" } }
+```
+
+**Rules**
+- **A new person is only ever called "Subject 21", 22, and so on.** A name from the signal is kept in the item and never shown, spoken, or put in a broadcast. Otherwise anyone could type a real person's name and get a convincing video of their arrest.
+- **No photo may be uploaded or copied.** Faces come only from the options in `look`. Anything else in it is refused. The choices are those of `LOOK` in `frontend/rules/subject.js`.
+- What the signal doesn't say is `null`, and the drawing job picks something. The page marks those as unknown. Every field of `frontend/people.js` is there, but for a new person most are `null`, so check before you format one.
+- `sex`, `skin` and the rest describe an invented character for drawing. They are never used to decide who is dangerous, who matches, or who is told.
+
+| `look` | One of these, or `null` |
+|---|---|
+| `sex` | `f m` |
+| `age` | 18 to 95 |
+| `build` | `thin average heavy muscular` |
+| `height` | `short average tall` |
+| `skin` | `pale fair olive tan brown deep` |
+| `hair` | `black dark brown red blond gray white` |
+| `style` | `short long slick curly bun buzz bald hood` |
+| `beard` | `none stubble short full mustache` |
+| `eyes` | `Blue Green Brown Gray Hazel` |
+
+- `state` is `at large` or `in custody`.
+- `images.status` is `drawing`, `ready`, or `failed`. Show a silhouette unless it is `ready`. The twenty are always `ready`, `look` is `null` for them, and their images are paths on the site: `assets/1.jpg` and `assets/walk-1.jpg`.
+
+**Where it is kept**
+
+| What | Where |
+|---|---|
+| The twenty | `backend/dragnet/cases.json`, made from `frontend/people.js` |
+| New people and their `look` | Cosmos DB, container `hops`, partition key `/stream`, in the partition `people`, with `"type": "subject"`. Never forgotten |
+| Arrests: who, when, by whom | The same partition, with `"type": "arrest"`. Only ever added to, so setting everyone loose adds a record too |
+| Images | Azure Blob Storage, container `subjects`, at `<number>/face.jpg` and `<number>/arrest.jpg`. The record holds only the path |
+
+One partition, so that a number is never given twice and nobody is arrested twice. An earlier version of this page named containers `cases` and `decisions`. They don't exist.
+
+**Drawing a face** runs as a separate job, never inside the API. The job isn't built yet. `tools/faces/` makes the portrait in about a minute and the arrest shot in about two, on two CPU cores. `python -m dragnet.images 21 face.jpg arrest.jpg` then stores them and shows them on the case. If drawing fails, the silhouette stays, and the case works without a face. Limit it to a few a day, because each one uses paid compute.
+
+## A release
+
+```json
+{ "id": "rel_…", "itemId": "itm_…", "caseId": "DN-408", "to": "border", "verdict": "tearline", "rule": "Above Secret. Tear line only",
+  "human": "before", "level": "Secret", "text": "…", "masked": false, "createdAt": "2026-12-22T03:14:09.120Z" }
+```
+
+With `"human": "before"`, nothing is sent until someone approves. With `"after"`, a life was at risk, so it has already been sent and the answer is a review.
 
 ## A hop
 
@@ -20,67 +91,62 @@ One message crossing the network. The operations room already plays these, from 
   "from": "exchange", "to": "border", "kind": "tearline", "says": "Border: tear line only" }
 ```
 
-- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local host interpol ally`
+- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack`
-- `says` never contains secret text. The operations room is not cleared for everything.
+- `says` never contains secret text, or anything a model wrote. The operations room is not cleared for everything.
 
-## Proposed: the model reads a signal
+## Cases abroad
 
-Not built yet. The control center already does this with Claude when it runs on claude.ai, in `frontend/room/reader.js`. This route would let it use a Foundry model everywhere else.
-
-`POST /api/read` with `{ "text": "…", "from": "tips" }` answers with the fields that `read()` in `reader.js` returns: `person level levelWhy danger dangerWhy planted source city country at abroad foreign needs tearline act unsure`. It answers `503` when the model is down, and the page then goes on with the rules alone. It needs a limit for each caller, because each call costs money.
-
-## Added for cases abroad
+Only the browser's story mode uses these today. The back end doesn't know them yet.
 
 - New recipients: `host`, `interpol`, `ally`. New fields on a lead: `abroad`, `releasable`.
-- New golden answers: `golden/sharing-world.jsonl`. The older files are unchanged, so earlier ports of the rules still match them.
+- Golden answers: `golden/sharing-world.jsonl`. The older files are unchanged, so the Python rules still match them.
 
 ## Proposed: voice
 
-The website and the control center can both record a voice. Today the words are made in the browser and nothing leaves it. The back end needs:
+Not built. What the front end asks for, after reading the back end's proposal.
 
-- `POST /api/items` with `multipart/form-data`: `item` (the JSON it takes today, plus `seconds`) and `audio` (webm, mp4 or wav, 60 seconds and 5 MB at most). Returns `202 { id }`.
-- Keep the audio in Azure Blob Storage and its address in the Cosmos DB record. Give it out only through a short-lived link, and only to someone cleared for the item.
-- Make the transcript again on the server. The browser's words are a draft. Keep both, and send a `hop` when the transcript is ready.
-- Text in a transcript is evidence, like any other text. It never gives orders.
+`POST /api/recordings` as `multipart/form-data`:
 
-## Proposed: what the model returns about a person
+| Part | |
+|---|---|
+| `file` | `webm`, `mp4` or `ogg` from a browser, `wav` or `mp3` for tests. Compare only the base type: browsers send `audio/webm;codecs=opus`. 2 minutes and 5 MB at most, measured on the server |
+| `caseHint`, `contact` | Optional, as in `POST /api/items` |
+| `draft` | Optional, 600 characters at most. The words the browser heard, perhaps corrected by the sender. Left out when there are none |
 
-`POST /api/read` adds `subject`, or null:
-`{ role: "suspect"|"victim"|"witness"|"none", look: { sex, build, height, skin, hair, style, beard, eyes, age }, marks, clothes, vehicle, why, same_as }`
+It answers `202` with `{ "id": "itm_…" }` at once, `413` if it is too large or too long, or `415` for any other type. The call is public and each second costs money, so it needs a limit for each sender and one for the day.
 
-The allowed values are `LOOK` in `frontend/rules/subject.js`. Anything not said is null. Code then decides (`decideSubject`): only a described adult suspect, with a reason and two lasting details, opens a new subject. A repeat joins an earlier subject only when code finds two details that agree and none that rule it out. `evals/subjects.mjs` holds the checks to copy.
-
-## Proposed: new people, and who has been arrested
-
-Not built yet. A new signal can describe someone who isn't one of the twenty. That person joins the board, gets a face, and stays there after a restart.
-
-| Call | Does | Answers |
-|---|---|---|
-| `GET /api/cases` | The twenty, then everyone added since. The site asks here first, and uses `frontend/people.js` only when the back end is down | As now, with `state` and `images` added |
-| `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }`. Needs a signed-in person | `201` with the new case. `images.status` is `drawing` |
-| `POST /api/arrests` | `{ "caseId": "DN-541" }`. Needs a signed-in person. No agent may call it | `201`, or `409` if already in custody |
-| `DELETE /api/arrests` | Sets everyone loose, for the next demo. Needs a signed-in person | `204` |
+1. The audio goes to Azure Blob Storage, and only its path into the record. It is never public.
+2. The draft is checked for danger at once, so that a life at risk doesn't wait. A draft can raise an alarm. It can't lower the mark or end the hold.
+3. The router sends the item to `speech`. The transcriber makes the transcript, and the rules read it. Then intake, case, skeptic, and liaison, as for any tip.
+4. `GET /api/items/{id}/audio` gives a signed-in person the whole file, so that a page can play it and jump to a line.
 
 ```json
-{ "look": { "sex": "f", "age": 40, "build": "thin", "skin": "olive", "hair": "red", "style": "long", "beard": null, "eyes": "Green" },
-  "state": "at large",
-  "images": { "status": "ready", "face": "https://…/21/face.jpg", "arrest": "https://…/21/arrest.jpg" } }
+{ "held": true, "draft": "he's at pump six",
+  "transcript": { "status": "ready", "language": "en", "seconds": 41.2, "text": "He's at pump six.",
+    "segments": [ { "speaker": "A", "from": 12.4, "to": 15.1, "text": "He's at pump six.", "confidence": 0.93 } ] } }
 ```
 
 **Rules**
-- **A new person is only ever called "Subject 21", 22, and so on.** A name from the signal is kept in the item and never shown, spoken, or put in a broadcast. Otherwise anyone could type a real person's name and get a convincing video of their arrest.
-- **No photo may be uploaded or copied.** Faces come only from the options in `look`.
-- What the signal doesn't say is left `null`, and the drawing job picks something. The page marks those as unknown.
-- `sex`, `skin` and the rest describe an invented character for drawing. They are never used to decide who is dangerous, who matches, or who is told.
+- **Until the transcript is ready, the item is held as Secret.** That is `held`, not its mark. A mark can only go up, so a harmless recording would otherwise stay Secret for good.
+- **If transcribing fails, a person listens to it.** It is never dropped. They see the draft too.
+- New for `status`: `transcribing` and `needs_listener`.
+- Three hops: `calls` to `classify`, `arrive`. Then `transcriber` to `router`, `result`, when it is ready, or `transcriber` to `officer`, `alert`, when it failed. `says` never holds a word of the transcript.
+- `speaker` is a letter. A voice is never matched to a person.
+- Text in a transcript is evidence, like any other text. It never gives orders.
+- Recordings are invented. No real calls, and no imitation of a real person.
 
-**Where it is kept**
+## Answers from the front end
 
-| What | Where |
-|---|---|
-| People and their `look` | Cosmos DB, container `cases`, partition key `/caseId`. The same place as the twenty, with `"kind": "subject"` |
-| Arrests: who, when, by whom | Cosmos DB, container `decisions`, partition key `/caseId`. Only ever added to, so setting everyone loose adds a record too |
-| Images | Azure Blob Storage, at `subjects/<number>/`. The record holds only the path |
-
-**Drawing a face** runs as a separate job, never inside the API. `tools/faces/` makes the portrait in about a minute and the arrest shot in about two, on two CPU cores. Until then the page shows a silhouette. If it fails, the silhouette stays, and the case works without a face. Limit it to a few a day, because each one uses paid compute.
-
+1. **No words from the browser:** leave `draft` out.
+2. **Transcript:** good, with the wrapper above. Yes, a click on a line will jump to that second.
+3. **The hop:** right. Please add the one for a failure.
+4. **Passcode:** on the control center's first screen, or its **Sign in** button. It is kept in memory only, so a reload forgets it, and a `401` asks again. The public page never asks.
+5. **`marks`, `clothes`, `vehicle`, `why`:** yes, for signed-in people only. The public list keeps `look` and nothing that was written.
+6. **`decideSubject`:** yes, check it on the server too, and answer `422` when it fails. An officer still has to confirm. When the details match someone already added, answer `200` with that case. Golden answers will follow from the front end.
+7. **`POST /api/read`:** no longer needed.
+8. **What doesn't match:**
+   - A cable has no channel. The rules mark cables at least Secret, so please add `cable`. Until then the page can't send one in live mode.
+   - `where`, `when` and `sure` from the tip form go into `text`.
+   - New people need a place on the map before they can have a pin: `at: [lon, lat]`.
+   - Intake doesn't read a description, so the officer picks the `look` by hand. If intake suggested one in `steps.intake.look`, the page would fill it in.
