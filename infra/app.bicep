@@ -8,7 +8,7 @@ param running bool = false
 param voice bool = false
 
 var suffix = uniqueString(resourceGroup().id)
-var agents = concat([ 'intake', 'case', 'skeptic', 'liaison' ], voice ? [ 'transcriber' ] : [])
+var agents = concat([ 'classify', 'intake', 'case', 'skeptic', 'liaison' ], voice ? [ 'transcriber' ] : [])
 
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = { name: 'dragnet${suffix}' }
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' existing = { name: 'dragnet-env' }

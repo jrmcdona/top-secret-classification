@@ -20,7 +20,7 @@ async def send(db, **about):
 
 
 async def through(db, llm):
-    for name in ("hear", "transcriber", "mark", "intake", "case", "skeptic", "liaison"):
+    for name in ("hear", "transcriber", "mark", "classify", "intake", "case", "skeptic", "liaison"):
         while await worker.work_one(db, name, STEPS[name], llm):
             pass
 
@@ -37,7 +37,7 @@ def test_a_recording_goes_through_every_agent_and_fits_the_contract():
         await through(db, llm)
         d = await store.get_item(db, item_id)
         assert not list(ENVELOPE.iter_errors(d))
-        assert list(d["steps"]) == ["transcriber", "intake", "case", "skeptic", "liaison"] and not d["held"]
+        assert list(d["steps"]) == ["transcriber", "classify", "intake", "case", "skeptic", "liaison"] and not d["held"]
         assert not any("pickup" in h["says"] or "truck" in h["says"] for h in db.docs["hops"].values() if h["type"] == "hop")
         assert all("draft" not in str(evidence) and "He's at" not in str(evidence) for _, evidence in llm.asked)
     asyncio.run(go())

@@ -1,9 +1,9 @@
 # Back end
 
-The API in [contracts/API.md](../contracts/API.md) and five agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
+The API in [contracts/API.md](../contracts/API.md) and six agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
 
 ```text
-tip -> api -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> release officer
+tip -> api -> classify -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> release officer
         \______________ each arrow is one saved change in Cosmos DB ______________/
 
 recording -> api -> transcriber -> api, and then as above
@@ -20,6 +20,8 @@ Every item has a field `next`, with the name of the agent whose turn it is.
 An agent that dies leaves its claim behind, and the step starts again when the claim runs out. So a model may be paid twice, but an answer is saved once and a message appears once. An agent that is told to stop gives its item back at once.
 
 If a model fails or refuses, there is one retry, then another model, then a person. A refused danger check is an alert.
+
+Classification is the exception: if it gives no answer, the rules' mark stands, an officer is told, and the item goes on to intake.
 
 ## Run it
 
