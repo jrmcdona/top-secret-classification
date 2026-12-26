@@ -10,8 +10,9 @@ export const ATTACKS = ["forged", "replay", "planted", "bulk", "leak"];
 export function random(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export const plan = (n, { seed = 7, attacks = true, where = "usa" } = {}) => planLead(leadFor(n, where), { n, r: random(seed * 1000 + n), attacks });
+/** agents: the four of them read it, as in the back end. Without them, the desk it came to does. */
 /** The same path for any lead. "reading" is what a model saw. It can raise a mark or an alarm, never lower one. */
-export function planLead(base, { n = 0, r = Math.random, attacks = false, reading = null } = {}) {
+export function planLead(base, { n = 0, r = Math.random, attacks = false, reading = null, agents = !reading } = {}) {
   const p = { ...base, consent: false }, hops = [], decisions = [];
   const hop = (from, to, kind, says, extra = {}) => hops.push({ from, to, kind, says, ...extra });
   const nameFor = (k) => k === "host" && p.country ? `Police in ${p.country}` : AGENCIES[k].name;
@@ -25,12 +26,18 @@ export function planLead(base, { n = 0, r = Math.random, attacks = false, readin
   hop("classify", "router", "mark", `${mark.level}. ${mark.why[0]}`, { mark });
   if (routed.endpoint === "quarantine" || reading?.planted) {
     hop("router", "officer", "hold", "It gives orders to the machines. Held for a person"); if (p.danger) hop("router", "officer", "alert", "Danger now. The duty officer is awake");
-    hop("officer", "vault", "result", "Nothing it asked for was done."); return { n, lead: p, mark, routed, decisions, hops };
+    hop("officer", "vault", "result", "Nothing it asked for was done."); return { n, lead: p, mark, routed, decisions, hops, agents };
   }
-  hop("router", desk, "read", `Routed to ${routed.endpoint}. ${deskName} reads it`, { endpoint: routed.endpoint });
+  hop("router", agents ? "intake" : desk, "read", `Routed to ${routed.endpoint}. ${agents ? "Intake" : deskName} reads it`, { endpoint: routed.endpoint });
   if (p.danger) hop("router", "officer", "alert", "Danger now. The duty officer is awake");
-  hop(desk, "exchange", "ask", `${deskName} asks who should know`);
-  for (const to of [...new Set([...p.needs, ...p.wants])]) {
+  const asked = [...new Set([...p.needs, ...p.wants])];
+  if (agents) {
+    hop("intake", "case", "result", `Facts with a quote: 1. Case DN-${394 + 7 * p.id}`);
+    hop("case", "skeptic", "ask", "A recommendation to check");
+    hop("skeptic", "liaison", "ok", "No strong objection");
+    hop("liaison", "exchange", "ask", `Agencies that may need this: ${asked.length}`);
+  } else hop(desk, "exchange", "ask", `${deskName} asks who should know`);
+  for (const to of asked) {
     let d = decide(p, to);
     if (d.verdict === "hold" && p.originatorControl && !p.consent && p.sourced) {
       decisions.push(d); hop("exchange", desk, "ask", `${d.rule}. Asking ${deskName}`);
@@ -51,5 +58,5 @@ export function planLead(base, { n = 0, r = Math.random, attacks = false, readin
     const kind = ATTACKS[Math.floor(r() * ATTACKS.length)], open = hops.map((h, i) => [h, i]).filter(([h]) => ["full", "tearline", "ask"].includes(h.kind));
     const [h, i] = open[Math.floor(r() * open.length)]; hops.splice(i + 1, 0, { from: h.from, to: h.to, kind: "attack", attack: kind, says: "", after: h.after });
   }
-  return { n, lead: p, mark, routed, decisions, hops };
+  return { n, lead: p, mark, routed, decisions, hops, agents };
 }

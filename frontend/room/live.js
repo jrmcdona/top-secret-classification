@@ -5,8 +5,7 @@ import * as api from "./api.js";
 import { LOOK, describe, unknown } from "../rules/subject.js";
 import { pull } from "./incoming.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export const AGENTS = { intake: ["Intake", 66, 28.5], case: ["Case agent", 75.5, 28.5], skeptic: ["Skeptic", 85, 28.5], liaison: ["Liaison", 94, 28.5] };
-export const AGENT_LINKS = [["router", "intake"], ["intake", "case"], ["case", "skeptic"], ["skeptic", "liaison"], ["liaison", "exchange"]];
+const NAMED = { Intake: "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison" };
 
 /** x: the tools of ops.html */
 export function startLive(x) {
@@ -39,7 +38,7 @@ export function startLive(x) {
     if (s.skeptic) rows.push(["Skeptic", off(s.skeptic) ?? `${s.skeptic.agrees ? "No strong objection" : "Disagrees"}${s.skeptic.objections[0] ? `. ${s.skeptic.objections[0]}` : ""}`]);
     if (s.liaison) rows.push(["Liaison", off(s.liaison) ?? `Asked for ${s.liaison.needs.map(x.nameOf).join(", ") || "no one"}`]);
     if (item.status === "routed" && !s.intake && !["rules", "quarantine"].includes(item.route?.endpoint)) rows.push(["Agents", "Waiting for them. They are switched off between demos"]);
-    $("cmp").innerHTML = `<table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join("")}</table>`; $("cmp").hidden = false;
+    $("cmp").innerHTML = `<table>${rows.map(([a, b]) => `<tr><td>${NAMED[a] ? `<button type="button" class="again" data-agent="${NAMED[a]}">${a}</button>` : a}</td><td>${esc(b)}</td></tr>`).join("")}</table>`; $("cmp").hidden = false; x.answered();
   }
   function person() {
     const c = byCode(cur.caseId); $("img").hidden = !c; if (!c) { $("img").removeAttribute("src"); x.stamp(null); $("name").textContent = "No match yet"; $("crime").textContent = "The network hasn’t tied it to a case"; return; }
@@ -116,5 +115,7 @@ export function startLive(x) {
   /** True if the arrest is on record, so the broadcast may start */
   async function arrest(p) { if (!api.signedIn()) { login("Sign in to order an arrest"); return false; } try { await api.arrest(p.code); } catch (e) { if (e.status === 409) { custody.add(p.id); x.restamp(); x.say(`${p.n} is already in custody`); } else fail(e); return false; } return true; }
   faces(); roster();
-  return { custody, arrest, send: (item) => api.addItem(item) };
+  /** What one agent answered about the item on the screen */
+  const agent = (k) => cur ? { mode: "live", signed: api.signedIn(), step: item?.steps?.[k], waiting: item?.status === "routed", about: cur.itemId } : { mode: "idle" };
+  return { custody, arrest, agent, send: (item) => api.addItem(item) };
 }

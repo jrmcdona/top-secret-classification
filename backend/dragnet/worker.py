@@ -48,11 +48,13 @@ async def mark(db, item: dict, llm=None) -> Result:
     if routed["alert"]:
         hops.append(("router", "officer", "alert", "Danger now. The duty officer is awake"))
     person = routed["endpoint"] == "quarantine"
-    hops.append(("router", "officer" if person else "fbi", "read", f"Routed to {routed['endpoint']}"))
     following = None if person or routed["endpoint"] == "rules" else "intake"
     if following and not await within_budget(db, DAILY_ITEMS):
         following = None
+        person = True
         hops.append(("router", "officer", "hold", "Today's limit for the agents is reached. A person has to read it"))
+    # To whoever really gets it next: a person, the first agent, or nobody but the FBI's files.
+    hops.append(("router", "officer" if person else following or "fbi", "read", f"Routed to {routed['endpoint']}{'. Intake reads it' if following else ''}"))
     return Result(hops, following, "routed", changes={"mark": {**level, "confirmedBy": None}, "route": routed})
 
 

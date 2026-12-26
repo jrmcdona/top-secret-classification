@@ -181,6 +181,7 @@ The control center shows what the real network does, as it happens.
 - **Reset** starts over, for everyone who has the room open. What was there becomes inactive. It is not deleted.
 - Deleting everything is a call to the back end. No page offers it.
 - Each message lights up the wall as it arrives. After a break it goes on where it was.
+- The four agents stand on the wall, also in story mode. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
 - Without the passcode, an item stays sealed. The passcode is kept in memory only.
 - The officer reads the exact text before it is released. What was sent at once, because a life was at risk, is reviewed afterwards.
 - Only a signed-in officer can open a case, make an arrest, or reset.

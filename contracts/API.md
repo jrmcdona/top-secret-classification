@@ -112,6 +112,7 @@ One message crossing the network. The operations room already plays these, from 
 
 - `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack reset`
+- The router sends a `read` to whoever gets the item next: `intake`, `officer`, or `fbi` when no agent needs to read it
 - `says` never contains secret text, or anything a model wrote. The operations room is not cleared for everything.
 
 ## Cases abroad
