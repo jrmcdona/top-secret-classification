@@ -12,6 +12,16 @@ Don't press Reset or call DELETE /api/data on the live system until the project'
 - Browsers may call it from https://jrmcdona.github.io and http://localhost:8000 only.
 - config.js uses http://localhost:8080 on localhost. To test the live API from there, set window.DRAGNET_API before config.js loads, and don't commit that.
 
+## New: Demo and Live
+
+The site has two versions, and the owner wants them kept apart. See the top of contracts/API.md.
+
+1. **Demo** keeps using people.js and the story in the browser. It never calls the back end.
+2. **Live** takes every fugitive and case from GET /api/cases and GET /api/cases/{id}. It must not read window.PEOPLE at all. Today room/live.js, ops.html and index.html still do.
+3. Don't look a person up by position, as in PEOPLE[id - 1]. In Live the list can change. Look up by `code`.
+4. If the back end is waking or down, Live says so. It never fills in with the demo's people.
+5. Make it clear on the screen which version is showing.
+
 ## New: voice
 
 Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sound costs money there and leaves a real record, so build against localhost, where a stand-in replaces the speech model, and send only one or two invented recordings to the live API:
@@ -37,7 +47,7 @@ Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sou
 1. Test each page live: send a tip, watch the hops, sign in, read a release, open a subject, arrest, and set everyone loose.
 2. room/subjects.js and room/incoming.js have comments saying the API doesn't exist yet. When there is a back end, use it for subjects and arrests, not the browser's own copy.
 3. New people have null in most fields and stay a silhouette until images.status is "ready". Make sure no page breaks on that.
-4. If the API is down, the story mode must still work.
+4. If the API is down, Demo must still work, and Live must say that it is down.
 5. Send golden answers for decideSubject, in contracts/golden/. The back end needs them to check a new suspect on the server.
 
 ## Rules

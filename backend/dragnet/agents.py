@@ -12,7 +12,7 @@ from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .rules.policy import AGENCIES
 from .rules.router import full_text, is_danger
-from .store import CASE_BY_CODE, CASES, FIRST, active, add_hops, content_hash, known_case
+from .store import FIRST, active, add_hops, case_of, cases, content_hash, known_case
 from .worker import Result, Step, needs_listener
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
@@ -93,12 +93,12 @@ async def intake(db, item: dict, llm) -> Result:
         a, model = await llm.ask(
             FAST, "You read one tip for a manhunt network. Take out the facts that could help to find a fugitive, each with the exact words that say so. "
             "Say which fugitive it is about, and whether it suggests danger right now. Past sightings and danger that is over are not danger.",
-            {"channel": item["channel"], "text": text, "fugitives": [{"code": c["code"], "name": c["n"], "aka": c["aka"], "car": c["car"]} for c in CASES]}, Intake)
+            {"channel": item["channel"], "text": text, "fugitives": [{"code": c["code"], "name": c["n"], "aka": c["aka"], "car": c["car"]} for c in await cases(db)]}, Intake)
     except ModelFailed as e:
         return _person("intake", "A tip could not be checked for danger. A person has to read it now", e)
     here = _words(text)
     facts = [f.model_dump() for f in a.facts if _words(f.quote) in here]  # a quote that isn't there is an invention
-    case_id = item["caseId"] or known_case(a.caseCode)
+    case_id = item["caseId"] or await known_case(db, a.caseCode)
     hops = []
     if a.danger and not item["route"]["alert"]:
         hops.append(("intake", "officer", "alert", "Danger that the word list missed. The duty officer is awake"))
@@ -108,8 +108,8 @@ async def intake(db, item: dict, llm) -> Result:
     return Result(hops, "case" if go_on else None, "read" if go_on else "done", record, {"caseId": case_id})
 
 
-def _evidence(item: dict) -> dict:
-    c = CASE_BY_CODE[item["caseId"]]
+async def _evidence(db, item: dict) -> dict:
+    c = await case_of(db, item["caseId"])
     return {"fugitive": {k: c[k] for k in ("n", "aka", "for", "city", "seen", "ht", "hair", "eyes", "marks", "car", "story", "trail")},
             "tip": {"receivedAt": item["receivedAt"], "channel": item["channel"], "facts": item["steps"]["intake"]["facts"]}}
 
@@ -117,7 +117,7 @@ def _evidence(item: dict) -> dict:
 async def case(db, item: dict, llm) -> Result:
     try:
         a, model = await llm.ask(REASON, "You work one fugitive's case. Compare the new facts with what is known: place, time, looks, car, habits. "
-                                 "Recommend act, watch, or discard. An innocent person may be hurt by a wrong match, so say how sure you are.", _evidence(item), Finding)
+                                 "Recommend act, watch, or discard. An innocent person may be hurt by a wrong match, so say how sure you are.", await _evidence(db, item), Finding)
     except ModelFailed as e:
         return _person("case", "The case agent has no answer. A person has to decide", e)
     record = {"model": model, **a.model_dump()}
@@ -135,7 +135,7 @@ async def skeptic(db, item: dict, llm) -> Result:
                                  "what is known, a time or place that can't be right, a source with a motive, or so little detail that it fits many people. "
                                  "To act means that officers go and check. It is not an arrest, and a tip is never proof, so missing proof is no reason to disagree. "
                                  "Disagree if something contradicts the match, or if fewer than two distinctive details support it. List real doubts either way.",
-                                 {**_evidence(item), "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections)
+                                 {**await _evidence(db, item), "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections)
     except ModelFailed as e:
         return _person("skeptic", "Nobody has checked this recommendation. A person has to decide", e)
     record = {"model": model, **a.model_dump()}
@@ -145,11 +145,11 @@ async def skeptic(db, item: dict, llm) -> Result:
 
 
 async def liaison(db, item: dict, llm) -> Result:
-    c, found, facts = CASE_BY_CODE[item["caseId"]], item["steps"]["case"], item["steps"]["intake"]["facts"]
+    c, found, facts = await case_of(db, item["caseId"]), item["steps"]["case"], item["steps"]["intake"]["facts"]
     try:
         a, model = await llm.ask(REASON, "You are the FBI's liaison. Say which other agencies need this, and write it for them. "
                                  "Use the fugitive's full name. The CIA only gets foreign matters.",
-                                 {**_evidence(item), "recommended": {k: found[k] for k in ("recommendation", "action")},
+                                 {**await _evidence(db, item), "recommended": {k: found[k] for k in ("recommendation", "action")},
                                   "agencies": {k: v["name"] for k, v in AGENCIES.items() if k != "fbi"}}, Plan)
     except ModelFailed as e:
         return _person("liaison", "Nobody has written this up for the other agencies. A person has to do it", e)
