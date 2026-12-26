@@ -44,6 +44,7 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 | `dragnet/audio.py`, `measure.py` | What a recording really is and how long, and how many one sender may send |
 | `dragnet/tracing.py` | One trace for each item, across all containers |
 | `dragnet/cases.json` | The twenty. Only fills an empty database, once. To change a case after that, change it in Cosmos DB |
+| `dragnet/names.py` | Finds a name that is spelled the way it sounds |
 | `dragnet/people.py` | The cases, new people, and who is in custody |
 | `dragnet/images.py` | Stores finished drawings: `python -m dragnet.images 21 face.jpg arrest.jpg` |
 | `dragnet/exchange.py` | Decides who may be told, and queues it for an officer |

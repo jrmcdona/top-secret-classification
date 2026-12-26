@@ -30,6 +30,25 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `GET /api/releases` | What is waiting for a release officer. Needs a signed-in person, because it shows the text | Decisions with the exact text to be sent |
 | `POST /api/releases/{id}` | `{ "approve": true }`. Needs a signed-in person | `204`, `409` if already decided, or `404` |
 
+## When something is wrong
+
+Every error is JSON with a `detail`. It never repeats what was sent.
+
+| Status | Means | `detail` |
+|---|---|---|
+| `400` | A form that can't be read, or with more than one file. Only for `POST /api/recordings` | A sentence |
+| `401` | Not signed in, or the wrong passcode. Checked before anything else about the call | A sentence |
+| `404` | No such item, case, release, recording, or route. Also for an id that couldn't exist | A sentence |
+| `405` | The route is there, but not for this method | A sentence |
+| `409` | Already done: arrested, decided, or opened | A sentence |
+| `413` | Too large, or a recording that is too long | A sentence |
+| `415` | Not a recording that can be read | A sentence |
+| `422` | Something in it is missing, unknown, or of the wrong kind. Also when it isn't JSON | A list: `[ { "field": "text", "problem": "…" } ]` |
+| `429` | A limit is reached. There is a `Retry-After` | A sentence |
+| `503` | The database can't be reached, too many uploads at once, or recordings are switched off. Try again if there is a `Retry-After` | A sentence |
+
+A `500` is a mistake in the back end. Please report it. `GET /healthz` and `GET /readyz` are for Azure, not for pages: the second also checks the database.
+
 ## Starting over
 
 **A reset** is one number: the moment before which everything is inactive. So it is one write, and it can't stop halfway.
@@ -134,7 +153,7 @@ Only the browser's story mode uses these today. The back end doesn't know them y
 
 Built, and switched on in Azure. The transcriber is switched off between demos like the other agents, so a recording sent then stays at `transcribing`. On `localhost` a stand-in always hears the same two sentences.
 
-The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. So send `caseHint` when the page knows who it is about.
+The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. The back end recognizes a whole name that sounds the same, and what goes to other agencies has it spelled right. `text` and `transcript` keep what was heard. Still send `caseHint` when the page knows who it is about: such an item is always at least Sensitive.
 
 `POST /api/recordings` as `multipart/form-data`. Let the browser set the `Content-Type` of the request.
 
