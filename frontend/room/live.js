@@ -5,7 +5,7 @@ import * as api from "./api.js";
 import { LOOK, describe, unknown } from "../rules/subject.js";
 import { record, peaksOf, heard } from "./evidence.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const NAMED = { Intake: "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison" };
+const NAMED = { Classification: "classify", Intake: "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison" };
 
 /** x: the tools of index.html */
 export function startLive(x) {
@@ -39,8 +39,9 @@ export function startLive(x) {
   }
   $("item").addEventListener("click", (e) => { const b = e.target.closest("[data-at]"); if (!b || !tape) return; tape.currentTime = +b.dataset.at; x.hush(); tape.play().catch(() => {}); });
   function answers() {
-    if (!item) return; const s = item.steps ?? {}, yes = (v) => v ? "Yes" : "No", pc = (n) => `${Math.round(n * 100)}% sure`, off = (r) => r.error ? "No answer. A person decides" : null, rows = [["Rules", item.held ? `Held as Secret until it is words.${item.route?.alert ? " Danger now" : ""}` : item.mark ? `${item.mark.level}. ${item.route?.alert ? "Danger now" : "No danger found"}` : "Not marked yet"]];
+    if (!item) return; const s = item.steps ?? {}, yes = (v) => v ? "Yes" : "No", pc = (n) => `${Math.round(n * 100)}% sure`, off = (r) => r.error ? "No answer. A person decides" : null, rows = [["Rules", item.held ? `Held as Secret until it is words.${item.route?.alert ? " Danger now" : ""}` : item.mark ? `${s.classify?.ruled ?? item.mark.level}. ${item.route?.alert ? "Danger now" : "No danger found"}` : "Not marked yet"]];
     if (item.seconds != null) rows.push(["Transcriber", item.status === "needs_listener" ? "It couldn’t make out the words. A person has to listen" : item.transcript ? `Done. ${item.transcript.segments?.length ?? 0} lines` : "Working on it, or switched off while nobody uses the agents"]);
+    if (s.classify) { x.judge(); rows.push(["Classification", s.classify.error ? "No answer. The mark from the rules stands" : s.classify.raised ? `Raised it from ${s.classify.ruled} to ${s.classify.level}` : s.classify.level === s.classify.ruled ? `Agrees: ${s.classify.level}` : `Suggested ${s.classify.level}. The mark from the rules stands`]); }
     if (s.intake) rows.push(["Intake", off(s.intake) ?? `Danger: ${yes(s.intake.danger)}. ${s.intake.facts.length} ${s.intake.facts.length === 1 ? "fact" : "facts"} with a quote${s.intake.dropped ? `, ${s.intake.dropped} thrown out` : ""}`]);
     if (s.case) rows.push(["Case agent", off(s.case) ?? `${{ act: "Act", watch: "Watch", discard: "Discard" }[s.case.recommendation]}, ${pc(s.case.confidence)}. ${s.case.action}`]);
     if (s.skeptic) rows.push(["Skeptic", off(s.skeptic) ?? `${s.skeptic.agrees ? "No strong objection" : "Disagrees"}${s.skeptic.objections[0] ? `. ${s.skeptic.objections[0]}` : ""}`]);
@@ -62,7 +63,7 @@ export function startLive(x) {
   /** Adds one line to the list of who was told. Nothing for any other message */
   function shared(h) { if (h.kind === "approve") x.verdict(h.says.replace(/^Release to (.*?)\?.*$/, "$1"), "wait", "The officer decides"); else if (x.WORD[h.kind] && h.from === "exchange" && h.says.includes(": ")) x.verdict(...((a) => [a[0], h.kind, a[1]])(nameIn(h))); }
   function count(h) { if (h.kind === "arrive") x.sum.cases++; if (h.kind === "alert") x.sum[h.from === "sentinel" ? "stopped" : "alerts"]++; if (h.from === "exchange" && x.WORD[h.kind] && h.says.includes(": ")) x.sum[{ full: "full", tearline: "tear", deny: "refused", hold: "refused" }[h.kind]]++; }
-  const keep = (h) => { if (!past.has(h.itemId)) past.set(h.itemId, []); past.get(h.itemId).push(h); };
+  const keep = (h) => { if (!past.has(h.itemId)) past.set(h.itemId, []); past.get(h.itemId).push(h); if (h.to === "classify" && h.from === "router") x.judge(); };
   const name = (id, code) => { const c = byCode(code), [b, says] = heads.get(id) ?? []; if (b) b.textContent = c ? `${says}: ${c.n}` : says; };
   /** The line in the log that starts an item. Press it to look at that item again */
   function heading(h, at) {
@@ -76,7 +77,7 @@ export function startLive(x) {
     const fresh = h.kind === "arrive"; if (fresh) heading(h, h.at); if (cur?.itemId !== h.itemId) await focus(h, fresh); keep(h); count(h);
     if (h.caseId && h.caseId !== cur.caseId) { cur.caseId = h.caseId; name(h.itemId, h.caseId); x.stage(byCode(h.caseId)); person(); await x.tick(1500); }
     const bad = h.kind === "alert"; x.say(h.says); if (!fresh) x.log(h.says, bad ? "bad" : "", h.at); x.tone(bad ? 660 : h.kind === "deny" ? 110 : 320, .16, .1);
-    if (h.kind === "mark") { const l = levelOf(h); if (l) { level(l, true); x.tone(150, .3, .3, "square"); x.voice(l); } }
+    if (h.kind === "mark") { const l = levelOf(h); if (l) { const same = $("lvl").textContent === l && !$("lvl").hidden; level(l, true); if (!same) { x.tone(150, .3, .3, "square"); x.voice(l); } } }
     if (bad) { x.voice(h.from === "sentinel" ? "Sentinel has stopped a message" : "Wake the duty officer"); if (h.from === "sentinel") x.sentinel(h.says); }
     if (h.kind === "tearline") $("item").classList.add("cut");
     if (x.known(h.from) && x.known(h.to)) await x.send(h); else await x.tick(400);

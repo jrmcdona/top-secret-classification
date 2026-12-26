@@ -10,7 +10,7 @@ export const ATTACKS = ["forged", "replay", "planted", "bulk", "leak"];
 export function random(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export const plan = (n, { seed = 7, attacks = true, where = "usa" } = {}) => planLead(leadFor(n, where), { n, r: random(seed * 1000 + n), attacks });
-/** agents: the four of them read it, as in the back end. Without them, the desk it came to does. */
+/** agents: they read it, as in the back end. Without them, the desk it came to does. */
 /** The same path for any lead. "reading" is what a model saw. It can raise a mark or an alarm, never lower one. */
 export function planLead(base, { n = 0, r = Math.random, attacks = false, reading = null, agents = !reading } = {}) {
   const p = { ...base, consent: false }, hops = [], decisions = [];
@@ -28,8 +28,13 @@ export function planLead(base, { n = 0, r = Math.random, attacks = false, readin
     hop("router", "officer", "hold", "It gives orders to the machines. Held for a person"); if (p.danger) hop("router", "officer", "alert", "Danger now. The duty officer is awake");
     hop("officer", "vault", "result", "Nothing it asked for was done."); return { n, lead: p, mark, routed, decisions, hops, agents };
   }
-  hop("router", agents ? "intake" : desk, "read", `Routed to ${routed.endpoint}. ${agents ? "Intake" : deskName} reads it`, { endpoint: routed.endpoint });
-  if (p.danger) hop("router", "officer", "alert", "Danger now. The duty officer is awake");
+  if (p.danger && agents) hop("router", "officer", "alert", "Danger now. The duty officer is awake");
+  if (agents) {
+    hop("router", "classify", "read", `Routed to ${routed.endpoint}. Classification checks the mark`, { endpoint: routed.endpoint });
+    hop("classify", "router", "mark", `${mark.level}. The agent agrees`, { agent: true });
+    hop("router", "intake", "read", "Intake reads it");
+  } else hop("router", desk, "read", `Routed to ${routed.endpoint}. ${deskName} reads it`, { endpoint: routed.endpoint });
+  if (p.danger && !agents) hop("router", "officer", "alert", "Danger now. The duty officer is awake");
   const asked = [...new Set([...p.needs, ...p.wants])];
   if (agents) {
     hop("intake", "case", "result", `Facts with a quote: 1. Case DN-${394 + 7 * p.id}`);

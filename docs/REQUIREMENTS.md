@@ -269,3 +269,5 @@ The control center is the whole site.
 - Nobody has to sign in to send a signal or to look at the board.
 - It starts with two buttons, always both: **Demo** and **Live**. A copy without a back end opens the live site instead.
 - **Live** shows only what the back end says: signals, hops, agent answers, case files, trails, custody, and sound. The portraits, the arrest film, and the map positions are pictures that belong to the page.
+- On the map, an AI agent has a glowing **AI** marker. Everything else, such as rules, storage and people, is a small ring. Each has a tooltip that says what it is and does.
+- Classification is an AI agent. It suggests a level with the exact words that say so. Code can raise the mark because of it, and never lowers one. In live mode it looks like an agent only once the back end has it.
