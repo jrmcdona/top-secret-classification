@@ -7,7 +7,7 @@ import { pull } from "./incoming.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NAMED = { Intake: "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison" };
 
-/** x: the tools of ops.html */
+/** x: the tools of index.html */
 export function startLive(x) {
   const { $, esc } = x, PEOPLE = window.PEOPLE, byCode = (c) => PEOPLE.find((p) => p.code === c) ?? null, q = [], custody = new Set(), later = new Set();
   const heads = new Map(), past = new Map();   // the messages about each item, since the last reset
@@ -117,5 +117,7 @@ export function startLive(x) {
   faces(); roster();
   /** What one agent answered about the item on the screen */
   const agent = (k) => cur ? { mode: "live", signed: api.signedIn(), step: item?.steps?.[k], waiting: item?.status === "routed", about: cur.itemId } : { mode: "idle" };
-  return { custody, arrest, agent, send: (item) => api.addItem(item) };
+  /** The people found since. Their pictures only once they are ready, and only from a safe address */
+  const added = async () => { const all = await api.cases(); custody.clear(); for (const c of all) if (c.state === "in custody") custody.add(c.id); return all.filter((c) => c.id > 20 && c.look).map((c) => ({ ...c, trail: [{ at: c.seen, place: c.city, why: "First seen in a signal" }], picture: c.images?.status === "ready" && /^https:\/\//.test(c.images.face ?? "") ? c.images.face : null })); };
+  return { custody, added, arrest, agent, send: (item) => api.addItem(item) };
 }

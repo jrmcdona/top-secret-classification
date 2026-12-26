@@ -258,3 +258,12 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 | Which Azure region and budget? | One region, and a daily spending cap |
 | How long are recordings kept? | 90 days, since they're invented |
 | Is it a film prop, a product demo, or both? | Both, so the screens must also look right on camera |
+
+### S18. One page
+
+The control center is the whole site.
+
+- **Most wanted** opens the board over the room: the twenty, everyone found since, who is in custody, a search, and each person's file. The story waits while it is open.
+- **New signal** holds every way to send one: a recording, free text (as a web lead, text message, email, document, or, in the story, a cable), and a tip form.
+- A sighting can be reported from someone's file. It starts with their name filled in.
+- Nobody has to sign in to send a signal or to look at the board.

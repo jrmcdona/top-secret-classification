@@ -10,8 +10,7 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 | [Requirements](docs/REQUIREMENTS.md) | The eleven scenarios and what the system must do |
 | [Architecture](docs/ARCHITECTURE.md) | Parts, routing, agents, data, failures |
 | [Evals](docs/EVALS.md) | How we measure it, and today's scores |
-| [Control center](frontend/ops.html) | The live simulation: leads cross the network between the CIA, FBI, and police |
-| [Website](frontend/index.html) | The most wanted, and three ways to send a tip |
+| [Control center](frontend/index.html) | The whole site: leads cross the network between the CIA, FBI, and police. The most wanted and every way to send a signal open over it |
 
 ## Status
 
@@ -34,7 +33,7 @@ npm run evals
 ## Layout
 
 ```text
-frontend/      the site: index.html (the twenty), ops.html (control center)
+frontend/      the site: index.html is all of it. ops.html only forwards old links
   rules/       classification, routing, sharing, Sentinel. Runs in the browser and in the evals
   room/        the control center's globe, places, and evidence screen
   assets/      portraits
@@ -52,7 +51,7 @@ The rules exist in JavaScript and in Python. `contracts/golden/` holds inputs wi
 
 **The site and the back end.** The API is at `https://dragnet-api.delightfulmoss-e75531a1.eastus2.azurecontainerapps.io`, and its address is in `frontend/config.js`. Only the address: the officer types the passcode in the control center, and it is never saved. With no address, or when the API doesn't answer, the pages run on their own and play the story. The API sleeps when nobody calls it, so the first call takes longer. The agents only work while the demo is on: `bash infra/demo.sh on`, then `off`.
 
-To try both on one machine, run `docker compose up --build` and `npm start`, then open http://localhost:8000/ops.html and press **Watch it live**. The passcode there is `local-officer`.
+To try both on one machine, run `docker compose up --build` and `npm start`, then open http://localhost:8000 and press **Watch it live**. The passcode there is `local-officer`.
 
 In the repo's settings, under Pages, set the source to **GitHub Actions**. Each push to `main` then publishes `frontend/` at https://jrmcdona.github.io/top-secret-classification/.
 
