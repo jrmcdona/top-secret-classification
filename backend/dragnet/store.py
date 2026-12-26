@@ -190,19 +190,20 @@ async def hops_after(db, seq: int, limit: int = 200) -> list[tuple[int, dict]]:
 async def within_budget(db, limit: int, what: str = "budget") -> bool:
     """Counts today's items that go to the models. The API is open to anyone, and models cost money."""
     day = f"{what}-{now_iso()[:10]}"
-    for attempt in range(40):
-        b = await db.get("hops", day, "all")
-        if (b["used"] if b else 0) >= limit:
-            return False
-        try:
-            if b:
-                b["used"] += 1
-                await db.write("hops", "all", replace=[b])
-            else:
-                await db.write("hops", "all", create=[{"id": day, "stream": "all", "type": "budget", "used": 1}])
-            return True
-        except Conflict:
-            await _pause(attempt)
+    async with db.budget_lock:  # within one app, or the one that has to try again holds up an alert
+        for attempt in range(40):
+            b = await db.get("hops", day, "all")
+            if (b["used"] if b else 0) >= limit:
+                return False
+            try:
+                if b:
+                    b["used"] += 1
+                    await db.write("hops", "all", replace=[b])
+                else:
+                    await db.write("hops", "all", create=[{"id": day, "stream": "all", "type": "budget", "used": 1}])
+                return True
+            except Conflict:
+                await _pause(attempt)
     return False
 
 
