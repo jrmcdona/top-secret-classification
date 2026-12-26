@@ -77,7 +77,7 @@ az containerapp secret show -g dragnet -n dragnet-api --secret-name officer-pass
 
 Copy the values that `setup.sh` prints into the repo's settings on GitHub. From then on, every push to `main` that passes the tests is deployed. The demo stays on or off, as it was.
 
-**Voice is built but switched off**, because it costs money: about 0.006 dollars a minute of sound, at most about 0.60 a day, and one more container while the demo is on. The call to the speech model has not been tried against Azure yet. To switch it on, run `infra/models.bicep` and `infra/main.bicep` again, add the variable `VOICE` with the value `true` in the repo's settings on GitHub, and deploy.
+**Voice is switched on** by the variable `VOICE` with the value `true` in the repo's settings on GitHub. It costs about 0.006 dollars a minute of sound, at most about 0.60 a day, and one more container while the demo is on. To switch it off, delete the variable, deploy, and delete the app `dragnet-transcriber`. In a new resource group, run `infra/setup.sh` first.
 
 **To delete everything**, for good: tips, recordings, messages, releases, decisions, new people, and arrests. The twenty stay. No page can do this.
 

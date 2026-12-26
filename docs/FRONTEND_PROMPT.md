@@ -14,7 +14,7 @@ Don't press Reset or call DELETE /api/data on the live system until the project'
 
 ## New: voice
 
-Read "Voice" in contracts/API.md. The back end is built and tested, but switched off in Azure until the project's owner approves the cost. There, POST /api/recordings answers 503 for now. Build against localhost, where it works with a stand-in instead of a speech model:
+Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sound costs money there and leaves a real record, so build against localhost, where a stand-in replaces the speech model, and send only one or two invented recordings to the live API:
 
     docker compose up --build          # then open the site on http://localhost:8000
 
