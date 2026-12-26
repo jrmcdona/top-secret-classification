@@ -120,7 +120,7 @@ class Memory:
     def __init__(self):
         self.docs: dict[str, dict[str, dict]] = {k: {} for k in CONTAINERS}
         self.version = 0
-        self.hop_lock = asyncio.Lock()
+        self.hop_lock, self.budget_lock = asyncio.Lock(), asyncio.Lock()
         self.audio = Shelf()
 
     async def open(self) -> None: ...
@@ -168,7 +168,7 @@ class Cosmos:
 
     def __init__(self, url: str, database: str = "dragnet", recordings_url: str | None = None):
         self.url, self.name = url, database
-        self.hop_lock = asyncio.Lock()
+        self.hop_lock, self.budget_lock = asyncio.Lock(), asyncio.Lock()
         self.audio = Blobs(recordings_url) if recordings_url else None  # None: recordings are switched off
 
     async def open(self) -> None:
