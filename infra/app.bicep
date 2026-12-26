@@ -2,8 +2,6 @@
 param location string = resourceGroup().location
 param image string
 param corsOrigins string = ''
-@description('false: the API sleeps until someone calls it. The agents always start, so run infra/demo.sh off after every deployment.')
-param running bool = false
 @description('true: takes recordings, and runs the transcriber. Needs infra/main.bicep and infra/models.bicep to have been run since they were added.')
 param voice bool = false
 
@@ -56,12 +54,13 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
-      scale: { minReplicas: running ? 1 : 0, maxReplicas: 3, rules: [ { name: 'http', http: { metadata: { concurrentRequests: '80' } } } ] }
+      // One copy is always awake, or the first visitor waits half a minute. About 6 to 20 dollars a month
+      scale: { minReplicas: 1, maxReplicas: 3, rules: [ { name: 'http', http: { metadata: { concurrentRequests: '80' } } } ] }
     }
   }
 }
 
-// No address: nobody can call an agent. It finds its work in Cosmos DB, and wakes the next one by saving its answer there.
+// These always start, so run infra/demo.sh off after a deployment. No address: nobody can call an agent. It finds its work in Cosmos DB, and wakes the next one by saving its answer there.
 resource workers 'Microsoft.App/containerApps@2024-03-01' = [for name in agents: {
   name: 'dragnet-${name}'
   location: location

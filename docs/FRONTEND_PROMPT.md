@@ -8,7 +8,7 @@ Don't press Reset or call DELETE /api/data on the live system until the project'
 
 - The API address is already in frontend/config.js. contracts/API.md describes each route.
 - These work in Azure: POST /api/items, GET /api/items/{id}, GET /api/cases and /api/cases/{id}, GET /api/hops, GET /api/events, GET /api/releases, POST /api/releases/{id}, POST /api/subjects, POST /api/arrests, DELETE /api/arrests.
-- The API sleeps when nobody uses it, so the first call can take a while. Show that it is waking.
+- The API is always awake. During a deployment a call may still fail for a moment, so try again once before saying that it is down.
 - Browsers may call it from https://jrmcdona.github.io and http://localhost:8000 only.
 - config.js uses http://localhost:8080 on localhost. To test the live API from there, set window.DRAGNET_API before config.js loads, and don't commit that.
 

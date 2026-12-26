@@ -74,7 +74,7 @@ Everything is in [`infra/`](../infra/), in East US 2.
 
 ```bash
 bash infra/setup.sh       # once. Shows what it will create and what that costs, and asks first
-bash infra/demo.sh on     # and off, when you are done. Off, the containers cost nothing
+bash infra/demo.sh on     # and off, when you are done. Off, the agents cost nothing. The API is always on, for about 6 to 20 dollars a month
 az containerapp logs show -g dragnet -n dragnet-intake --follow
 az containerapp secret show -g dragnet -n dragnet-api --secret-name officer-passcode --query value -o tsv
 ```
