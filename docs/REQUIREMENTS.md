@@ -267,3 +267,5 @@ The control center is the whole site.
 - **New signal** holds every way to send one: a recording, free text (as a web lead, text message, email, document, or, in the story, a cable), and a tip form.
 - A sighting can be reported from someone's file. It starts with their name filled in.
 - Nobody has to sign in to send a signal or to look at the board.
+- It starts with two buttons, always both: **Demo** and **Live**. A copy without a back end opens the live site instead.
+- **Live** shows only what the back end says: signals, hops, agent answers, case files, trails, custody, and sound. The portraits, the arrest film, and the map positions are pictures that belong to the page.

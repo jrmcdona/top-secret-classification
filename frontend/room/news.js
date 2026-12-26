@@ -3,7 +3,7 @@
 // The FBI can only do this at home, so it always happens in a US city: the last place that person was seen here.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), KEY = "dragnet-caught";
 export const caught = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY)) ?? []); } catch { return mem; } };
-/** Story mode only: everyone is at large again */
+/** The demo only: everyone is at large again */
 export const loose = () => { mem.clear(); try { localStorage.removeItem(KEY); } catch {} };
 const mem = new Set(), save = (s) => { for (const x of s) mem.add(x); try { localStorage.setItem(KEY, JSON.stringify([...s])); } catch {} };
 const HOTEL = ["Hotel Marlowe", "The Saint Clair", "Hotel Meridian", "The Alder House", "Hotel Corvane", "The Night Palms", "Hotel Belgrave", "The Lantern Inn"];

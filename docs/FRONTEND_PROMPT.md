@@ -35,7 +35,7 @@ Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sou
 ## Please do
 
 1. Test each page live: send a tip, watch the hops, sign in, read a release, open a subject, arrest, and set everyone loose.
-2. room/subjects.js and room/incoming.js have comments saying the API doesn't exist yet. When there is a back end, use it for subjects and arrests, not the browser's own copy.
+2. Done: live mode uses the back end for subjects, arrests, case files and recordings. `room/incoming.js` is gone.
 3. New people have null in most fields and stay a silhouette until images.status is "ready". Make sure no page breaks on that.
 4. If the API is down, the story mode must still work.
 5. Send golden answers for decideSubject, in contracts/golden/. The back end needs them to check a new suspect on the server.
