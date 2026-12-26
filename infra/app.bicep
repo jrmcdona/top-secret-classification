@@ -2,7 +2,7 @@
 param location string = resourceGroup().location
 param image string
 param corsOrigins string = ''
-@description('false: the API sleeps until someone calls it. The agents only stop with infra/demo.sh off, so run that after every deployment.')
+@description('false: the API sleeps until someone calls it. The agents always start, so run infra/demo.sh off after every deployment.')
 param running bool = false
 
 var suffix = uniqueString(resourceGroup().id)
@@ -77,7 +77,7 @@ resource workers 'Microsoft.App/containerApps@2024-03-01' = [for name in agents:
           env: concat(shared, [ { name: 'AI_ENDPOINT', value: 'https://dragnet-ai-${suffix}.services.ai.azure.com' } ])
         }
       ]
-      scale: { minReplicas: running ? 1 : 0, maxReplicas: 1 }
+      scale: { minReplicas: 1, maxReplicas: 1 } // infra/demo.sh stops it. With a minimum of 0, nothing would ever wake it
     }
   }
 }]
