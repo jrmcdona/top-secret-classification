@@ -75,6 +75,13 @@ def person(at,face,dirs,turn=None,role='agent',seed=0,f=0,lamp=None,mix=None,who
     made.append(mesh('boots',v+nb*.10,[q for q in body if part[q[0]]==3],M['boot'],1));made.append(mesh('hands',v+nb*.03,[q for q in body if part[q[0]]==4],M['glove'] if role=='agent' else M['skin'],2))
     hd=[q for q in body if part[q[0]]==5]
     if not who: made.append(mesh('head',v,hd,M['skin'],2))
+    if not who:
+        for n in 'lr':      # eyes, with the iris painted by distance from the front of each one
+            ids=sorted({i for q in F[f'helper-{n}-eye'] for i in q});e=v[ids];c0=e.mean(0);r0=np.linalg.norm(e-c0,axis=1).max();fr=B(c0+R['head']@np.array([.05,-.12,.99])*r0);m,t,b=nodes('ey');d=t.nodes.new('ShaderNodeVectorMath');d.operation='DISTANCE';t.links.new(t.nodes.new('ShaderNodeTexCoord').outputs['Object'],d.inputs[0]);d.inputs[1].default_value=fr;q_=t.nodes.new('ShaderNodeMath');q_.operation='DIVIDE';t.links.new(d.outputs['Value'],q_.inputs[0]);q_.inputs[1].default_value=r0;rp=t.nodes.new('ShaderNodeValToRGB');t.links.new(q_.outputs[0],rp.inputs[0]);cr=rp.color_ramp;cr.elements[0].position=.2;cr.elements[0].color=(.002,.002,.002,1);cr.elements[1].position=.56;cr.elements[1].color=(.5,.43,.40,1)
+            for ps,cc in((.24,(.05,.035,.02)),(.44,(.035,.022,.012)),(.50,(.42,.36,.33))): el=cr.elements.new(ps);el.color=(*cc,1)
+            t.links.new(rp.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.08;made.append(mesh('eye'+n,v,F[f'helper-{n}-eye'],m,2))
+        # brows: short hairs over the ridge
+        q2,n2=surf(rest,[q for q in hd if rest[q[0]][2]>rest[F['helper-l-eye'][0][0]][2]-.3],160000,r);le=rest[sorted({i for q in F['helper-l-eye'] for i in q})].mean(0);_i,_d=tgt('eyebrows/eyebrows-trans-up');_w=_d[:,1].clip(0);bh=(rest[_i][:,1]*_w).sum()/_w.sum()-.13;ax=abs(q2[:,0]);ex=abs(le[0]);arc=bh+.05*np.sin(np.clip((ax-.13)/(ex*1.75-.13),0,1)*2.3);ok=np.where((ax>.1)&(ax<ex*1.8)&(r.random(len(ax))<np.exp(-((q2[:,1]-arc)/.036)**2)))[0];ok=r.permutation(ok)[:420];g0=q2[ok];dr=np.stack([np.sign(g0[:,0])*.075,.025+0*g0[:,0],.012+0*g0[:,0]],1)+r.normal(0,.014,(len(ok),3));S=np.stack([g0+dr*k+n2[ok]*.012 for k in(0,.5,1)],1);h0=rest[J[BN['head']['head']]].mean(0);S=(S-h0)@R['head'].T+P['head'];before=set(bpy.data.objects);strands('br',B(S),.0026,plain('brw',(.02,.013,.009),.95));made+= [o for o in bpy.data.objects if o not in before]
     Rh=R['head'];hc=v[[i for q in hd for i in q]];eye=v[F['helper-l-eye'][0][0]]
     # a cap, or a hood
     loc=(v-P['head'])@Rh;ys=loc[[i for q in hd for i in q]][:,1];ty=ys.max();br=((eye-P['head'])@Rh)[1]+.38
