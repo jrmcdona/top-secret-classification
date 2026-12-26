@@ -2,7 +2,7 @@
 
 A first version. Change it here before changing either side. **Anything under a heading that starts with "Proposed" is not built.** The rest is built and tested in `backend/`.
 
-The back end has [questions for the front end](#questions-for-the-front-end).
+The front end has [answered the back end's questions](#answers-from-the-front-end). What to do next is in [docs/FRONTEND_PROMPT.md](../docs/FRONTEND_PROMPT.md).
 
 **Signing in** means `Authorization: Bearer <token>`, where the token is the release officer's passcode. Without it the answer is `401`.
 
