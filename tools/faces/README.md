@@ -19,3 +19,5 @@ mkdir -p arrest && python scene.py 1440 28 corridor door walk   # width, samples
 ```
 
 The last shot is made once for each person, with their own head: `python scene.py 1280 18 1 2`, then `CROP=.26,.74,0,1 python scene.py 1280 18 3 4 5 …`, then `python arrest_grade.py arrest/`. It takes about a minute and a quarter each.
+
+`face2.py` is a newer `face.py` with a lower hairline, finer beards and eyebrows, a hat, and film noir light. Only number 4 uses it so far, for both his portrait and his arrest shot. To use it for someone else, import from `face2` instead of `face` in `run.py` and `scene.py`.

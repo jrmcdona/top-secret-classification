@@ -9,7 +9,7 @@ CAST={
 1:P(1,0,cau,'fair','brown','short','Hazel',beard='stubble',wt=.1,old=.25,light='side',ls=1,turn=20,red=1,brow=1.2,t={'chin/chin-prominent-incr':.5,'head/head-rectangular':.6}),
 2:P(2,1,cau,'pale','blond','long','Blue',len=1.5,light='rim',ls=-1,turn=-24,old=.1,wt=-.3,brow=.7,browc=H['brown'],t={'cheek/@':0}),
 3:P(3,0,cau,'fair','gray','slick','Brown',len=.5,light='top',ls=1,turn=12,old=.7,wt=.6,line=.12,t={'neck/neck-double-incr':.5,'nose/nose-volume-incr':.6}),
-4:P(4,0,cau,'pale','red','curly','Green',len=.30,beard='full',light='side',ls=-1,turn=-16,old=.2,wt=-.4,freckle=.4,t={'nose/nose-hump-incr':.5}),
+4:P(4,0,cau,'pale','red','short','Green',len=.30,sides=.045,beard='short',light='side',ls=-1,turn=-16,old=.45,wt=-.4,freckle=.4,fill=26,back=150,t={'nose/nose-hump-incr':.5}),
 5:P(5,1,afr,'deep','black','bun','Brown',light='side',ls=1,turn=26,old=.15,brow=.9,t={}),
 6:P(6,0,cau,'fair','brown','buzz','Blue',hood=1,beard='full',light='top',ls=-1,turn=-8,old=.4,wt=.5,brow=1.3,tilt=9,t={'forehead/forehead-trans-forward':.4}),
 7:P(7,1,cau,'olive','white','slick','Gray',len=.4,light='low',ls=1,turn=14,old=1,wt=-.3,brow=.6,t={'head/head-age-incr':.6}),
