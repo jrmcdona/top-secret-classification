@@ -52,10 +52,15 @@ jobs:
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
       - name: Deploy
         run: |
+          # A demo that is on stays on, and one that is off stays off.
+          ON=$(az containerapp list --resource-group "$GROUP" --query "length([?name=='dragnet-intake' && properties.runningStatus=='Running'])" -o tsv)
+          [ "$ON" = 1 ] && RUNNING=true || RUNNING=false
+          echo "RUNNING=$RUNNING" >> "$GITHUB_ENV"
           URL=$(az deployment group create --resource-group "$GROUP" --name "dragnet-api-$GITHUB_RUN_NUMBER" --template-file infra/app.bicep \
-            --parameters image="$IMAGE" corsOrigins="$SITE" --query properties.outputs.url.value -o tsv)
+            --parameters image="$IMAGE" corsOrigins="$SITE,http://localhost:8000" running="$RUNNING" --query properties.outputs.url.value -o tsv)
           echo "URL=$URL" >> "$GITHUB_ENV"
-      - name: Switch the agents off, or they cost money until someone does
+      - name: Leave the agents off if they were off, or they cost money until someone looks
+        if: env.RUNNING == 'false'
         run: bash infra/demo.sh off
       - name: Wait until the new version answers
         run: |
