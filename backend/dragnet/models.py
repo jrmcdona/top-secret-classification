@@ -26,7 +26,7 @@ class NewItem(BaseModel):
     office: _text(50) | None = None
     language: _text(35) | None = None
     form: _text(50) | None = None
-    messages: int | None = Field(default=None, ge=1, le=10_000)
+    messages: int | None = Field(default=None, ge=1, le=10_000, strict=True)
     caseHint: _text(20) | None = None
     contact: _text(200) | None = None
 

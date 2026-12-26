@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from . import exchange
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
+from .names import spelled_right
 from .rules.policy import AGENCIES
 from .rules.router import full_text, is_danger
 from .store import FIRST, active, add_hops, case_of, cases, content_hash, known_case
@@ -154,7 +155,7 @@ async def liaison(db, item: dict, llm) -> Result:
     except ModelFailed as e:
         return _person("liaison", "Nobody has written this up for the other agencies. A person has to do it", e)
     needs = [n for n in dict.fromkeys(a.needs) if n != "fbi"]
-    packet = {"name": c["n"], "headline": a.headline, "tearline": a.tearline, "source": item["contact"] or "", "level": item["mark"]["level"], "origin": "fbi",
+    packet = {"name": c["n"], "headline": spelled_right(a.headline, c["n"]), "tearline": spelled_right(a.tearline, c["n"]), "source": item["contact"] or "", "level": item["mark"]["level"], "origin": "fbi",
               "foreign": item["from"] == "stations", "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
               "originatorControl": False, "consent": False, "sourced": bool(facts), "needs": needs, "needsName": needs}
     await add_hops(db, item["id"], item["caseId"], "liaison:ask", [("liaison", "exchange", "ask", f"Agencies that may need this: {len(needs)}")])
