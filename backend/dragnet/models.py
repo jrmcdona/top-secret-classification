@@ -8,6 +8,14 @@ def _text(limit: int):
     return Annotated[str, StringConstraints(strip_whitespace=True, max_length=limit)]
 
 
+def _storable(v):
+    if isinstance(v, str):
+        if "\x00" in v or any(0xD800 <= ord(c) <= 0xDFFF for c in v):
+            raise ValueError("contains characters that can't be stored")
+        return v or None
+    return v
+
+
 class NewItem(BaseModel):
     """The sender can't set the mark, the route, the status, or where the item came from."""
     model_config = ConfigDict(extra="forbid")
@@ -22,14 +30,7 @@ class NewItem(BaseModel):
     caseHint: _text(20) | None = None
     contact: _text(200) | None = None
 
-    @field_validator("*")
-    @classmethod
-    def storable(cls, v):
-        if isinstance(v, str):
-            if "\x00" in v or any(0xD800 <= ord(c) <= 0xDFFF for c in v):
-                raise ValueError("contains characters that can't be stored")
-            return v or None
-        return v
+    storable = field_validator("*")(_storable)
 
     @model_validator(mode="after")
     def says_something(self):
@@ -68,6 +69,17 @@ class Wipe(BaseModel):
     """Typed out in full, so that nobody wipes the database by mistake."""
     model_config = ConfigDict(extra="forbid")
     confirm: Literal["delete everything"]
+
+
+class NewRecording(BaseModel):
+    """What comes with the sound. The draft is what the browser heard, perhaps corrected by the sender."""
+    model_config = ConfigDict(extra="forbid")
+
+    caseHint: _text(20) | None = None
+    contact: _text(200) | None = None
+    draft: _text(600) | None = None
+
+    storable = field_validator("*")(_storable)
 
 
 class Decision(BaseModel):

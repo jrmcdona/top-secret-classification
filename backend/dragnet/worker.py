@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from .db import Conflict, Unavailable
 from . import tracing
 from .rules.classify import classify
-from .rules.router import full_text, route
+from .rules.router import full_text, is_danger, route
 from .store import NAMES, _since, add_hops, change_item, new_id, now_iso, within_budget
 
 log = logging.getLogger("dragnet.worker")
@@ -25,6 +25,7 @@ CLAIM_SECONDS = 100  # longer than every try of every model in llm.py together
 MAX_TRIES = 3
 SWEEP_SECONDS = 15  # how often to look for claims that ran out
 DAILY_ITEMS = int(os.environ.get("DAILY_ITEMS", "200"))
+DAILY_RECORDINGS = int(os.environ.get("DAILY_RECORDINGS", "50"))  # two minutes each at most, so about 0.60 dollars a day
 
 
 @dataclass
@@ -39,21 +40,51 @@ class Result:
 Step = Callable[..., Awaitable[Result]]
 
 
+DANGER = ("router", "officer", "alert", "Danger now. The duty officer is awake")
+DRAFT = "words in the sender's draft that suggest danger now"
+
+
+async def hear(db, item: dict, llm=None) -> Result:
+    """The first step for a recording. Plain code, inside the API, so that a life at risk doesn't wait for the transcript.
+
+    The draft can raise an alarm, and nothing else. What the recording is about is decided from the transcript.
+    """
+    routed = route(item)
+    hops = [("classify", "vault", "store", "Sealed copy stored. Held as Secret until it is transcribed")]
+    if is_danger(item["draft"] or ""):
+        routed = {**routed, "alert": True, "why": [DRAFT, *routed["why"]]}
+        hops.append(DANGER)
+    hops.append(("router", "transcriber", "read", f"Routed to {routed['endpoint']}"))
+    return Result(hops, "transcriber", "transcribing", changes={"route": routed})
+
+
 async def mark(db, item: dict, llm=None) -> Result:
-    """The first step. Plain code, inside the API: it works when every model is down."""
+    """The first step for text, and for a recording once it is text. Plain code, inside the API: it works when every model is down."""
+    voice = bool(item.get("transcript"))
+    warned = voice and item["route"]["alert"]
     seen = bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"], since=(await _since(db))["tick"]))
     text = full_text(item["subject"], item["text"])
-    level, routed = classify(text, NAMES, item["from"]), route(item, seen=seen)
-    hops = [("classify", "vault", "store", "Sealed copy stored"), ("classify", "router", "mark", f"{level['level']}. {level['why'][0]}")]
-    if routed["alert"]:
-        hops.append(("router", "officer", "alert", "Danger now. The duty officer is awake"))
+    # The mark covers the whole record, so it counts what is in a draft too.
+    level, routed = classify(full_text(text, item.get("draft")), NAMES, item["from"]), route({**item, "mime": "text/plain"} if voice else item, seen=seen)
+    hops = [] if voice else [("classify", "vault", "store", "Sealed copy stored")]
+    hops.append(("classify", "router", "mark", f"{level['level']}. {level['why'][0]}"))
+    if routed["alert"] and not warned:
+        hops.append(DANGER)
+    if warned:  # an alarm is never taken back
+        routed = {**routed, "alert": True, "why": [DRAFT, *routed["why"]]}
     person = routed["endpoint"] == "quarantine"
     hops.append(("router", "officer" if person else "fbi", "read", f"Routed to {routed['endpoint']}"))
     following = None if person or routed["endpoint"] == "rules" else "intake"
     if following and not await within_budget(db, DAILY_ITEMS):
         following = None
         hops.append(("router", "officer", "hold", "Today's limit for the agents is reached. A person has to read it"))
-    return Result(hops, following, "routed", changes={"mark": {**level, "confirmedBy": None}, "route": routed})
+    return Result(hops, following, "routed", changes={"mark": {**level, "confirmedBy": None}, "route": routed} | ({"held": False} if voice else {}))
+
+
+def needs_listener(record: dict | None = None) -> Result:
+    """The recording stays held. A person listens to it, and sees the draft."""
+    return Result([("transcriber", "officer", "alert", "A recording could not be turned into words. A person has to listen to it now")], status="needs_listener",
+                  record=record, changes={"transcript": {"status": "failed"}})
 
 
 async def work_one(db, name: str = "mark", step: Step = mark, llm=None) -> bool:
@@ -100,8 +131,8 @@ async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
             await change_item(db, item_id, let_go)
             return
         # Set it aside for a person, so that one bad item can't block the rest.
-        r = Result(status="failed")
-        await add_hops(db, item_id, item["caseId"], f"{name}:failed", [("router", "officer", "alert", "An item could not be processed. A person has to read it")])
+        r = needs_listener() if item.get("held") else Result([("router", "officer", "alert", "An item could not be processed. A person has to read it")], status="failed")
+        await add_hops(db, item_id, item["caseId"], f"{name}:failed", r.hops)
 
     def save(d: dict):
         if not mine(d):

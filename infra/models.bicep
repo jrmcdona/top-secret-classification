@@ -13,6 +13,7 @@ var models = [
   { name: 'reason-sol', format: 'OpenAI', model: 'gpt-6.1-sol', version: '2026-09-29', capacity: 50 }         // 2, 10
   { name: 'reason-grok', format: 'xAI', model: 'grok-4.7', version: '1', capacity: 50 }                       // 2, 6
   { name: 'embed-small', format: 'OpenAI', model: 'text-embedding-3-small', version: '1', capacity: 100 }     // 0.02
+  { name: 'speech', format: 'OpenAI', model: 'gpt-4o-transcribe-diarize', version: '2025-10-15', capacity: 50 } // about 0.006 a minute of sound. Says who spoke. Azure ends it on 15 April 2027
 ]
 
 var suffix = uniqueString(resourceGroup().id)

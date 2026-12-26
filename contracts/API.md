@@ -8,8 +8,10 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 
 | Call | Does | Answers |
 |---|---|---|
-| `POST /api/items` | Takes a tip, email, document, or recording. Stores it, then returns. Calls no model | `202` with `{ "id": "itm_…" }`, `422` if something is wrong with it, `413` over 300 KB |
+| `POST /api/items` | Takes a tip, email, or document, as text. Stores it, then returns. Calls no model | `202` with `{ "id": "itm_…" }`, `422` if something is wrong with it, `413` over 300 KB |
 | `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered. Needs a signed-in person, because it shows the words and the contact | The [envelope](envelope.schema.json), or `404` |
+| `POST /api/recordings` | Takes a voice. Stores it, then returns. Calls no model. See [voice](#voice) | `202` with `{ "id": "itm_…" }`, `413`, `415`, `422`, `429`, or `503` while it is switched off |
+| `GET /api/items/{id}/audio` | The recording itself. Needs a signed-in person | The whole file, or `404` |
 | `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. The site asks here first, and uses `frontend/people.js` only when the back end is down | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
 | `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }`. Needs a signed-in person | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
 | `POST /api/arrests` | `{ "caseId": "DN-541" }`. Needs a signed-in person. No agent may call it | `201` with `id caseId at by`, `404`, or `409` if already in custody |
@@ -31,7 +33,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 - New people go on from the next number. After Subject 21 comes 22, also after a reset.
 - Every open screen gets a hop with the kind `reset`, and clears itself.
 
-**A wipe** deletes tips, messages, releases, the officer's decisions, new people, and arrests. There is no way back. Numbers for new people start at 21 again. It keeps two things: the number of the last message, and today's count for the models, so that a wipe can't be used to get around the daily limit. Drawings in Blob Storage are not deleted.
+**A wipe** deletes tips, recordings, messages, releases, the officer's decisions, new people, and arrests. There is no way back. Numbers for new people start at 21 again. It keeps two things: the number of the last message, and today's count for the models, so that a wipe can't be used to get around the daily limit. Drawings in Blob Storage are not deleted.
 
 ```bash
 curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
@@ -45,7 +47,7 @@ curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-
 
 - `channel` and either `text` or `subject` are needed. Also allowed: `office`, `language`, `form`, `messages`.
 - Anything else is refused. The sender can't set the mark, the route, or where the item came from.
-- Files and audio can't be sent yet. Only their text can. For audio, see [the proposal](#proposed-voice).
+- Files can't be sent yet. Only their text can. A voice goes to [`/api/recordings`](#voice).
 
 ## New people, and who has been arrested
 
@@ -110,7 +112,7 @@ One message crossing the network. The operations room already plays these, from 
   "from": "exchange", "to": "border", "kind": "tearline", "says": "Border: tear line only" }
 ```
 
-- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
+- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local transcriber intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack reset`
 - `says` never contains secret text, or anything a model wrote. The operations room is not cleared for everything.
 
@@ -121,39 +123,67 @@ Only the browser's story mode uses these today. The back end doesn't know them y
 - New recipients: `host`, `interpol`, `ally`. New fields on a lead: `abroad`, `releasable`.
 - Golden answers: `golden/sharing-world.jsonl`. The older files are unchanged, so the Python rules still match them.
 
-## Proposed: voice
+## Voice
 
-Not built. What the front end asks for, after reading the back end's proposal.
+Built and tested, but **switched off in Azure** until the project's owner approves the cost. Until then `POST /api/recordings` answers `503` there. It works on `localhost`, where a stand-in always hears the same two sentences.
 
-`POST /api/recordings` as `multipart/form-data`:
+`POST /api/recordings` as `multipart/form-data`. Let the browser set the `Content-Type` of the request.
 
 | Part | |
 |---|---|
-| `file` | `webm`, `mp4` or `ogg` from a browser, `wav` or `mp3` for tests. Compare only the base type: browsers send `audio/webm;codecs=opus`. 2 minutes and 5 MB at most, measured on the server |
+| `file` | `audio/webm`, `audio/mp4` or `audio/ogg` from a browser, `audio/wav` or `audio/mpeg` for tests. One sound track, no picture. 2 minutes and 5 MB at most, measured on the server. Give the part its type: `form.append("file", new Blob(chunks, { type: tape.mimeType }), "tip")` |
 | `caseHint`, `contact` | Optional, as in `POST /api/items` |
 | `draft` | Optional, 600 characters at most. The words the browser heard, perhaps corrected by the sender. Left out when there are none |
 
-It answers `202` with `{ "id": "itm_…" }` at once, `413` if it is too large or too long, or `415` for any other type. The call is public and each second costs money, so it needs a limit for each sender and one for the day.
+| Answer | Means | The page should |
+|---|---|---|
+| `202` | `{ "id": "itm_…" }`. It is stored | Follow it on `/api/events` |
+| `413` | Longer than 2 minutes, or larger than 5 MB | Say so |
+| `415` | Not a recording the server can read, or not the type it claims to be | Offer to send the words |
+| `422` | A field is wrong, unknown, or missing | |
+| `429` | More than 10 in an hour from one sender, or more than 50 today | Send the words to `POST /api/items` with the channel `phone` |
+| `503` | Switched off, or too busy. When busy there is a `Retry-After` | The same |
 
-1. The audio goes to Azure Blob Storage, and only its path into the record. It is never public.
-2. The draft is checked for danger at once, so that a life at risk doesn't wait. A draft can raise an alarm. It can't lower the mark or end the hold.
-3. The router sends the item to `speech`. The transcriber makes the transcript, and the rules read it. Then intake, case, skeptic, and liaison, as for any tip.
-4. `GET /api/items/{id}/audio` gives a signed-in person the whole file, so that a page can play it and jump to a line.
+**What happens**
+
+1. The sound goes to a private container in Blob Storage, and only its path into the record. No answer ever shows that path.
+2. The draft is checked for danger at once, so that a life at risk doesn't wait. It can raise an alarm and nothing else, and an alarm is never taken back.
+3. The transcriber turns the sound into words. It isn't given the draft, so nobody can put words into a transcript.
+4. The rules read the transcript. Then intake, case, skeptic, and liaison, as for any tip.
+
+**In `GET /api/items/{id}`** a recording has four more fields than other items, and `text` holds the transcript once there is one:
 
 ```json
-{ "held": true, "draft": "he's at pump six",
-  "transcript": { "status": "ready", "language": "en", "seconds": 41.2, "text": "He's at pump six.",
-    "segments": [ { "speaker": "A", "from": 12.4, "to": 15.1, "text": "He's at pump six.", "confidence": 0.93 } ] } }
+{ "seconds": 41.2, "held": false, "draft": "he's at pump six", "text": "He's at pump six.",
+  "transcript": { "status": "ready", "language": null, "seconds": 41.2, "text": "He's at pump six.",
+    "segments": [ { "speaker": "A", "from": 12.4, "to": 15.1, "text": "He's at pump six.", "confidence": null } ] } }
 ```
 
+| `status` | `held` | `transcript` | |
+|---|---|---|---|
+| `transcribing` | `true` | `null` | Also while the agents are switched off. It waits |
+| `needs_listener` | `true` | `{ "status": "failed" }` | It failed, or nothing was heard. A person has to listen. The draft is still there |
+| `routed`, and on | `false` | `ready` | From here it is like any tip |
+
 **Rules**
-- **Until the transcript is ready, the item is held as Secret.** That is `held`, not its mark. A mark can only go up, so a harmless recording would otherwise stay Secret for good.
-- **If transcribing fails, a person listens to it.** It is never dropped. They see the draft too.
-- New for `status`: `transcribing` and `needs_listener`.
-- Three hops: `calls` to `classify`, `arrive`. Then `transcriber` to `router`, `result`, when it is ready, or `transcriber` to `officer`, `alert`, when it failed. `says` never holds a word of the transcript.
+- **While `held` is true, treat the item as Secret**, though `mark` is still `null`. A mark can only go up, so it is given once there are words to judge.
+- `language` and `confidence` are often `null`: the speech model doesn't say.
 - `speaker` is a letter. A voice is never matched to a person.
 - Text in a transcript is evidence, like any other text. It never gives orders.
-- Recordings are invented. No real calls, and no imitation of a real person.
+- Recordings are invented. No real calls, and no imitation of a real person. They are deleted after 90 days.
+
+**Hops**, in this order. `says` never holds a word of the draft or the transcript.
+
+| `from` → `to` | `kind` | When |
+|---|---|---|
+| `calls` → `classify` | `arrive` | It arrives |
+| `classify` → `vault` | `store` | Stored and held |
+| `router` → `officer` | `alert` | Only if the draft suggests danger |
+| `router` → `transcriber` | `read` | |
+| `transcriber` → `router` | `result` | The transcript is ready. Then `classify` → `router`, `mark`, and on as for any tip |
+| `transcriber` → `officer` | `alert` | Instead, if a person has to listen |
+
+**Playing it.** The passcode goes in a header, so an `<audio src>` can't fetch it. Use `fetch`, then `URL.createObjectURL(await r.blob())`. To jump to a line, set `currentTime` to its `from`.
 
 ## Answers from the front end
 
