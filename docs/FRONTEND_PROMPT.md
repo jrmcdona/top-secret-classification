@@ -1,6 +1,8 @@
 # Prompt for the front end
 
-Pull control-center. PR #2 is merged, and the back end is now live in Azure. Test the site against it, fix what doesn't match, then open a PR into main.
+Pull main and make a new branch from it. Don't use control-center any more: all of it is in main. The back end is live in Azure. Test the site against it, fix what doesn't match, then open a PR into main. Merging to main puts the site and the back end live, once the checks pass.
+
+Don't press Reset or call DELETE /api/data on the live system until the project's owner says so. The test data there is to stay.
 
 ## What's live
 
