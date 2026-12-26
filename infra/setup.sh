@@ -73,5 +73,5 @@ Secrets
 Variables
   AZURE_RESOURCE_GROUP   $GROUP        (add this one last: it turns deployment on)
 
-The next push to main deploys, and leaves the demo off. Switch it on with: bash infra/demo.sh on
+The next push to main deploys. The demo stays on or off, as it was. To switch it on: bash infra/demo.sh on
 TEXT

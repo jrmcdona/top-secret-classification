@@ -70,7 +70,7 @@ az containerapp logs show -g dragnet -n dragnet-intake --follow
 az containerapp secret show -g dragnet -n dragnet-api --secret-name officer-passcode --query value -o tsv
 ```
 
-Copy the values that `setup.sh` prints into the repo's settings on GitHub. From then on, every push to `main` that passes the tests is deployed, with the demo off.
+Copy the values that `setup.sh` prints into the repo's settings on GitHub. From then on, every push to `main` that passes the tests is deployed. The demo stays on or off, as it was.
 
 ## What's missing
 
