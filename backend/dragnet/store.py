@@ -13,9 +13,10 @@ from .db import Conflict
 from .rules.policy import AGENCIES
 from .rules.router import full_text, is_danger
 
-CASES = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))
-CASE_BY_CODE = {c["code"]: c for c in CASES}
-NAMES = [c["n"] for c in CASES]
+# Only to fill an empty database, once. After that the cases in the database are the ones that count: see cases().
+SEED = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))
+PEOPLE = "people"  # the partition of the cases, new people, and arrests
+CASES_FRESH = 30  # seconds. Every tip needs the cases, and they hardly ever change
 SOURCE = {"email": "inbox", "document": "docs", "phone": "calls", "web": "tips", "text": "tips", "social": "tips"}
 ARRIVED = {"inbox": "New email", "docs": "New document", "calls": "New recording", "tips": "New lead", "stations": "A cable from overseas"}
 FIRST = 10**16  # taken from the rank of anything urgent, so that it sorts before the rest
@@ -47,8 +48,39 @@ def content_hash(subject: str | None, text: str | None) -> str:
     return "sha256:" + hashlib.sha256(words.encode()).hexdigest()
 
 
-def known_case(code: str | None) -> str | None:
-    return code if code in CASE_BY_CODE else None
+async def cases(db) -> list[dict]:
+    """The cases, from the database. A change made there shows within half a minute."""
+    kept = getattr(db, "cases_kept", None)
+    if kept and time.monotonic() - kept[0] < CASES_FRESH:
+        return kept[1]
+    rows = await db.find("cases", 1000, partition=PEOPLE)
+    if not rows and await _seed(db):
+        rows = await db.find("cases", 1000, partition=PEOPLE)
+    found = [r["case"] for r in rows]
+    if found:
+        db.cases_kept = (time.monotonic(), found)
+    return found
+
+
+async def _seed(db) -> bool:
+    """All in one write, with a note that it was done. So it happens once, and a case that someone deletes later stays deleted."""
+    if await db.get("hops", "seeded", PEOPLE):
+        return False
+    base = {"stream": PEOPLE, "ttl": -1}
+    try:
+        await db.write("hops", PEOPLE, create=[{**base, "id": "seeded", "type": "seeded", "at": now_iso()},
+                                               *({**base, "id": f"case_{c['code']}", "type": "case", "number": c["id"], "case": c} for c in SEED)])
+    except Conflict:
+        pass  # another app was faster
+    return True
+
+
+async def case_of(db, code: str | None) -> dict | None:
+    return next((c for c in await cases(db) if c["code"] == code), None) if code else None
+
+
+async def known_case(db, code: str | None) -> str | None:
+    return code if await case_of(db, code) else None
 
 
 async def _pause(attempt: int) -> None:
@@ -131,7 +163,7 @@ async def reset(db) -> dict:
 
 
 async def wipe(db) -> dict:
-    """Deletes everything but the twenty, which are part of the app. There is no way back. A reset first, so that no agent writes after it."""
+    """Deletes everything but the cases that were there from the start. There is no way back. A reset first, so that no agent writes after it."""
     now = await reset(db)
     gone = {"recordings": await db.audio.wipe(now["tick"]) if db.audio else 0}
     return gone | {name: await db.wipe(name, **now) for name in ("releases", "items", "people", "messages")}
@@ -158,19 +190,20 @@ async def hops_after(db, seq: int, limit: int = 200) -> list[tuple[int, dict]]:
 async def within_budget(db, limit: int, what: str = "budget") -> bool:
     """Counts today's items that go to the models. The API is open to anyone, and models cost money."""
     day = f"{what}-{now_iso()[:10]}"
-    for attempt in range(40):
-        b = await db.get("hops", day, "all")
-        if (b["used"] if b else 0) >= limit:
-            return False
-        try:
-            if b:
-                b["used"] += 1
-                await db.write("hops", "all", replace=[b])
-            else:
-                await db.write("hops", "all", create=[{"id": day, "stream": "all", "type": "budget", "used": 1}])
-            return True
-        except Conflict:
-            await _pause(attempt)
+    async with db.budget_lock:  # within one app, or the one that has to try again holds up an alert
+        for attempt in range(40):
+            b = await db.get("hops", day, "all")
+            if (b["used"] if b else 0) >= limit:
+                return False
+            try:
+                if b:
+                    b["used"] += 1
+                    await db.write("hops", "all", replace=[b])
+                else:
+                    await db.write("hops", "all", create=[{"id": day, "stream": "all", "type": "budget", "used": 1}])
+                return True
+            except Conflict:
+                await _pause(attempt)
     return False
 
 
@@ -199,12 +232,12 @@ async def recording(db, item_id: str) -> tuple[bytes, str] | None:
 
 
 async def _arrive(db, item_id: str, item: dict, source: str, urgent: bool, **more) -> str:
-    arrival = tick()
+    case_id, arrival = await known_case(db, item.get("caseHint")), tick()
     await db.write("items", item_id, create=[{
         **{k: item.get(k) for k in ("office", "language", "form", "messages", "caseHint", "contact")},
-        "id": item_id, "channel": item["channel"], "from": source, "receivedAt": now_iso(), "subject": item.get("subject"), "text": item.get("text"), "mark": None, "route": None, "caseId": known_case(item.get("caseHint")), "steps": {},
+        "id": item_id, "channel": item["channel"], "from": source, "receivedAt": now_iso(), "subject": item.get("subject"), "text": item.get("text"), "mark": None, "route": None, "caseId": case_id, "steps": {},
         **more, "claimedBy": None, "claimUntil": 0, "tries": 0, "arrival": arrival, "rank": arrival - (FIRST if urgent else 0)}])
-    await add_hops(db, item_id, known_case(item.get("caseHint")), "arrive", [(source, "classify", "arrive", ARRIVED[source])])
+    await add_hops(db, item_id, case_id, "arrive", [(source, "classify", "arrive", ARRIVED[source])])
     return item_id
 
 

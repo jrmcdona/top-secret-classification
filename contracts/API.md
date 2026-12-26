@@ -4,6 +4,13 @@ A first version. Change it here before changing either side. **Anything under a 
 
 The front end has [answered the back end's questions](#answers-from-the-front-end). What to do next is in [docs/FRONTEND_PROMPT.md](../docs/FRONTEND_PROMPT.md).
 
+**Two versions of the site**
+
+| | Fugitives and cases come from | Back end |
+|---|---|---|
+| **Demo** | `frontend/people.js` and the story in the browser | Not used |
+| **Live** | `GET /api/cases` and `GET /api/cases/{id}`, so from Cosmos DB. **Never from `people.js`** | Needed. If it is down, say so. Don't fill in with the demo's people |
+
 **Signing in** means `Authorization: Bearer <token>`, where the token is the release officer's passcode. Without it the answer is `401`.
 
 | Call | Does | Answers |
@@ -12,7 +19,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered. Needs a signed-in person, because it shows the words and the contact | The [envelope](envelope.schema.json), or `404` |
 | `POST /api/recordings` | Takes a voice. Stores it, then returns. Calls no model. See [voice](#voice) | `202` with `{ "id": "itm_…" }`, `413`, `415`, `422`, `429`, or `503` while it is switched off |
 | `GET /api/items/{id}/audio` | The recording itself. Needs a signed-in person | The whole file, or `404` |
-| `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. The site asks here first, and uses `frontend/people.js` only when the back end is down | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
+| `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. All of it comes from Cosmos DB. A change made there shows within half a minute | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
 | `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }`. Needs a signed-in person | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
 | `POST /api/arrests` | `{ "caseId": "DN-541" }`. Needs a signed-in person. No agent may call it | `201` with `id caseId at by`, `404`, or `409` if already in custody |
 | `DELETE /api/arrests` | Sets everyone loose, for the next demo. Needs a signed-in person | `204` |
@@ -22,6 +29,25 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
 | `GET /api/releases` | What is waiting for a release officer. Needs a signed-in person, because it shows the text | Decisions with the exact text to be sent |
 | `POST /api/releases/{id}` | `{ "approve": true }`. Needs a signed-in person | `204`, `409` if already decided, or `404` |
+
+## When something is wrong
+
+Every error is JSON with a `detail`. It never repeats what was sent.
+
+| Status | Means | `detail` |
+|---|---|---|
+| `400` | A form that can't be read, or with more than one file. Only for `POST /api/recordings` | A sentence |
+| `401` | Not signed in, or the wrong passcode. Checked before anything else about the call | A sentence |
+| `404` | No such item, case, release, recording, or route. Also for an id that couldn't exist | A sentence |
+| `405` | The route is there, but not for this method | A sentence |
+| `409` | Already done: arrested, decided, or opened | A sentence |
+| `413` | Too large, or a recording that is too long | A sentence |
+| `415` | Not a recording that can be read | A sentence |
+| `422` | Something in it is missing, unknown, or of the wrong kind. Also when it isn't JSON | A list: `[ { "field": "text", "problem": "…" } ]` |
+| `429` | A limit is reached. There is a `Retry-After` | A sentence |
+| `503` | The database can't be reached, too many uploads at once, or recordings are switched off. Try again if there is a `Retry-After` | A sentence |
+
+A `500` is a mistake in the back end. Please report it. `GET /healthz` and `GET /readyz` are for Azure, not for pages: the second also checks the database.
 
 ## Starting over
 
@@ -85,7 +111,7 @@ A signal can describe someone who isn't one of the twenty. That person joins the
 
 | What | Where |
 |---|---|
-| The twenty | `backend/dragnet/cases.json`, made from `frontend/people.js` |
+| The twenty | The same partition as below, with `"type": "case"` and the fields under `case`. `backend/dragnet/cases.json` fills an empty database once, and is not read after that. A reset and a wipe leave them alone |
 | New people and their `look` | Cosmos DB, container `hops`, partition key `/stream`, in the partition `people`, with `"type": "subject"`. Never forgotten |
 | Arrests: who, when, by whom | The same partition, with `"type": "arrest"`. Only ever added to, so setting everyone loose adds a record too |
 | Images | Azure Blob Storage, container `subjects`, at `<number>/face.jpg` and `<number>/arrest.jpg`. The record holds only the path |
@@ -128,7 +154,7 @@ Only the browser's story mode uses these today. The back end doesn't know them y
 
 Built, and switched on in Azure. The transcriber is switched off between demos like the other agents, so a recording sent then stays at `transcribing`. On `localhost` a stand-in always hears the same two sentences.
 
-The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. So send `caseHint` when the page knows who it is about.
+The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. The back end recognizes a whole name that sounds the same, and what goes to other agencies has it spelled right. `text` and `transcript` keep what was heard. Still send `caseHint` when the page knows who it is about: such an item is always at least Sensitive.
 
 `POST /api/recordings` as `multipart/form-data`. Let the browser set the `Content-Type` of the request.
 

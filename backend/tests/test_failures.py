@@ -1,7 +1,11 @@
 """What must hold when things go wrong. No database, no model, and no network is needed."""
 import asyncio
+import json
+import subprocess
+import sys
 import time
 from collections import Counter
+from pathlib import Path
 
 import httpx
 import pytest
@@ -234,20 +238,10 @@ def test_burst_of_3000_over_http(monkeypatch):
     async def go():
         db = Memory()
         with Server(db, run_worker=False) as s:
-            async with httpx.AsyncClient(base_url=s.url, timeout=60, limits=httpx.Limits(max_connections=40)) as http:
-                gate, slow = asyncio.Semaphore(40), []
-
-                async def send(i):
-                    text = f"He has a gun at pump {i}." if i % 100 == 99 else f"A quiet man at table {i}."
-                    async with gate:
-                        t = time.perf_counter()
-                        r = await http.post("/api/items", json={"channel": "web", "text": text})
-                        slow.append(time.perf_counter() - t)
-                    assert r.status_code == 202
-                    return r.json()["id"]
-                ids = await asyncio.gather(*(send(i) for i in range(3000)))
+            sent = await asyncio.to_thread(subprocess.run, [sys.executable, str(Path(__file__).with_name("burst.py")), s.url], capture_output=True, text=True, check=True)
+        ids, slow = json.loads(sent.stdout).values()
         assert len(set(ids)) == 3000 == len(db.docs["items"])
-        assert sorted(slow)[2970] < 1
+        assert slow[2970] < 1
         for d in list(db.docs["items"].values())[300:]:  # marking a tenth is enough: memory searches are slow
             if d["rank"] > 0:
                 del db.docs["items"][d["id"]]
@@ -258,6 +252,31 @@ def test_burst_of_3000_over_http(monkeypatch):
         urgent = {d["id"] for d in db.docs["items"].values() if d["rank"] < 0}
         assert len(urgent) == 30 and urgent <= set(marks[:32])
     asyncio.run(go())
+
+
+def test_two_workers_never_hold_up_an_alert(monkeypatch):
+    """However they overlap. When one had to wait for the other's count, calm tips were announced before an urgent one."""
+    waits = []
+
+    async def wait(attempt):
+        waits.append(attempt)
+    monkeypatch.setattr(store, "_pause", wait)
+
+    async def go(behind):
+        db = Memory()
+        for i in range(44):
+            await store.add_item(db, {"channel": "web", "text": f"He has a gun at pump {i}." if i % 11 == 10 else f"A quiet man at table {i}."})
+
+        async def second():
+            for _ in range(behind):
+                await asyncio.sleep(0)
+            await drain(db)
+        await asyncio.gather(drain(db), second())
+        urgent = {d["id"] for d in db.docs["items"].values() if d["rank"] < 0}
+        assert urgent <= set([h["itemId"] for h in hops(db) if h["kind"] == "mark"][:6])
+    for behind in range(25):
+        asyncio.run(go(behind))
+    assert not waits
 
 
 def test_the_same_lead_400_times():

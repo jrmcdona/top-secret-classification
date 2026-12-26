@@ -16,9 +16,10 @@ from dataclasses import dataclass, field
 
 from .db import Conflict, Unavailable
 from . import tracing
+from .names import spellings
 from .rules.classify import classify
 from .rules.router import full_text, is_danger, route
-from .store import NAMES, _since, add_hops, change_item, new_id, now_iso, within_budget
+from .store import _since, add_hops, cases, change_item, new_id, now_iso, within_budget
 
 log = logging.getLogger("dragnet.worker")
 CLAIM_SECONDS = 100  # longer than every try of every model in llm.py together
@@ -65,7 +66,11 @@ async def mark(db, item: dict, llm=None) -> Result:
     seen = bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"], since=(await _since(db))["tick"]))
     text = full_text(item["subject"], item["text"])
     # The mark covers the whole record, so it counts what is in a draft too.
-    level, routed = classify(full_text(text, item.get("draft")), NAMES, item["from"]), route({**item, "mime": "text/plain"} if voice else item, seen=seen)
+    names, words = [c["n"] for c in await cases(db)], full_text(text, item.get("draft"))
+    names += [w for written in spellings(words, names).values() for w in written]  # "Ray Coulter" is a name too
+    level, routed = classify(words, names, item["from"]), route({**item, "mime": "text/plain"} if voice else item, seen=seen)
+    if level["level"] == "Unclassified" and item["caseId"]:
+        level = {"level": "Sensitive", "why": ["It is about a person in an open case"], "confirm": False}
     hops = [] if voice else [("classify", "vault", "store", "Sealed copy stored")]
     hops.append(("classify", "router", "mark", f"{level['level']}. {level['why'][0]}"))
     if routed["alert"] and not warned:

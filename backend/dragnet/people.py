@@ -1,13 +1,13 @@
-"""The twenty, the people added since, and who is in custody.
+"""The cases, the people added since, and who is in custody.
 
 All of it is in one partition, with one roster. Every change replaces the roster and adds its record in the same write, so a number
 is never given twice, and two officers can't both make the same arrest. Records are only ever added.
 """
 from .db import Conflict
-from .store import CASE_BY_CODE, CASES, _pause, active, now_iso
+from .store import PEOPLE as HERE, SEED, _pause, active, cases, known_case, now_iso
 
-HERE = "people"
-_BLANK = {k: None for k in CASES[0]} | {"aka": [], "trail": []}
+TWENTY = len(SEED)  # new people are numbered from here
+_BLANK = {k: None for k in SEED[0]} | {"aka": [], "trail": []}
 
 
 def code_of(number: int) -> str:
@@ -16,7 +16,7 @@ def code_of(number: int) -> str:
 
 async def _roster(db) -> tuple[dict, bool]:
     r = await db.get("hops", "roster", HERE)
-    return r or {"id": "roster", "stream": HERE, "type": "roster", "last": len(CASES), "records": 0, "custody": [], "ttl": -1}, bool(r)
+    return r or {"id": "roster", "stream": HERE, "type": "roster", "last": TWENTY, "records": 0, "custody": [], "ttl": -1}, bool(r)
 
 
 async def _save(db, roster: dict, there: bool, record: dict) -> None:
@@ -37,8 +37,8 @@ def _subject(d: dict, custody: list[str], images_url: str | None) -> dict:
 
 async def everyone(db, images_url: str | None) -> list[dict]:
     roster, _ = await _roster(db)
-    twenty = [_show(c, roster["custody"], {"status": "ready", "face": f"assets/{c['id']}.jpg", "arrest": f"assets/walk-{c['id']}.jpg"}, None) for c in CASES]
-    return twenty + [_subject(d, roster["custody"], images_url) for d in await db.find("subjects", 1000, partition=HERE) if d["number"] > roster.get("hidden", 0)]
+    first = [_show(c, roster["custody"], {"status": "ready", "face": f"assets/{c['id']}.jpg", "arrest": f"assets/walk-{c['id']}.jpg"}, None) for c in await cases(db)]
+    return first + [_subject(d, roster["custody"], images_url) for d in await db.find("subjects", 1000, partition=HERE) if d["number"] > roster.get("hidden", 0)]
 
 
 async def open_subject(db, item_id: str, look: dict, by: str, images_url: str | None) -> dict | str:
@@ -65,7 +65,7 @@ async def arrest(db, code: str, by: str) -> dict | str:
     """The record, or missing | already."""
     for attempt in range(40):
         roster, there = await _roster(db)
-        if code not in CASE_BY_CODE and code not in {code_of(n) for n in range(max(len(CASES), roster.get("hidden", 0)) + 1, roster["last"] + 1)}:
+        if not await known_case(db, code) and code not in {code_of(n) for n in range(max(TWENTY, roster.get("hidden", 0)) + 1, roster["last"] + 1)}:
             return "missing"
         if code in roster["custody"]:
             return "already"
@@ -84,7 +84,7 @@ async def reset(db, by: str) -> None:
     """Hides everyone added so far, and sets everyone loose. Their numbers are not used again, and their records stay."""
     for attempt in range(40):
         roster, there = await _roster(db)
-        if not roster["custody"] and roster["last"] <= max(len(CASES), roster.get("hidden", 0)):
+        if not roster["custody"] and roster["last"] <= max(TWENTY, roster.get("hidden", 0)):
             return
         freed, roster["custody"], roster["hidden"] = roster["custody"], [], roster["last"]
         roster["records"] += 1
