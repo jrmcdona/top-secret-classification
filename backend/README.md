@@ -1,10 +1,12 @@
 # Back end
 
-The API in [contracts/API.md](../contracts/API.md) and four agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
+The API in [contracts/API.md](../contracts/API.md) and five agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
 
 ```text
 tip -> api -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> release officer
         \______________ each arrow is one saved change in Cosmos DB ______________/
+
+recording -> api -> transcriber -> api, and then as above
 ```
 
 ## How agents hand on work
@@ -39,6 +41,7 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 | `dragnet/llm.py` | The only place that calls a model |
 | `dragnet/store.py` | What is kept, and the rules for changing it |
 | `dragnet/db.py` | Cosmos DB, and a stand-in in memory for tests |
+| `dragnet/audio.py`, `measure.py` | What a recording really is and how long, and how many one sender may send |
 | `dragnet/tracing.py` | One trace for each item, across all containers |
 | `dragnet/people.py` | The twenty, new people, and who is in custody |
 | `dragnet/images.py` | Stores finished drawings: `python -m dragnet.images 21 face.jpg arrest.jpg` |
@@ -55,6 +58,8 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Where traces go. Without it there are none |
 | `AZURE_CLIENT_ID` | Which identity to use, in Azure. There are no keys |
 | `IMAGES_URL` | Where drawings are, such as `https://….blob.core.windows.net/subjects`. Without it none are shown |
+| `RECORDINGS_URL` | Where recordings are kept, such as `https://….blob.core.windows.net/recordings`. Without it `POST /api/recordings` answers `503` |
+| `DAILY_RECORDINGS` | How many recordings a day are taken. 50 unless set |
 | `CORS_ORIGINS` | Websites that may call the API, with commas between |
 | `DAILY_ITEMS` | How many items a day may go to the models. 200 unless set |
 | `LOCAL` | `true` runs without Cosmos DB and saves nothing |
@@ -72,7 +77,9 @@ az containerapp secret show -g dragnet -n dragnet-api --secret-name officer-pass
 
 Copy the values that `setup.sh` prints into the repo's settings on GitHub. From then on, every push to `main` that passes the tests is deployed. The demo stays on or off, as it was.
 
-**To delete everything**, for good: tips, messages, releases, decisions, new people, and arrests. The twenty stay. No page can do this.
+**Voice is built but switched off**, because it costs money: about 0.006 dollars a minute of sound, at most about 0.60 a day, and one more container while the demo is on. The call to the speech model has not been tried against Azure yet. To switch it on, run `infra/models.bicep` and `infra/main.bicep` again, add the variable `VOICE` with the value `true` in the repo's settings on GitHub, and deploy.
+
+**To delete everything**, for good: tips, recordings, messages, releases, decisions, new people, and arrests. The twenty stay. No page can do this.
 
 ```bash
 curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
@@ -84,6 +91,6 @@ To start over without deleting, press **Reset** in the control center, or call `
 
 - The job that draws new people. They stay silhouettes until someone runs `tools/faces/` and stores the result.
 - The agents only know the twenty. A tip about a new person isn't matched to that person's case.
-- Files and audio. Only text can be sent.
+- Files, such as scans. Text and recordings can be sent.
 - A limit on how often one sender may post. There is only the daily limit for the models.
 - Agencies share one database. In a real system each would have its own.

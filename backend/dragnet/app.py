@@ -9,14 +9,17 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import ValidationError
+from starlette.datastructures import UploadFile
 
-from . import people, store, tracing, worker
+from . import audio, people, store, tracing, worker
 from .auth import officer
 from .db import Unavailable
-from .models import Decision, NewArrest, NewItem, NewSubject, Wipe
+from .models import Decision, NewArrest, NewItem, NewRecording, NewSubject, Wipe
 from .settings import Settings
 
 MAX_BODY = 300_000
+MAX_UPLOADS = 8  # at once. Each may be 5 MB, and they are held in memory
 Officer = Annotated[str, Depends(officer)]
 
 
@@ -24,9 +27,20 @@ class BodyLimit:
     """Refuses a body that is too large before it is all in memory."""
 
     def __init__(self, app):
-        self.app = app
+        self.app, self.uploads = app, 0
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] != "/api/recordings":
+            return await self.limit(scope, receive, send, MAX_BODY)
+        if self.uploads >= MAX_UPLOADS:
+            return await JSONResponse({"detail": "Too many recordings at once. Try again"}, 503, {"Retry-After": "5"})(scope, receive, send)
+        self.uploads += 1
+        try:
+            await self.limit(scope, receive, send, audio.MAX_BYTES + 20_000)
+        finally:
+            self.uploads -= 1
+
+    async def limit(self, scope, receive, send, most: int):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         size, body = 0, []
@@ -36,7 +50,7 @@ class BodyLimit:
                 if m["type"] == "http.disconnect":
                     return
                 size += len(m.get("body", b""))
-                if size > MAX_BODY:
+                if size > most:
                     return await JSONResponse({"detail": "Too large"}, 413)(scope, receive, send)
                 body.append(m.get("body", b""))
                 if not m.get("more_body"):
@@ -66,17 +80,17 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         app.state.db = db or s.database()
         if not db:
             await app.state.db.open()
-        job = asyncio.create_task(worker.run(app.state.db)) if s.run_worker else None
+        jobs = [asyncio.create_task(worker.run(app.state.db, n, step)) for n, step in (("mark", worker.mark), ("hear", worker.hear))] if s.run_worker else []
         yield
-        if job:
+        for job in jobs:
             job.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await job
+        await asyncio.gather(*jobs, return_exceptions=True)
         if not db:
             await app.state.db.close()
 
     app = FastAPI(title="Dragnet", description="Everything here is fiction.", lifespan=lifespan)
     app.state.passcode = s.passcode
+    senders = audio.Senders()
     app.add_middleware(BodyLimit)
     if s.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(s.cors_origins), allow_methods=["GET", "POST", "DELETE"],
@@ -111,6 +125,44 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         if not found:
             raise HTTPException(404, "No such item")
         return found
+
+    @app.post("/api/recordings", status_code=202)
+    async def add_recording(request: Request):
+        db = request.app.state.db
+        if not db.audio:
+            raise HTTPException(503, "Recordings are not switched on")
+        if not senders.allow(senders.who(request.headers.get("x-forwarded-for"), request.client.host if request.client else "")):
+            raise HTTPException(429, "Too many recordings from you. Send the words as text", {"Retry-After": "3600"})
+        async with request.form(max_files=1, max_fields=5, max_part_size=10_000) as form:
+            about = dict(form.multi_items())
+            file = about.pop("file", None)
+            if not isinstance(file, UploadFile):
+                raise RequestValidationError([{"loc": ("body", "file"), "msg": "a recording is needed, as a file"}])
+            if len(form.multi_items()) != len(about) + 1:
+                raise RequestValidationError([{"loc": ("body",), "msg": "a field was sent twice"}])
+            try:
+                about = NewRecording(**about).model_dump()
+            except ValidationError as e:
+                raise RequestValidationError([{**x, "loc": ("body", *x["loc"])} for x in e.errors()]) from None
+            data, said = await file.read(), file.content_type or ""
+        if len(data) > audio.MAX_BYTES:
+            raise HTTPException(413, "Too large. 5 MB at most")
+        try:
+            mime, seconds = await audio.check(data, said)
+        except audio.TooLong:
+            raise HTTPException(413, "Too long. Two minutes at most") from None
+        except audio.Unreadable:
+            raise HTTPException(415, "Not a recording that can be read. Send webm, mp4, ogg, wav or mp3") from None
+        if not await store.within_budget(db, worker.DAILY_RECORDINGS, "recordings"):
+            raise HTTPException(429, "Today's limit for recordings is reached. Send the words as text", {"Retry-After": "3600"})
+        return {"id": await store.add_recording(db, data, mime, seconds, audio.ENDING[mime], about)}
+
+    @app.get("/api/items/{item_id}/audio")
+    async def get_audio(item_id: str, request: Request, _: Officer):
+        found = await store.recording(request.app.state.db, item_id) if item_id.isascii() and item_id.isprintable() else None
+        if not found:
+            raise HTTPException(404, "No such recording")
+        return Response(found[0], media_type=found[1], headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
     @app.get("/api/cases")
     async def cases(request: Request):

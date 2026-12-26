@@ -34,6 +34,7 @@ jobs:
     concurrency: { group: deploy, cancel-in-progress: false }
     env:
       GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      VOICE: ${{ vars.VOICE == 'true' }} # recordings cost money, so they are off until someone sets this
       SITE: https://${{ github.repository_owner }}.github.io
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +58,7 @@ jobs:
           [ "$ON" = 1 ] && RUNNING=true || RUNNING=false
           echo "RUNNING=$RUNNING" >> "$GITHUB_ENV"
           URL=$(az deployment group create --resource-group "$GROUP" --name "dragnet-api-$GITHUB_RUN_NUMBER" --template-file infra/app.bicep \
-            --parameters image="$IMAGE" corsOrigins="$SITE,http://localhost:8000" running="$RUNNING" --query properties.outputs.url.value -o tsv)
+            --parameters image="$IMAGE" corsOrigins="$SITE,http://localhost:8000" running="$RUNNING" voice="$VOICE" --query properties.outputs.url.value -o tsv)
           echo "URL=$URL" >> "$GITHUB_ENV"
       - name: Leave the agents off if they were off, or they cost money until someone looks
         if: env.RUNNING == 'false'

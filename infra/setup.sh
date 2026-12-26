@@ -31,9 +31,10 @@ Region:          $LOCATION
 Resource group:  $GROUP
 
 This will create, in that resource group:
-  Cosmos DB (free tier, limited to what is free), five model deployments, a container registry (Basic),
+  Cosmos DB (free tier, limited to what is free), six model deployments, a container registry (Basic),
   a Container Apps environment, a log workspace, Application Insights, a key vault, storage for images, and two identities without passwords:
   one for the API and the agents, one for GitHub.
+Recordings stay switched off until the repository has a variable VOICE with the value true.
 
 These cost money: about 5 US dollars a month for the registry, models by the token, and about 30 to 100 dollars a month
 if the containers are left on. infra/demo.sh switches them off. These are estimates, so set a budget alert.

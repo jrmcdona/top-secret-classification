@@ -48,6 +48,71 @@ WIPE = {
 }
 
 
+class Shelf:
+    """Recordings, in memory. A path starts with the moment it was made, so that a wipe knows which ones are older."""
+
+    def __init__(self):
+        self.files: dict[str, bytes] = {}
+
+    async def put(self, path: str, data: bytes, mime: str) -> None:
+        self.files[path] = data
+
+    async def get(self, path: str) -> bytes | None:
+        return self.files.get(path)
+
+    async def wipe(self, tick: int) -> int:
+        old = [p for p in self.files if _made(p) <= tick]
+        for p in old:
+            del self.files[p]
+        return len(old)
+
+
+def _made(path: str) -> int:
+    return int(path.partition("/")[0])
+
+
+class Blobs:
+    """Recordings, in a private container of Azure Blob Storage. Only the API and the transcriber can open them."""
+
+    def __init__(self, url: str):
+        self.url = url
+
+    async def open(self, who) -> None:
+        from azure.storage.blob.aio import ContainerClient
+        self.box = ContainerClient.from_container_url(self.url, credential=who)
+
+    async def close(self) -> None:
+        await self.box.close()
+
+    async def _try(self, work):
+        from azure.core.exceptions import AzureError, ResourceNotFoundError
+        try:
+            return await work
+        except ResourceNotFoundError as e:
+            if e.error_code == "BlobNotFound":
+                return None
+            raise Unavailable(f"recordings: {e.error_code}") from None
+        except AzureError as e:
+            raise Unavailable(f"recordings: {type(e).__name__}") from None
+
+    async def put(self, path: str, data: bytes, mime: str) -> None:
+        from azure.storage.blob import ContentSettings
+        await self._try(self.box.upload_blob(path, data, content_settings=ContentSettings(content_type=mime)))
+
+    async def get(self, path: str) -> bytes | None:
+        async def read():
+            return await (await self.box.download_blob(path)).readall()
+        return await self._try(read())
+
+    async def wipe(self, tick: int) -> int:
+        async def names():
+            return [b.name async for b in self.box.list_blobs()]
+        old = [n for n in await self._try(names()) or [] if _made(n) <= tick]
+        for n in old:
+            await self._try(self.box.delete_blob(n))
+        return len(old)
+
+
 class Memory:
     """For tests and for trying things out on one machine. Forgets everything when it stops."""
 
@@ -55,6 +120,7 @@ class Memory:
         self.docs: dict[str, dict[str, dict]] = {k: {} for k in CONTAINERS}
         self.version = 0
         self.hop_lock = asyncio.Lock()
+        self.audio = Shelf()
 
     async def open(self) -> None: ...
     async def close(self) -> None: ...
@@ -99,9 +165,10 @@ class Memory:
 class Cosmos:
     """Signs in with its own identity. There is no key."""
 
-    def __init__(self, url: str, database: str = "dragnet"):
+    def __init__(self, url: str, database: str = "dragnet", recordings_url: str | None = None):
         self.url, self.name = url, database
         self.hop_lock = asyncio.Lock()
+        self.audio = Blobs(recordings_url) if recordings_url else None  # None: recordings are switched off
 
     async def open(self) -> None:
         from azure.cosmos.aio import CosmosClient
@@ -112,10 +179,14 @@ class Cosmos:
         # The library leaves the bookmark on the client, where any other call would replace it. So the feed has one of its own.
         self.feed_client = CosmosClient(self.url, credential=self.who)
         self.feed = self.feed_client.get_database_client(self.name).get_container_client("items")
+        if self.audio:
+            await self.audio.open(self.who)
 
     async def close(self) -> None:
         await self.client.close()
         await self.feed_client.close()
+        if self.audio:
+            await self.audio.close()
         await self.who.close()
 
     async def _try(self, work):

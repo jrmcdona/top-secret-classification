@@ -20,14 +20,18 @@ import uvicorn
 from jsonschema import Draft202012Validator, FormatChecker
 
 from dragnet import exchange, people, store, worker
+from dragnet.agents import AGENTS
 from dragnet.app import create_app
 from dragnet.db import Memory
+from dragnet.llm import Fake, ModelFailed
 from dragnet.settings import Settings
+from sound import tone
 
 ROUTES = {"post-items": "POST /api/items", "get-item": "GET /api/items/{id}", "get-cases": "GET /api/cases", "get-case": "GET /api/cases/{id}",
           "get-events": "GET /api/events", "get-releases": "GET /api/releases", "post-release": "POST /api/releases/{id}",
           "post-subjects": "POST /api/subjects", "post-arrests": "POST /api/arrests", "delete-arrests": "DELETE /api/arrests",
-          "get-hops": "GET /api/hops", "post-reset": "POST /api/reset", "delete-data": "DELETE /api/data"}
+          "get-hops": "GET /api/hops", "post-reset": "POST /api/reset", "delete-data": "DELETE /api/data",
+          "post-recordings": "POST /api/recordings", "get-audio": "GET /api/items/{id}/audio"}
 TOKEN = "for-tests-only"
 PACKET = {"name": "NAME-7", "headline": "NAME-7 seen by SRC-9", "source": "SRC-9", "tearline": "NAME-7 may be in Tulsa", "level": "Sensitive", "origin": "fbi",
           "foreign": False, "danger": False, "usPerson": True, "originatorControl": False, "consent": False, "sourced": True, "needs": [], "needsName": []}
@@ -83,9 +87,26 @@ class Case:
         if "item" in s:
             self.last = await store.add_item(self.db, s["item"], s.get("source"))
             self.ids[f"item{sum(k.startswith('item') for k in self.ids) + 1}"] = self.last
-        elif "work" in s:
-            while await worker.work_one(self.db):
+        elif "recording" in s:
+            v = s["recording"]
+            self.last = await store.add_recording(self.db, tone(v.get("kind", "webm")), f"audio/{v.get('kind', 'webm')}", 2.0, v.get("kind", "webm"), v.get("about", {}))
+            self.ids[f"item{sum(k.startswith('item') for k in self.ids) + 1}"] = self.last
+        elif "send" in s:  # the same request again
+            r = await self.http.post("/api/recordings", headers=self.headers({}), **self.upload(s["send"]))
+            return None if r.status_code == s["status"] else f"sending again: wanted {s['status']}, got {r.status_code}"
+        elif "say" in s:  # what the speech model answers. null: it fails
+            heard = ModelFailed("down") if s["say"] is None else {"text": s["say"], "segments": s.get("segments")}
+            while await worker.work_one(self.db, "transcriber", AGENTS["transcriber"], Fake({"Heard": heard})):
                 pass
+        elif "kinds" in s:
+            got = [f"{h['from']} {h['to']} {h['kind']}" for h in self.docs("hops", "hop", "seq")]
+            return differs(s["kinds"], got, "kinds")
+        elif "files" in s:
+            return differs(s["files"], len(self.db.audio.files), "files")
+        elif "work" in s:
+            for name, step in (("hear", worker.hear), ("mark", worker.mark)):
+                while await worker.work_one(self.db, name, step):
+                    pass
         elif "share" in s:
             await exchange.share(self.db, self.last, None, {**PACKET, **s["share"]["packet"]}, s["share"]["to"])
             for r in self.docs("releases", "release", "createdAt"):
@@ -138,12 +159,20 @@ class Case:
         return None
 
     def headers(self, q: dict) -> dict:
-        h = dict(q.get("headers", {}))
+        h = {"x-forwarded-for": self.c["id"], **q.get("headers", {})}  # each eval is a sender of its own
         if q.get("auth"):
             h["authorization"] = f"Bearer {TOKEN if q['auth'] == 'officer' else 'not-the-token'}"
         return h
 
+    @staticmethod
+    def upload(u: dict) -> dict:
+        """What a page sends for a recording. `raw` replaces the sound, and `pad` makes the file larger."""
+        data = u["raw"].encode() if "raw" in u else tone(u.get("kind", "webm"), u.get("seconds", 2)) + b"\0" * u.get("pad", 0)
+        files = {} if u.get("no_file") else {u.get("as", "file"): ("recording", data[:u.get("cut")], u.get("type", "audio/webm;codecs=opus"))}
+        return {"data": u.get("fields", {}), "files": files}
+
     async def run(self) -> str | None:
+        self.db.audio.files.clear()
         for kind in self.db.docs.values():  # all but the counter: numbers are never used twice
             for id in [i for i in kind if i != "counter"]:
                 del kind[id]
@@ -153,7 +182,7 @@ class Case:
         q, e = self.c["request"], self.c["expect"]
         if "kinds" in e:
             return await self.listen(q, e, begin)
-        kw = {"content": json.dumps({"channel": "web", "text": "x" * q["big"]})} if "big" in q else {"json": json.loads(self.fill(json.dumps(q["body"])))} if "body" in q else {}
+        kw = self.upload(q["upload"]) if "upload" in q else {"content": json.dumps({"channel": "web", "text": "x" * q["big"]})} if "big" in q else {"json": json.loads(self.fill(json.dumps(q["body"])))} if "body" in q else {}
         r = await self.http.request(q["method"], self.fill(q["path"]), headers=self.headers(q), **kw)
         if r.status_code != e["status"]:
             return f"wanted {e['status']}, got {r.status_code} {r.text[:200]}"
@@ -168,6 +197,10 @@ class Case:
         for word in e.get("lacks", []):
             if word in r.text:
                 return f"the answer contains {word!r}"
+        if "sound" in e:
+            if r.content != tone(e["sound"]) or r.headers["content-type"] != f"audio/{e['sound']}" or "no-store" not in r.headers["cache-control"]:
+                return f"not the recording that was sent: {r.headers['content-type']}, {len(r.content)} bytes"
+            return None
         if e["status"] == 204:
             return "a 204 has no body" if r.content else None
         b = r.json()
