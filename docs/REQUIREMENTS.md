@@ -150,6 +150,7 @@ The FBI goes into a hotel room and takes one of the twenty.
 - The control center sees it first, as **flash traffic** from the field team's camera: team in position, entry, subject in custody.
 - The public finds out last, outside in the rain, as **breaking news**. A command center doesn't call it that. A newsroom does.
 - It happens only in the USA, because the FBI can't arrest anyone abroad.
+- The person who is led out is the person who was arrested: the same face, hair, and build as their portrait.
 - A person presses the button. No agent can start it.
 - No weapons and no violence are shown. The word "Fiction" stays on screen the whole time, so a screenshot can't pass for news.
 - The person is then marked "In custody" in the control center and on the wall of faces.

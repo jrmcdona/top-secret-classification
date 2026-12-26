@@ -17,3 +17,5 @@ About a minute for each face on two CPU cores.
 ```bash
 mkdir -p arrest && python scene.py 1440 28 corridor door walk   # width, samples, which shots
 ```
+
+The last shot is made once for each person, with their own head: `python scene.py 1280 18 1 2`, then `CROP=.26,.74,0,1 python scene.py 1280 18 3 4 5 …`, then `python arrest_grade.py arrest/`. It takes about a minute and a quarter each.

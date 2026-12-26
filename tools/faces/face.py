@@ -89,6 +89,77 @@ def surf(v,faces,n,rng):
     # smooth vertex normals
     vn=np.zeros_like(v);[np.add.at(vn,T[:,j],N) for j in range(3)];vn/=np.linalg.norm(vn,axis=1)[:,None]+1e-9
     w=np.c_[1-u.sum(1),u];q=sum(v[T[i,j]]*w[:,j:j+1] for j in range(3));m=sum(vn[T[i,j]]*w[:,j:j+1] for j in range(3));return q,m/np.linalg.norm(m,axis=1)[:,None]
+def head_only(p,CUT=1.95):
+    global WET;WET=.85;rng=np.random.default_rng(p['seed']);sc=bpy.context.scene;before=set(bpy.data.objects);mb=set(bpy.data.materials)
+    v=build(p,rng);body=F['body'];top=v[[i for f in body for i in f]][:,1].max()
+    le=v[sorted({i for f in F['helper-l-eye'] for i in f})];re=v[sorted({i for f in F['helper-r-eye'] for i in f})];ec=(le.mean(0)+re.mean(0))/2
+    mid=np.array([ec[0],0,0]);mo=v[tgt('mouth/mouth-scale-vert-incr')[0]];mo=mo[(abs(mo[:,0])<.25)];mouth=np.array([0,np.median(mo[:,1]),mo[:,2].max()])
+    ex=abs(le.mean(0)[0]);es=B(np.array([ex,ec[1],le[:,2].max()]))
+    head=[f for f in body if v[f[0]][1]>ec[1]-CUT]
+    mesh('body',v,head,skin(p['skin'],es,B(mouth),p.get('old',0),p.get('freckle',0)))
+    # eyes: iris painted by distance from the front of each eyeball
+    for n in 'lr':
+        e=le if n=='l' else re;m,t,b=nodes('eye');N=t.nodes.new;Lk=t.links.new;c0=e.mean(0);r0=(e[:,2].max()-c0[2]);fr=B(c0+np.array([p.get('gaze',0)*r0,0,r0]))
+        d=N('ShaderNodeVectorMath');d.operation='DISTANCE';Lk(N('ShaderNodeNewGeometry').outputs['Position'],d.inputs[0]);d.inputs[1].default_value=fr
+        r=N('ShaderNodeValToRGB');q=N('ShaderNodeMath');q.operation='DIVIDE';Lk(d.outputs['Value'],q.inputs[0]);q.inputs[1].default_value=r0;Lk(q.outputs[0],r.inputs[0]);i=np.array(p['iris'])*.45
+        cr=r.color_ramp;cr.elements[0].position=.19;cr.elements[0].color=(.002,.002,.002,1);cr.elements[1].position=.62;cr.elements[1].color=(.55,.46,.43,1)
+        for ps,cc in((.22,i*1.3),(.36,i),(.45,i*.25),(.50,np.array([.52,.44,.41]))): el=cr.elements.new(ps);el.color=(*cc,1)
+        Lk(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.06;b.inputs['Coat Weight'].default_value=1;mesh('eye'+n,v,F[f'helper-{n}-eye'],m,2)
+    # hair
+    ears=set(tgt('ears/l-ear-scale-incr')[0])|set(tgt('ears/r-ear-scale-incr')[0]);hf=[f for f in body if v[f[0]][1]>ec[1]-2 and len(f)==4];clean=[f for f in hf if not(set(f)&ears)]
+    sp,sn=surf(v,hf,90000,rng);kd=cKDTree(sp);hh=[f for f in clean if v[f].mean(0)[1]>ec[1]-1.2];Hz=v[[i for f in hh for i in f]][:,2];z1,z0=np.percentile(Hz,99.5),Hz.min();up=top-ec[1]
+    q,nr=surf(v,clean,260000,rng);t=(ec[2]+.25-q[:,2])/(ec[2]+.25-z0);y=(q[:,1]-ec[1])/up;ho=p.get('line',0)
+    wob=.03*np.sin(q[:,0]*9)+.02*np.sin(q[:,0]*23+1)
+    ln=np.interp(t,[0,.12,.26,.40,.47,.60,.72,1],[.66+ho,.62+ho*1.3,.36+ho*1.5,-.02,-.2,-.3,-.95,-1.1])+wob*np.interp(t,[0,.5,1],[1,1,.3])
+    dens=np.clip((y-ln)/.10,0,1);sc_=rng.random(len(q))<dens;Hc=hairmat(p['hair']);style=p['style'];length=p.get('len',.3)
+    def grow(r,n,L,k,comb,grav,off,curl=0,jit=.25,stiff=.6):
+        m=len(r);out=[r-n*.02];d=n*.8+comb(r,n)+rng.normal(0,jit,(m,3));d/=np.linalg.norm(d,axis=1)[:,None];x=r.copy();LL=L*(rng.uniform(.75,1.1,m) if np.isscalar(L) else 1);ph=rng.uniform(0,6.28,m);clump=np.sin(r@np.array([7.,3,5]))*3
+        for s in range(1,k):
+            d=d*stiff+comb(x,n)*(1-stiff)+np.array([0,-grav,0])*(s/k+.3)
+            d/=np.linalg.norm(d,axis=1)[:,None]+1e-9;x=x+d*(LL/k).reshape(-1,1)
+            if curl: x=x+curl*np.stack([np.sin(ph*.25+clump+s*1.6),np.cos(ph*.25+clump+s*1.6),np.sin(clump+s*1.3)],1)
+            ds,ix=kd.query(x);h=((x-sp[ix])*sn[ix]).sum(1);o_=off*(.4+.6*rng.random(m)) if s==1 else o_
+            low=(h<o_)&(ds<.5);x[low]+=sn[ix][low]*(o_-h)[low][:,None];out.append(x.copy())
+        return B(np.stack(out,1))
+    pick=lambda n:rng.permutation(np.where(sc_)[0])[:n]
+    if style!='bald':
+        side=p.get('part',1)*.22
+        if style=='buzz': i=pick(34000);strands('h',grow(q[i],nr[i],.05,3,lambda x,n:np.array([0,-.2,.3]),0,.0),.0042,Hc)
+        elif style=='short': i=pick(30000);strands('h',grow(q[i],nr[i],length,8,lambda x,n:np.stack([np.full(len(x),.28*np.sign(side)),0*x[:,0]-.1,np.where(x[:,1]>ec[1]+.55*up,.30,-.35)],1),.42,.035,jit=.32),.0046,Hc)
+        elif style=='slick': i=pick(34000);strands('h',grow(q[i],nr[i]*.4,length,9,lambda x,n:np.stack([x[:,0]*.15,0*x[:,0]-.05,-np.ones(len(x))],1),.25,.03,jit=.1),.0045,Hc)
+        elif style=='curly': i=pick(30000);strands('h',grow(q[i],nr[i],length,16,lambda x,n:n*.7,.12,.05,curl=.035,jit=.5),.0044,Hc)
+        elif style=='bun':
+            i=pick(36000);strands('h',grow(q[i],nr[i]*.2,1.5,14,lambda x,n:(np.array([0,top-.24,z0+.12])-x)*1.2,.0,.025,jit=.06),.0045,Hc)
+            u=rng.normal(size=(9000,3));u/=np.linalg.norm(u,axis=1)[:,None];ct=np.array([0,top-.34,z0+.02]);w=np.cross(u,rng.normal([0,0,3],.6,(9000,3)));w/=np.linalg.norm(w,axis=1)[:,None];a=np.linspace(0,1.6,9);strands('bn',B(np.stack([ct+.27*(u*np.cos(b)+w*np.sin(b)) for b in a],1)),.005,Hc)
+        elif style=='long':
+            i=pick(46000);strands('h',grow(q[i],nr[i]*.5,length,26,lambda x,n:np.stack([np.where(q[i][:,0]>side,1,-1)*np.where(x[:,1]>ec[1]+.25*up,0.62,.0),0*x[:,0]-.35,np.where(x[:,1]>ec[1],-.45,-.12)],1),.55,.09,jit=.12,stiff=.72,curl=p.get('wave',0)),.0048,Hc)
+    # brows, lashes, beard
+    ex0=v[le.shape and tgt('eyebrows/eyebrows-trans-up')[0]];
+    q2,n2=surf(v,[f for f in clean if v[f[0]][2]>ec[2]-.3],420000,rng);ax=abs(q2[:,0]);_i,_d=tgt('eyebrows/eyebrows-trans-up');_w=_d[:,1].clip(0);bh=(v[_i][:,1]*_w).sum()/_w.sum()-.165+p.get('browh',0);arc=bh+.07*np.sin(np.clip((ax-.13)/(ex*1.75-.13),0,1)*2.3)
+    bt=p.get('brow',1);wd=.025*bt*np.interp(ax,[.1,.2,ex*1.2,ex*1.8],[.7,1.1,.9,.25]);bm=(ax>.10)&(ax<ex*1.85)&(rng.random(len(ax))<np.exp(-((q2[:,1]-arc)/(wd*.85))**2)*np.interp(ax,[.1,.2,ex*1.3,ex*1.85],[.25,.8,1,.2]))&(q2[:,2]>ec[2]-.1);i=rng.permutation(np.where(bm)[0])[:int(330*bt)];bc=plain('b',tuple(np.array(p.get('browc',p['hair']))*.8+.012),.95)
+    if len(i): strands('b',grow(q2[i],n2[i]*.35,.085,5,lambda x,n:np.stack([np.sign(x[:,0]),.35-(abs(x[:,0])>ex*1.1)*.8,-.2+0*x[:,0]],1),.0,.004,jit=.3),.0017,bc)
+    for s in 'lr':
+        for a_ in '12':
+            fs=[f for k_ in [f'helper-{s}-eyelashes-{a_}'] for f in F[k_]];pts=v[sorted({i for f in fs for i in f})];
+            E_=pts-(le if s=='l' else re).mean(0);rr=np.linalg.norm(E_,axis=1);inn=pts[rr<np.median(rr)];
+            if len(inn)<3: continue
+            inn=inn[np.argsort(inn[:,0])];u=rng.random(46)*(len(inn)-1);j=u.astype(int);b0=inn[j]+(inn[j+1]-inn[j])*(u-j)[:,None];upy=1 if inn[:,1].mean()>ec[1] else -1;L_=.075 if upy>0 else .03
+            c0=(le if s=='l' else re).mean(0);dx=(b0-c0)*np.array([.8,0,0]);st=np.stack([b0+a*(dx*.5+np.array([0,upy*L_*(a*.9),L_*(1-.3*a)]))+rng.normal(0,.004*a+1e-6,b0.shape) for a in np.linspace(0,1,5)],1);strands('l',B(st),.0022,hairmat((.012,.01,.01),'l'))
+    bd=p.get('beard')
+    if bd:
+        yy=q2[:,1];lip=mouth[1];hw=.36;nb=lip+.24;jaw=(ax-.32)*.9
+        m=np.zeros(len(q2));cheek=lip+np.interp(ax,[0,.35,.6,.9],[-.13,.03,.24,.8]);low=yy<cheek;mus=(yy<nb)&(yy>lip+.075)&(ax<hw+.05)&(q2[:,2]>mouth[2]-.35)
+        soul=(yy<lip-.12);m=np.where(low&(soul|(ax>hw)),1.,0);m=np.where(mus,1.,m);m*=np.clip((cheek-yy)/.09,0,1)*(~mus)+mus;m*=np.clip((yy-(lip-1.05))/.25,0,1)
+        if bd=='mustache': m=mus*1.
+        q3,n3=q2[m>rng.random(len(m))],n2[m>2] if False else None;i=np.where(m>rng.random(len(m)))[0];n_,L_,r_=dict(stubble=(15000,.035,.0033),full=(24000,.24,.0040),short=(24000,.13,.0040),mustache=(5000,.17,.0045))[bd];i=rng.permutation(i)[:n_]
+        strands('bd',grow(q2[i],n2[i]*.6,L_,3 if bd=='stubble' else 9,lambda x,n:np.stack([np.sign(x[:,0])*np.where(x[:,1]>lip+.05,.7,.05),0*x[:,0]-1,.15+0*x[:,0]],1),.2,.02,jit=.3,curl=.012 if bd=='full' else 0),r_,hairmat(p.get('beardc',p['hair']),'bd'))
+    for m in set(bpy.data.materials)-mb:
+        if not m.node_tree: continue
+        for n in list(m.node_tree.nodes):
+            if n.type=='NEW_GEOMETRY':
+                tc=m.node_tree.nodes.new('ShaderNodeTexCoord')
+                for l in list(n.outputs['Position'].links): m.node_tree.links.new(tc.outputs['Object'],l.to_socket)
+    return v,[o for o in bpy.data.objects if o not in before]
 def render(p,out,W=480,H=600,spp=56,hero=False):
     global WET;WET=.32 if hero else .85;rng=np.random.default_rng(p['seed']);bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene
     v=build(p,rng);body=F['body'];top=v[[i for f in body for i in f]][:,1].max()

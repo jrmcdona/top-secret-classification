@@ -34,3 +34,37 @@ Not built yet. The control center already does this with Claude when it runs on 
 
 - New recipients: `host`, `interpol`, `ally`. New fields on a lead: `abroad`, `releasable`.
 - New golden answers: `golden/sharing-world.jsonl`. The older files are unchanged, so earlier ports of the rules still match them.
+
+## Proposed: new people, and who has been arrested
+
+Not built yet. A new signal can describe someone who isn't one of the twenty. That person joins the board, gets a face, and stays there after a restart.
+
+| Call | Does | Answers |
+|---|---|---|
+| `GET /api/cases` | The twenty, then everyone added since. The site asks here first, and uses `frontend/people.js` only when the back end is down | As now, with `state` and `images` added |
+| `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }`. Needs a signed-in person | `201` with the new case. `images.status` is `drawing` |
+| `POST /api/arrests` | `{ "caseId": "DN-541" }`. Needs a signed-in person. No agent may call it | `201`, or `409` if already in custody |
+| `DELETE /api/arrests` | Sets everyone loose, for the next demo. Needs a signed-in person | `204` |
+
+```json
+{ "look": { "sex": "f", "age": 40, "build": "thin", "skin": "olive", "hair": "red", "style": "long", "beard": null, "eyes": "Green" },
+  "state": "at large",
+  "images": { "status": "ready", "face": "https://…/21/face.jpg", "arrest": "https://…/21/arrest.jpg" } }
+```
+
+**Rules**
+- **A new person is only ever called "Subject 21", 22, and so on.** A name from the signal is kept in the item and never shown, spoken, or put in a broadcast. Otherwise anyone could type a real person's name and get a convincing video of their arrest.
+- **No photo may be uploaded or copied.** Faces come only from the options in `look`.
+- What the signal doesn't say is left `null`, and the drawing job picks something. The page marks those as unknown.
+- `sex`, `skin` and the rest describe an invented character for drawing. They are never used to decide who is dangerous, who matches, or who is told.
+
+**Where it is kept**
+
+| What | Where |
+|---|---|
+| People and their `look` | Cosmos DB, container `cases`, partition key `/caseId`. The same place as the twenty, with `"kind": "subject"` |
+| Arrests: who, when, by whom | Cosmos DB, container `decisions`, partition key `/caseId`. Only ever added to, so setting everyone loose adds a record too |
+| Images | Azure Blob Storage, at `subjects/<number>/`. The record holds only the path |
+
+**Drawing a face** runs as a separate job, never inside the API. `tools/faces/` makes the portrait in about a minute and the arrest shot in about two, on two CPU cores. Until then the page shows a silhouette. If it fails, the silhouette stays, and the case works without a face. Limit it to a few a day, because each one uses paid compute.
+
