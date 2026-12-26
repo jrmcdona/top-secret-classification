@@ -126,7 +126,9 @@ Only the browser's story mode uses these today. The back end doesn't know them y
 
 ## Voice
 
-Built and tested, but **switched off in Azure** until the project's owner approves the cost. Until then `POST /api/recordings` answers `503` there. It works on `localhost`, where a stand-in always hears the same two sentences.
+Built, and switched on in Azure. The transcriber is switched off between demos like the other agents, so a recording sent then stays at `transcribing`. On `localhost` a stand-in always hears the same two sentences.
+
+The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. So send `caseHint` when the page knows who it is about.
 
 `POST /api/recordings` as `multipart/form-data`. Let the browser set the `Content-Type` of the request.
 
