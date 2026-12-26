@@ -2,7 +2,7 @@
 
 How Dragnet turns a flood of emails, documents, web leads, and calls into a few decisions for a person. The scenarios (S1 to S11) and requirements (F1 to F14) are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and five agents (transcriber, intake, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center can run on it, or play its own story. The other agents and the readers are a design and haven't been built.
+**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and six agents (transcriber, classify, intake, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center can run on it, or play its own story. The other agents and the readers are a design and haven't been built.
 
 - [The whole system](#the-whole-system)
 - [Life of one item](#life-of-one-item)

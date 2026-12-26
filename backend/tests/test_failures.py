@@ -50,10 +50,10 @@ def through(answers=None, item=TIP):
 
 
 # ---- The agents, one after another ----
-def test_a_tip_goes_through_all_four_agents():
+def test_a_tip_goes_through_every_agent():
     db, llm, item = through()
-    assert list(item["steps"]) == ["intake", "case", "skeptic", "liaison"]
-    assert [n for n, _ in llm.asked] == ["Intake", "Finding", "Objections", "Plan"]
+    assert list(item["steps"]) == ["classify", "intake", "case", "skeptic", "liaison"]
+    assert [n for n, _ in llm.asked] == ["Marking", "Intake", "Finding", "Objections", "Plan"]
     assert not list(ENVELOPE.iter_errors(item))
     assert item["caseId"] == "DN-401" and item["status"] == "done"
     assert [(h["from"], h["to"]) for h in hops(db)][-5:] == [("intake", "case"), ("case", "skeptic"), ("skeptic", "liaison"), ("liaison", "exchange"), ("exchange", "marshals")]
@@ -128,7 +128,7 @@ def test_the_daily_limit(monkeypatch):
         for n in range(4):
             await store.add_item(db, {"channel": "web", "text": f"A quiet man at table {n}."})
         await everyone(db, llm)
-        assert len(llm.asked) == 2 and kinds(db).count("hold") == 2
+        assert len(llm.asked) == 4 and kinds(db).count("hold") == 2
     asyncio.run(go())
 
 
@@ -138,6 +138,7 @@ def test_an_agent_killed_in_the_middle_is_replaced(monkeypatch):
         db, llm = Memory(), Fake({"Intake": READ})
         i = await store.add_item(db, TIP)
         await drain(db)
+        await drain(db, "classify", Fake())
 
         async def killed(*_):  # no goodbye: the claim stays behind
             raise Unavailable
@@ -157,6 +158,7 @@ def test_an_agent_told_to_stop_gives_its_item_back():
         db = Memory()
         await store.add_item(db, TIP)
         await drain(db)
+        await drain(db, "classify", Fake())
 
         async def stopped(*_):
             raise asyncio.CancelledError
@@ -189,6 +191,7 @@ def test_a_slow_agent_cannot_overwrite_the_one_that_replaced_it(monkeypatch):
         db = Memory()
         i = await store.add_item(db, TIP)
         await drain(db)
+        await drain(db, "classify", Fake())
 
         async def slow(db, item, llm):
             later = time.time() + worker.CLAIM_SECONDS + 1
@@ -227,7 +230,7 @@ def test_ten_workers_share_the_work(monkeypatch):
             await store.add_item(db, {**TIP, "text": f"{TIP['text']} Table {n}."})
         for name in ("mark", *AGENTS):
             await asyncio.gather(*(drain(db, name, llm) for _ in range(10)))
-        assert Counter(n for n, _ in llm.asked) == {"Intake": 60, "Finding": 60, "Objections": 60, "Plan": 60}
+        assert Counter(n for n, _ in llm.asked) == {"Marking": 60, "Intake": 60, "Finding": 60, "Objections": 60, "Plan": 60}
         assert [h["seq"] for h in hops(db)] == list(range(1, len(hops(db)) + 1))
         assert all(d["status"] == "done" for d in db.docs["items"].values())
     asyncio.run(go())

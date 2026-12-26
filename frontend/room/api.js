@@ -5,18 +5,25 @@ export const on = /^https:\/\//.test(BASE) || LOCAL.test(BASE);
 let pass = null;   // the officer's passcode. In memory only, so a reload forgets it
 export const signedIn = () => !!pass, signOut = () => { pass = null; };
 export class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } }
-const SAYS = { 0: "The back end didn’t answer", 401: "Sign in first", 404: "It isn’t there", 409: "That was already done", 413: "It is too long to send", 422: "The back end didn’t accept it", 429: "Too many at once. Try again in a minute", 503: "The database can’t be reached. Try again" };
+const SAYS = { 0: "The back end didn’t answer", 401: "Sign in first", 404: "It isn’t there", 409: "That was already done", 413: "It is too long to send", 415: "The server can’t read that recording", 422: "The back end didn’t accept it", 429: "Too many at once. Try again in a minute", 503: "The database can’t be reached. Try again" };
 
-async function call(path, { method = "GET", body, officer = false, ms = 12000 } = {}) {
+async function call(path, { method = "GET", body, form, blob = false, officer = false, ms = 12000 } = {}) {
   const headers = {}; if (body) headers["content-type"] = "application/json"; const used = pass; if (officer) { if (!used) throw new ApiError(401, SAYS[401]); headers.authorization = `Bearer ${used}`; }
-  let r; try { r = await fetch(BASE + path, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(ms), credentials: "omit" }); } catch { throw new ApiError(0, SAYS[0]); }
+  let r; try { r = await fetch(BASE + path, { method, headers, body: form ?? (body && JSON.stringify(body)), signal: AbortSignal.timeout(ms), credentials: "omit" }); } catch { throw new ApiError(0, SAYS[0]); }
   if (r.status === 401 && pass === used) pass = null;
-  if (!r.ok) throw new ApiError(r.status, SAYS[r.status] ?? "The back end had a problem"); return r.status === 204 ? null : r.json();
+  if (!r.ok) throw new ApiError(r.status, SAYS[r.status] ?? "The back end had a problem"); return r.status === 204 ? null : blob ? r.blob() : r.json();
 }
 const id = encodeURIComponent;
 export const awake = (ms = 30000) => call("/healthz", { ms }).then(() => true, () => false);   // it may be asleep, and take a while
 export const addItem = (item) => call("/api/items", { method: "POST", body: item, ms: 30000 }).then((r) => r.id);
 export const getItem = (i) => call(`/api/items/${id(i)}`, { officer: true });
+/** A voice: the sound itself, and the words the browser heard, if any. The server makes its own transcript */
+export function addRecording({ audio, draft, caseHint, contact }) {
+  const form = new FormData(), type = audio.type || "audio/webm"; form.append("file", audio, `tip.${type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm"}`);
+  for (const [k, v] of Object.entries({ draft: draft?.slice(0, 600), caseHint, contact })) if (v) form.append(k, v); return call("/api/recordings", { method: "POST", form, ms: 60000 }).then((r) => r.id);
+}
+export const getAudio = (i) => call(`/api/items/${id(i)}/audio`, { officer: true, blob: true, ms: 60000 });
+export const getCase = (code) => call(`/api/cases/${id(code)}`);
 export const cases = () => call("/api/cases", { ms: 30000 });
 export const releases = () => call("/api/releases", { officer: true });
 export const decide = (r, approve) => call(`/api/releases/${id(r)}`, { method: "POST", body: { approve }, officer: true });

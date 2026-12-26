@@ -140,7 +140,38 @@ One message crossing the network. The operations room already plays these, from 
 
 - `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local transcriber intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack reset`
+- The router sends a `read` to whoever gets the item next: `classify`, then `intake`. Or `officer`, or `fbi` when no agent needs to read it
 - `says` never contains secret text, or anything a model wrote. The operations room is not cleared for everything.
+
+## The mark, and the agent that checks it
+
+1. The rules mark the item, route it, and raise danger. That is plain code in the API, and works with every agent off.
+2. The classification agent, `classify`, reads the text and says which level it would give, with the exact words that say so. It isn't told what the rules chose. For a recording it reads the transcript, never the draft.
+3. Code decides. The mark goes up only if the agent's level is higher **and** at least one of its quotes is really in the text. It never goes down.
+4. Then intake, case, skeptic, and liaison. If the agent gives no answer, the rules' mark stands, an officer is told, and the item still goes on to intake, because a failed mark check must not stop the danger check.
+
+Items that go to `quarantine` or `rules`, or are over the day's limit, go to no agent, so not to this one either.
+
+**Hops**, after the rules' `store` and `mark`. The words before the first full stop are the level.
+
+| `from` → `to` | `kind` | `says` |
+|---|---|---|
+| `router` → `classify` | `read` | `Routed to fast. Classification checks the mark` |
+| `classify` → `router` | `mark` | `Secret. Raised by the agent`, `Sensitive. The agent agrees`, or `Sensitive. The rules' mark stands` |
+| `classify` → `officer` | `hold` | Only if it gave no answer: `Nobody checked the mark. The rules' mark stands` |
+| `router` → `intake` | `read` | `Intake reads it` |
+
+**In `steps.classify`:**
+
+```json
+{ "at": "2026-12-26T19:20:00.000Z", "model": "fast-oss", "level": "Top Secret", "ruled": "Unclassified", "raised": true, "dropped": 0,
+  "reasons": [ { "why": "It shows that there is a source inside the crew", "quote": "Our man inside the crew" } ] }
+```
+
+- `level` is what the agent said, and `ruled` what the rules said. The mark itself is in `mark`, and is never lower than `ruled`.
+- `dropped` counts reasons whose quote isn't in the text. They are not kept.
+- Without an answer: `{ "at", "model": null, "error", "ruled", "raised": false }`.
+- After a raise, `mark.why` is always `["The classification agent found more to protect"]`. The agent's own words are only in `steps`, which needs a signed-in person.
 
 ## Cases abroad
 
@@ -177,7 +208,7 @@ The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. T
 1. The sound goes to a private container in Blob Storage, and only its path into the record. No answer ever shows that path.
 2. The draft is checked for danger at once, so that a life at risk doesn't wait. It can raise an alarm and nothing else, and an alarm is never taken back.
 3. The transcriber turns the sound into words. It isn't given the draft, so nobody can put words into a transcript.
-4. The rules read the transcript. Then intake, case, skeptic, and liaison, as for any tip.
+4. The rules read the transcript. Then classify, intake, case, skeptic, and liaison, as for any tip.
 
 **In `GET /api/items/{id}`** a recording has four more fields than other items, and `text` holds the transcript once there is one:
 

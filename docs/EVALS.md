@@ -56,7 +56,14 @@ node evals/sharing.mjs
 
 Read these with care. The sharing and Sentinel tests were written alongside the code, so they prove that it follows its own rules, not that the rules are wise. An attacker won't use the six kinds we listed.
 
-Classification fails the same way danger detection does. "Our man inside the crew says they move on Sunday" gives away a source without using the word. That needs a model beside the rules.
+Classification fails the same way danger detection does. "Our man inside the crew says they move on Sunday" gives away a source without using the word. So a classification agent now reads each item after the rules. Code raises the mark only for words that are really in the item, and never lowers it. To compare the two:
+
+```bash
+python evals/marks.py --rules                 # free
+AI_ENDPOINT=https://… python evals/marks.py   # calls real models, and costs a little
+```
+
+The agent has not been scored yet. The 27 items have no split and were seen by whoever wrote its prompt, so a good score will be flattering.
 
 ## Cases abroad
 

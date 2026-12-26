@@ -1,4 +1,4 @@
-"""The five agents. Each runs in a container of its own: python -m dragnet intake
+"""The six agents. Each runs in a container of its own: python -m dragnet intake
 
 A model suggests here, and code decides: which case it is, whether a quote is real, what happens next, and who is told.
 What a model wrote is kept in the item's `steps`, for a signed-in person. It is never put in a hop.
@@ -11,14 +11,25 @@ from . import exchange
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import spelled_right
+from .rules.classify import LEVELS
 from .rules.policy import AGENCIES
 from .rules.router import full_text, is_danger
-from .store import FIRST, active, add_hops, case_of, cases, content_hash, known_case
-from .worker import Result, Step, needs_listener
+from .store import FIRST, active, add_hops, case_of, cases, change_item, content_hash, known_case, now_iso
+from .worker import Result, Step, needs_listener, unchecked
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 SURE_ENOUGH = 0.5
 MAX_TEXT = 12_000  # longer than this goes to a person, and is never cut without saying so
+
+
+class Reason(BaseModel):
+    why: Line
+    quote: Line = Field(description="The exact words in the item that say so")
+
+
+class Marking(BaseModel):
+    level: Literal[tuple(LEVELS)]
+    reasons: Annotated[list[Reason], Field(max_length=5)]
 
 
 class Fact(BaseModel):
@@ -84,6 +95,47 @@ async def transcriber(db, item: dict, llm) -> Result:
         changes["rank"] = item["arrival"] - FIRST
     return Result([("transcriber", "router", "result", f"Transcript ready. Lines: {len(segments)}. Voices: {len({s['speaker'] for s in segments})}")], "mark",
                   record={"model": model}, changes=changes)
+
+
+MEANS = {
+    "Unclassified": "Nothing in it needs protecting",
+    "Sensitive": "It is about a person in an open case, or police work that isn't public",
+    "Secret": "If it got out, someone could be hurt or an operation spoiled: a person under protection, a hostage, foreign bank records, a report from overseas",
+    "Top Secret": "It shows that there is a hidden source, or how we know: an informant, someone undercover, an intercept",
+}
+
+
+async def classify(db, item: dict, llm) -> Result:
+    """Judges how secret the item is. Code decides: the mark can go up because of real words in the item, and never down."""
+    ruled, text = item["mark"]["level"], full_text(item["subject"], item["text"])  # of a recording, the transcript. Never the draft
+    record = item["steps"].get("classify")
+    if not record:
+        try:
+            if len(text) > MAX_TEXT:
+                raise ModelFailed("too long for the agents")
+            a, model = await llm.ask(
+                FAST, "You decide how secret one item for a manhunt network is. Choose the highest level that fits, and give the exact words that say so. "
+                "Judge what the words give away, also when they don't say it outright. Marking too low is the serious mistake. But an ordinary message needs no protection.",
+                {"channel": item["channel"], "from": item["from"], "subject": item["subject"], "text": item["text"], "levels": MEANS}, Marking)
+            here = _words(text)
+            reasons = [r.model_dump() for r in a.reasons if _words(r.quote) in here]
+            record = {"model": model, "level": a.level, "reasons": reasons, "dropped": len(a.reasons) - len(reasons), "ruled": ruled,
+                      "raised": bool(reasons) and LEVELS.index(a.level) > LEVELS.index(ruled)}
+        except ModelFailed as e:
+            record = unchecked(item, str(e)).record
+
+        # Kept before anything is said. If this worker dies now, the next one says the same, and doesn't ask the model for another opinion.
+        def keep(d: dict) -> None:
+            nonlocal record
+            record = d["steps"].setdefault("classify", {"at": now_iso(), **record})
+        await change_item(db, item["id"], keep)
+    if "error" in record:
+        return unchecked(item, record["error"])
+    changes, final = {}, record["level"] if record["raised"] else ruled
+    if record["raised"]:
+        changes["mark"] = {"level": final, "why": ["The classification agent found more to protect"], "confirm": LEVELS.index(final) >= 2, "confirmedBy": None}
+    says = "Raised by the agent" if record["raised"] else "The agent agrees" if record["level"] == ruled else "The rules' mark stands"
+    return Result([("classify", "router", "mark", f"{final}. {says}"), ("router", "intake", "read", "Intake reads it")], "intake", record=record, changes=changes)
 
 
 async def intake(db, item: dict, llm) -> Result:
@@ -166,4 +218,4 @@ async def liaison(db, item: dict, llm) -> Result:
     return Result([], None, "waiting" if held else None if asked else "done", record)
 
 
-AGENTS: dict[str, Step] = {"transcriber": transcriber, "intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison}
+AGENTS: dict[str, Step] = {"transcriber": transcriber, "classify": classify, "intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison}

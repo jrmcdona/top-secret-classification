@@ -51,7 +51,7 @@ def test_a_hidden_name_is_hidden_however_the_model_spells_it():
         llm = Fake({"Intake": {"danger": False, "caseCode": "DN-401", "facts": [{"what": "x", "quote": "white Ford"}]},
                     "Plan": {"needs": ["cia", "state"], "headline": "Ray Coulter drives a white Ford.", "tearline": "Look for Ray Coulter."}})
         await store.add_item(db, {"channel": "web", "text": "Ray Coulter has a white Ford.", "caseHint": "DN-401"})
-        for name in ("mark", "intake", "case", "skeptic", "liaison"):
+        for name in ("mark", "classify", "intake", "case", "skeptic", "liaison"):
             while await worker.work_one(db, name, AGENTS.get(name, worker.mark), llm):
                 pass
         sent = [r["text"] for r in db.docs["releases"].values()]

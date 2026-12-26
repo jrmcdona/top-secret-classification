@@ -125,7 +125,7 @@ class Fake:
     """Always gives the same answers, for tests and for a machine without Azure. An answer may be an exception."""
 
     def __init__(self, answers: dict | None = None):
-        self.answers = {"Intake": {"danger": False, "caseCode": None, "facts": []}, "Finding": {"recommendation": "act", "action": "Send a car.", "confidence": 0.8, "reasons": ["The truck fits."]},
+        self.answers = {"Marking": {"level": "Sensitive", "reasons": []}, "Intake": {"danger": False, "caseCode": None, "facts": []}, "Finding": {"recommendation": "act", "action": "Send a car.", "confidence": 0.8, "reasons": ["The truck fits."]},
                         "Objections": {"agrees": True, "objections": []},
                         "Plan": {"needs": ["marshals"], "headline": "He may be at the motel.", "tearline": "He may be nearby."},
                         "Heard": {"text": "I saw Ray Colter at the truck stop. He is in a white pickup.", "segments": [

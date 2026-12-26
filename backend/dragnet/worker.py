@@ -78,12 +78,21 @@ async def mark(db, item: dict, llm=None) -> Result:
     if warned:  # an alarm is never taken back
         routed = {**routed, "alert": True, "why": [DRAFT, *routed["why"]]}
     person = routed["endpoint"] == "quarantine"
-    hops.append(("router", "officer" if person else "fbi", "read", f"Routed to {routed['endpoint']}"))
-    following = None if person or routed["endpoint"] == "rules" else "intake"
+    following = None if person or routed["endpoint"] == "rules" else "classify"
     if following and not await within_budget(db, DAILY_ITEMS):
         following = None
+        person = True
         hops.append(("router", "officer", "hold", "Today's limit for the agents is reached. A person has to read it"))
+    # To whoever really gets it next: a person, the first agent, or nobody but the FBI's files.
+    hops.append(("router", "officer" if person else following or "fbi", "read", f"Routed to {routed['endpoint']}{'. Classification checks the mark' if following else ''}"))
     return Result(hops, following, "routed", changes={"mark": {**level, "confirmedBy": None}, "route": routed} | ({"held": False} if voice else {}))
+
+
+def unchecked(item: dict, error: str) -> Result:
+    """Nobody checked the mark. It stands, and the item goes on: a failed mark check must never stop the danger check."""
+    ruled = item["mark"]["level"]
+    return Result([("classify", "router", "mark", f"{ruled}. The rules' mark stands"), ("classify", "officer", "hold", "Nobody checked the mark. The rules' mark stands"),
+                   ("router", "intake", "read", "Intake reads it")], "intake", record={"model": None, "error": error, "ruled": ruled, "raised": False})
 
 
 def needs_listener(record: dict | None = None) -> Result:
@@ -136,7 +145,7 @@ async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
             await change_item(db, item_id, let_go)
             return
         # Set it aside for a person, so that one bad item can't block the rest.
-        r = needs_listener() if item.get("held") else Result([("router", "officer", "alert", "An item could not be processed. A person has to read it")], status="failed")
+        r = needs_listener() if item.get("held") else unchecked(item, "it failed too often") if name == "classify" else Result([("router", "officer", "alert", "An item could not be processed. A person has to read it")], status="failed")
         await add_hops(db, item_id, item["caseId"], f"{name}:failed", r.hops)
 
     def save(d: dict):
