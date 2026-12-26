@@ -18,7 +18,7 @@ from .db import Conflict, Unavailable
 from . import tracing
 from .rules.classify import classify
 from .rules.router import full_text, route
-from .store import NAMES, add_hops, change_item, new_id, now_iso, within_budget
+from .store import NAMES, _since, add_hops, change_item, new_id, now_iso, within_budget
 
 log = logging.getLogger("dragnet.worker")
 CLAIM_SECONDS = 100  # longer than every try of every model in llm.py together
@@ -41,7 +41,7 @@ Step = Callable[..., Awaitable[Result]]
 
 async def mark(db, item: dict, llm=None) -> Result:
     """The first step. Plain code, inside the API: it works when every model is down."""
-    seen = bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"]))
+    seen = bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"], since=(await _since(db))["tick"]))
     text = full_text(item["subject"], item["text"])
     level, routed = classify(text, NAMES, item["from"]), route(item, seen=seen)
     hops = [("classify", "vault", "store", "Sealed copy stored"), ("classify", "router", "mark", f"{level['level']}. {level['why'][0]}")]

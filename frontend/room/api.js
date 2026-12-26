@@ -22,13 +22,16 @@ export const releases = () => call("/api/releases", { officer: true });
 export const decide = (r, approve) => call(`/api/releases/${id(r)}`, { method: "POST", body: { approve }, officer: true });
 export const openSubject = (itemId, look) => call("/api/subjects", { method: "POST", body: { itemId, look }, officer: true });
 export const arrest = (caseId) => call("/api/arrests", { method: "POST", body: { caseId }, officer: true });
-export const freeAll = () => call("/api/arrests", { method: "DELETE", officer: true });
+/** What has happened since the last reset, and the number to go on from */
+export const history = () => call("/api/hops", { ms: 30000 });
+/** Makes everything so far inactive. Nothing is deleted. The route that does delete is left out of the pages on purpose */
+export const reset = () => call("/api/reset", { method: "POST", officer: true, ms: 60000 });
 /** Tries the passcode on a call that needs it. Keeps it only if it works. */
 export async function signIn(typed) { pass = typed.trim(); try { return await releases(); } catch (e) { pass = null; throw e.status === 401 ? new ApiError(401, "That isn’t the passcode") : e; } }
 
 /** Live hops. Goes on where it was after a break, so none is missed. A fetch, because EventSource gives up for good after an error. */
-export function events(hop, state) {
-  let last = null, stop = null, over = false;
+export function events(hop, state, from = null) {
+  let last = from, stop = null, over = false;
   (async () => {
     while (!over) {
       stop = new AbortController(); let quiet = 0; const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), 40000); };   // the server says something every 15 seconds

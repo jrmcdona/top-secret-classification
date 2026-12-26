@@ -30,10 +30,21 @@ class Query(NamedTuple):
 # Each query twice: for Cosmos DB, and for memory. Keep the two the same.
 QUERIES = {
     "due": Query("items", "c.next = @step and c.claimUntil < @now", "rank", lambda d, p: d.get("next") == p["step"] and d["claimUntil"] < p["now"]),
-    "same": Query("items", "c.contentHash = @hash and c.arrival < @arrival", "arrival", lambda d, p: d["contentHash"] == p["hash"] and d["arrival"] < p["arrival"]),
+    "same": Query("items", "c.contentHash = @hash and c.arrival < @arrival and c.arrival > @since", "arrival",
+                  lambda d, p: d["contentHash"] == p["hash"] and p["since"] < d["arrival"] < p["arrival"]),
+    "unfinished": Query("items", "c.next != null and c.arrival <= @tick", "arrival", lambda d, p: d.get("next") is not None and d["arrival"] <= p["tick"]),
     "hops": Query("hops", "c.type = 'hop' and c.seq > @seq", "seq", lambda d, p: d["type"] == "hop" and d["seq"] > p["seq"]),
     "subjects": Query("hops", "c.type = 'subject'", "number", lambda d, p: d["type"] == "subject"),
     "waiting": Query("releases", "c.type = 'release' and c.status = 'waiting'", "rank", lambda d, p: d["type"] == "release" and d["status"] == "waiting"),
+}
+
+
+# What a wipe deletes. The counter stays, so that no message number is used twice, and so does today's count of what the models were asked.
+WIPE = {
+    "items": Query("items", "c.arrival <= @tick", "id", lambda d, p: d["arrival"] <= p["tick"]),
+    "releases": Query("releases", "not is_defined(c.createdAt) or c.createdAt <= @at", "id", lambda d, p: d.get("createdAt", "") <= p["at"]),
+    "messages": Query("hops", "c.type = 'hop' and c.seq <= @seq", "id", lambda d, p: d["type"] == "hop" and d["seq"] <= p["seq"]),
+    "people": Query("hops", "c.stream = 'people'", "id", lambda d, p: d["stream"] == "people"),
 }
 
 
@@ -70,6 +81,14 @@ class Memory:
         q = QUERIES[name]
         rows = [d for d in self.docs[q.kind].values() if q.test(d, params) and (partition is None or d[CONTAINERS[q.kind]] == partition)]
         return copy.deepcopy(sorted(rows, key=lambda d: d[q.order])[:limit])
+
+    async def wipe(self, name: str, **params: Any) -> int:
+        """Deletes for good. Only store.wipe calls it."""
+        q = WIPE[name]
+        gone = [i for i, d in self.docs[q.kind].items() if q.test(d, params)]
+        for i in gone:
+            del self.docs[q.kind][i]
+        return len(gone)
 
     async def changed(self, bookmark: str | None) -> tuple[bool, str]:
         """Has any item changed since the bookmark?"""
@@ -134,6 +153,22 @@ class Cosmos:
                                                  parameters=[{"name": f"@{k}", "value": v} for k, v in params.items()], **where)
             return [d async for d in found]
         return await self._try(rows()) or []
+
+    async def wipe(self, name: str, **params: Any) -> int:
+        """Deletes for good, ten at a time. If it stops halfway, calling it again does the rest."""
+        q, key, gate = WIPE[name], None, asyncio.Semaphore(10)
+        key = CONTAINERS[q.kind]
+        names = [{"name": f"@{k}", "value": v} for k, v in params.items() if f"@{k}" in q.where]
+
+        async def rows():
+            return [d async for d in self.box[q.kind].query_items(f"select c.id, c.{key} from c where {q.where}", parameters=names)]
+
+        async def one(d: dict):
+            async with gate:
+                await self._try(self.box[q.kind].delete_item(d["id"], partition_key=d[key]))  # already gone is fine
+        found = await self._try(rows()) or []
+        await asyncio.gather(*(one(d) for d in found))
+        return len(found)
 
     async def changed(self, bookmark: str | None) -> tuple[bool, str | None]:
         """Reads the change feed of the items. The first call only marks the place."""

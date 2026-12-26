@@ -64,6 +64,12 @@ class NewArrest(BaseModel):
     caseId: Annotated[str, StringConstraints(pattern=r"^DN-[0-9]{3,6}$")]
 
 
+class Wipe(BaseModel):
+    """Typed out in full, so that nobody wipes the database by mistake."""
+    model_config = ConfigDict(extra="forbid")
+    confirm: Literal["delete everything"]
+
+
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     approve: StrictBool

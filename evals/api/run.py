@@ -26,7 +26,8 @@ from dragnet.settings import Settings
 
 ROUTES = {"post-items": "POST /api/items", "get-item": "GET /api/items/{id}", "get-cases": "GET /api/cases", "get-case": "GET /api/cases/{id}",
           "get-events": "GET /api/events", "get-releases": "GET /api/releases", "post-release": "POST /api/releases/{id}",
-          "post-subjects": "POST /api/subjects", "post-arrests": "POST /api/arrests", "delete-arrests": "DELETE /api/arrests"}
+          "post-subjects": "POST /api/subjects", "post-arrests": "POST /api/arrests", "delete-arrests": "DELETE /api/arrests",
+          "get-hops": "GET /api/hops", "post-reset": "POST /api/reset", "delete-data": "DELETE /api/data"}
 TOKEN = "for-tests-only"
 PACKET = {"name": "NAME-7", "headline": "NAME-7 seen by SRC-9", "source": "SRC-9", "tearline": "NAME-7 may be in Tulsa", "level": "Sensitive", "origin": "fbi",
           "foreign": False, "danger": False, "usPerson": True, "originatorControl": False, "consent": False, "sourced": True, "needs": [], "needsName": []}
@@ -98,6 +99,20 @@ class Case:
             assert isinstance(await people.arrest(self.db, s["arrest"], "release officer"), dict)
         elif "free" in s:
             await people.free_everyone(self.db, "release officer")
+        elif "reset" in s:
+            await store.reset(self.db)
+            await people.reset(self.db, "release officer")
+        elif "wipe" in s:
+            await store.wipe(self.db)
+        elif "answers" in s:  # a path, and the status it should have
+            r = await self.http.get(self.fill(s["answers"]), headers={"authorization": f"Bearer {TOKEN}"})
+            return None if r.status_code == s["status"] else f"{s['answers']}: wanted {s['status']}, got {r.status_code}"
+        elif "history" in s:
+            got = [h["kind"] for h in (await self.http.get("/api/hops")).json()["hops"]]
+            return differs(s["history"], got, "history")
+        elif "kept" in s:
+            got = {t: sum(d.get("type", "item") == t for box in self.db.docs.values() for d in box.values()) for t in s["kept"]}
+            return differs(s["kept"], got, "kept")
         elif "records" in s:
             got = [d["caseId"] if d["type"] == "arrest" else d["caseIds"] for d in self.db.docs["hops"].values() if d["type"] in ("arrest", "freed")]
             return differs(s["records"], got, "records")
@@ -170,6 +185,13 @@ class Case:
             return "wrong trail"
         if e.get("schema") and (bad := [x.message for x in ENVELOPE.iter_errors(b)]):
             return f"breaks the envelope: {bad}"
+        if "history" in e:
+            if d := differs(e["history"], [h["kind"] for h in b["hops"]], "history"):
+                return d
+            if set(b) != {"last", "hops"} or any(set(h) != {"id", "at", "itemId", "caseId", "from", "to", "kind", "says"} for h in b["hops"]):
+                return "wrong fields"
+            if "has_case" in e and b["hops"][0]["caseId"] != e["has_case"]:
+                return "wrong case"
         for k, got in (("body", b), ("first", b[0] if isinstance(b, list) and b else None), ("last", b[-1] if isinstance(b, list) and b else None)):
             if k in e and (d := differs(e[k], got, k)):
                 return d

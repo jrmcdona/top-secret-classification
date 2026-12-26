@@ -71,6 +71,8 @@ async def add_hops(db, item_id: str, case_id: str | None, about: str, hops: list
                 return
             counter = await db.get("hops", "counter", "all")
             c = counter or {"id": "counter", "stream": "all", "type": "counter", "seq": 0, "ttl": -1}
+            if c.get("reset") and not about.startswith("reset") and not await active(db, item_id):
+                return  # an agent was still busy with it when everything was reset
             new = [{"id": i, "stream": "all", "type": "hop", "seq": c["seq"] + n + 1, "at": now_iso(), "itemId": item_id, "caseId": case_id,
                     "from": a, "to": b, "kind": kind, "says": says} for n, (i, (a, b, kind, says)) in enumerate(zip(ids, hops))]
             c["seq"] += len(hops)
@@ -79,6 +81,66 @@ async def add_hops(db, item_id: str, case_id: str | None, about: str, hops: list
             except Conflict:
                 await _pause(attempt)
     raise Conflict("hops")
+
+
+async def _since(db) -> dict:
+    """The last reset. Everything up to it is inactive: kept, but not shown and not worked on."""
+    c = await db.get("hops", "counter", "all")
+    return (c or {}).get("reset") or {"seq": 0, "tick": 0, "at": ""}
+
+
+async def active(db, item_id: str) -> bool:
+    tick = (await _since(db))["tick"]
+    if not tick:
+        return True
+    d = await db.get("items", item_id, item_id)
+    return bool(d) and d["arrival"] > tick
+
+
+async def reset(db) -> dict:
+    """Makes everything so far inactive, in one write. Then it stops the work that was still waiting. Safe to run twice."""
+    async with db.hop_lock:
+        for attempt in range(40):
+            counter = await db.get("hops", "counter", "all")
+            c = counter or {"id": "counter", "stream": "all", "type": "counter", "seq": 0, "ttl": -1}
+            now = c["reset"] = {"seq": c["seq"], "tick": tick(), "at": now_iso()}
+            c["seq"] += 1
+            hop = {"id": f"hop_reset_{c['seq']}", "stream": "all", "type": "hop", "seq": c["seq"], "at": now["at"], "itemId": f"reset_{c['seq']}", "caseId": None,
+                   "from": "officer", "to": "vault", "kind": "reset", "says": "Everything was reset. The room starts empty"}
+            try:
+                await db.write("hops", "all", create=[hop] if counter else [c, hop], replace=[c] if counter else [])
+                break
+            except Conflict:
+                await _pause(attempt)
+        else:
+            raise Conflict("hops")
+
+    def stop(d):
+        d.update(next=None, status="inactive", claimedBy=None, claimUntil=0)
+    while late := await db.find("unfinished", 100, tick=now["tick"]):
+        for d in late:
+            await change_item(db, d["id"], stop)
+    while waiting := [r for r in await db.find("waiting", 200) if r["createdAt"] <= now["at"]]:
+        for r in waiting:
+            try:
+                await db.write("releases", r["itemId"], replace=[{**r, "status": "inactive"}])
+            except Conflict:
+                pass  # just decided, or stopped by someone else
+    return now
+
+
+async def wipe(db) -> dict:
+    """Deletes everything but the twenty, which are part of the app. There is no way back. A reset first, so that no agent writes after it."""
+    now = await reset(db)
+    return {name: await db.wipe(name, **now) for name in ("releases", "items", "people", "messages")}
+
+
+async def history(db, limit: int = 400) -> dict:
+    """The latest messages since the reset, and where to go on listening."""
+    last = await last_hop(db)
+    start = max((await _since(db))["seq"], last - limit)
+    hops = await hops_after(db, start, limit)
+    return {"last": hops[-1][0] if hops else last, "hops": [h for _, h in hops if h["kind"] != "reset"]}
 
 
 async def last_hop(db) -> int:
@@ -126,7 +188,7 @@ async def add_item(db, item: dict, source: str | None = None) -> str:
 
 async def get_item(db, item_id: str) -> dict | None:
     d = await db.get("items", item_id, item_id)
-    return {k: d[k] for k in _SHOWN} if d else None
+    return {k: d[k] for k in _SHOWN} if d and d["arrival"] > (await _since(db))["tick"] else None
 
 
 async def change_item(db, item_id: str, change: Callable[[dict], bool | None]) -> dict | None:
@@ -147,6 +209,8 @@ async def change_item(db, item_id: str, change: Callable[[dict], bool | None]) -
 async def add_release(db, r: dict) -> bool:
     """False when this item has already been put to this agency."""
     item_id, now = r["itemId"], tick()
+    if not await active(db, item_id):
+        return False
     r = {**r, "id": f"rel_{item_id.removeprefix('itm_')}_{r['to']}", "type": "release", "createdAt": now_iso(),
          "status": "sent" if r["human"] == "none" else "waiting", "rank": now - (FIRST if r["human"] == "after" else 0)}
     try:
@@ -165,7 +229,7 @@ async def decide_release(db, release_id: str, approve: bool, by: str) -> str:
     """ok | missing | decided. Two officers at once: the first one wins, and nothing is sent twice."""
     item_id = "itm_" + release_id.removeprefix("rel_").rpartition("_")[0]
     r = await db.get("releases", release_id, item_id)
-    if not r or r["type"] != "release":
+    if not r or r["type"] != "release" or r["status"] == "inactive" or not await active(db, item_id):
         return "missing"
     answer = "decided"
     if r["status"] == "waiting":

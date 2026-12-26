@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from . import people, store, tracing, worker
 from .auth import officer
 from .db import Unavailable
-from .models import Decision, NewArrest, NewItem, NewSubject
+from .models import Decision, NewArrest, NewItem, NewSubject, Wipe
 from .settings import Settings
 
 MAX_BODY = 300_000
@@ -30,7 +30,7 @@ class BodyLimit:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         size, body = 0, []
-        if scope["method"] in ("POST", "PUT", "PATCH"):
+        if scope["method"] in ("POST", "PUT", "PATCH", "DELETE"):
             while True:
                 m = await receive()
                 if m["type"] == "http.disconnect":
@@ -147,6 +147,23 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         await people.free_everyone(request.app.state.db, who)
         return Response(status_code=204)
 
+    @app.get("/api/hops")
+    async def hops(request: Request):
+        return await store.history(request.app.state.db)
+
+    # No agent may call these either.
+    @app.post("/api/reset", status_code=204)
+    async def reset(request: Request, who: Officer):
+        await store.reset(request.app.state.db)
+        await people.reset(request.app.state.db, who)
+        logging.getLogger("dragnet").warning("everything was reset by the %s", who)
+        return Response(status_code=204)
+
+    @app.delete("/api/data")
+    async def wipe(_: Wipe, request: Request, who: Officer):
+        logging.getLogger("dragnet").warning("everything is being deleted by the %s", who)
+        return {"deleted": await store.wipe(request.app.state.db)}
+
     @app.get("/api/events")
     async def events(request: Request, last_event_id: Annotated[str | None, Header()] = None):
         db = request.app.state.db
@@ -154,7 +171,7 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         if last_event_id is None:
             start = await store.last_hop(db)
         elif last_event_id.isascii() and last_event_id.isdigit() and int(last_event_id) < 2**63:
-            start = int(last_event_id)
+            start = max(int(last_event_id), (await store._since(db))["seq"])  # what was reset is not sent again
         else:
             raise HTTPException(422, "Last-Event-ID must be a number from this stream")
 

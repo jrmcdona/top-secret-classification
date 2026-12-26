@@ -72,6 +72,14 @@ az containerapp secret show -g dragnet -n dragnet-api --secret-name officer-pass
 
 Copy the values that `setup.sh` prints into the repo's settings on GitHub. From then on, every push to `main` that passes the tests is deployed. The demo stays on or off, as it was.
 
+**To delete everything**, for good: tips, messages, releases, decisions, new people, and arrests. The twenty stay. No page can do this.
+
+```bash
+curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
+```
+
+To start over without deleting, press **Reset** in the control center, or call `POST /api/reset`.
+
 ## What's missing
 
 - The job that draws new people. They stay silhouettes until someone runs `tools/faces/` and stores the result.

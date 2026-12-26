@@ -14,9 +14,28 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }`. Needs a signed-in person | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
 | `POST /api/arrests` | `{ "caseId": "DN-541" }`. Needs a signed-in person. No agent may call it | `201` with `id caseId at by`, `404`, or `409` if already in custody |
 | `DELETE /api/arrests` | Sets everyone loose, for the next demo. Needs a signed-in person | `204` |
+| `GET /api/hops` | What has happened since the last reset, so that a page doesn't open empty: the latest 400 messages. Anyone may read it, as with `events` | `{ "last": 123, "hops": [ … ] }`. Send `last` as `Last-Event-ID` to go on from there |
+| `POST /api/reset` | Starts over. Everything so far becomes inactive: kept, but not shown and not worked on. Needs a signed-in person | `204` |
+| `DELETE /api/data` | Deletes everything for good. **No page calls it.** Needs a signed-in person and `{ "confirm": "delete everything" }` | `200` with how many were `deleted`, `422` without the words |
 | `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
 | `GET /api/releases` | What is waiting for a release officer. Needs a signed-in person, because it shows the text | Decisions with the exact text to be sent |
 | `POST /api/releases/{id}` | `{ "approve": true }`. Needs a signed-in person | `204`, `409` if already decided, or `404` |
+
+## Starting over
+
+**A reset** is one number: the moment before which everything is inactive. So it is one write, and it can't stop halfway.
+
+- The tips, messages, waiting releases, and new people from before it are no longer shown. `GET /api/items/{id}` answers `404` for them. They stay in the database for as long as they would have.
+- Everyone is at large again. Agents drop what they were doing, and nothing more is sent about it.
+- The same tip can be sent again without being taken for a copy.
+- New people go on from the next number. After Subject 21 comes 22, also after a reset.
+- Every open screen gets a hop with the kind `reset`, and clears itself.
+
+**A wipe** deletes tips, messages, releases, the officer's decisions, new people, and arrests. There is no way back. Numbers for new people start at 21 again. It keeps two things: the number of the last message, and today's count for the models, so that a wipe can't be used to get around the daily limit. Drawings in Blob Storage are not deleted.
+
+```bash
+curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
+```
 
 ## A new item
 
@@ -92,7 +111,7 @@ One message crossing the network. The operations room already plays these, from 
 ```
 
 - `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
-- `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack`
+- `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack reset`
 - `says` never contains secret text, or anything a model wrote. The operations room is not cleared for everything.
 
 ## Cases abroad
