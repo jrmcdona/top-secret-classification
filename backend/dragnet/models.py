@@ -39,15 +39,16 @@ class NewItem(BaseModel):
 
 
 class Look(BaseModel):
-    """An invented character, for drawing only. Every choice is one that tools/faces/ can draw. Null: the signal didn't say."""
+    """An invented character, for drawing only. The same choices as LOOK in frontend/rules/subject.js. Null: the signal didn't say."""
     model_config = ConfigDict(extra="forbid")
 
     sex: Literal["f", "m"] | None = None
-    age: int | None = Field(default=None, ge=18, le=90, strict=True)
-    build: Literal["thin", "average", "heavy"] | None = None
+    age: int | None = Field(default=None, ge=18, le=95, strict=True)
+    build: Literal["thin", "average", "heavy", "muscular"] | None = None
+    height: Literal["short", "average", "tall"] | None = None
     skin: Literal["pale", "fair", "olive", "tan", "brown", "deep"] | None = None
     hair: Literal["black", "dark", "brown", "red", "blond", "gray", "white"] | None = None
-    style: Literal["short", "long", "slick", "curly", "bun", "buzz", "bald"] | None = None
+    style: Literal["short", "long", "slick", "curly", "bun", "buzz", "bald", "hood"] | None = None
     beard: Literal["none", "stubble", "short", "full", "mustache"] | None = None
     eyes: Literal["Blue", "Green", "Brown", "Gray", "Hazel"] | None = None
 

@@ -1,6 +1,8 @@
 # API between the front end and the back end
 
-A first version. Change it here before changing either side.
+A first version. Change it here before changing either side. **Anything under a heading that starts with "Proposed" is not built.** The rest is built and tested in `backend/`. New people, arrests, and `state` and `images` on a case are not deployed yet.
+
+The back end has [questions for the front end](#questions-for-the-front-end).
 
 **Signing in** means `Authorization: Bearer <token>`, where the token is the release officer's passcode. Without it the answer is `401`.
 
@@ -24,7 +26,7 @@ A first version. Change it here before changing either side.
 
 - `channel` and either `text` or `subject` are needed. Also allowed: `office`, `language`, `form`, `messages`.
 - Anything else is refused. The sender can't set the mark, the route, or where the item came from.
-- Files and audio can't be sent yet. Only their text can.
+- Files and audio can't be sent yet. Only their text can. For audio, see [the proposal](#proposed-voice).
 
 ## New people, and who has been arrested
 
@@ -39,18 +41,19 @@ A signal can describe someone who isn't one of the twenty. That person joins the
 
 **Rules**
 - **A new person is only ever called "Subject 21", 22, and so on.** A name from the signal is kept in the item and never shown, spoken, or put in a broadcast. Otherwise anyone could type a real person's name and get a convincing video of their arrest.
-- **No photo may be uploaded or copied.** Faces come only from the options in `look`. Anything else in it is refused.
+- **No photo may be uploaded or copied.** Faces come only from the options in `look`. Anything else in it is refused. The choices are those of `LOOK` in `frontend/rules/subject.js` on `control-center`.
 - What the signal doesn't say is `null`, and the drawing job picks something. The page marks those as unknown. Every field of `frontend/people.js` is there, but for a new person most are `null`, so check before you format one.
 - `sex`, `skin` and the rest describe an invented character for drawing. They are never used to decide who is dangerous, who matches, or who is told.
 
 | `look` | One of these, or `null` |
 |---|---|
 | `sex` | `f m` |
-| `age` | 18 to 90 |
-| `build` | `thin average heavy` |
+| `age` | 18 to 95 |
+| `build` | `thin average heavy muscular` |
+| `height` | `short average tall` |
 | `skin` | `pale fair olive tan brown deep` |
 | `hair` | `black dark brown red blond gray white` |
-| `style` | `short long slick curly bun buzz bald` |
+| `style` | `short long slick curly bun buzz bald hood` |
 | `beard` | `none stubble short full mustache` |
 | `eyes` | `Blue Green Brown Gray Hazel` |
 
@@ -91,3 +94,37 @@ One message crossing the network. The operations room already plays these, from 
 - `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local intake case skeptic liaison`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack`
 - `says` never contains secret text, or anything a model wrote. The operations room is not cleared for everything.
+
+## Proposed: voice
+
+Not built. This is the front end's proposal from `control-center`, with what the back end adds.
+
+`POST /api/items` as `multipart/form-data`: `item` (the JSON it takes today, plus `seconds`) and `audio` (`webm`, `mp4` or `wav`, 60 seconds and 5 MB at most). It answers `202` with `{ "id": "itm_…" }` at once, `413` if the audio is too large, or `415` if it isn't one of those.
+
+1. The audio goes to Azure Blob Storage, and its address into the Cosmos DB record. It is given out only through a short-lived link, and only to someone signed in and cleared for the item.
+2. The browser's words, if there are any, are checked for danger at once. They are a draft.
+3. The router sends the item to `speech`. That rule exists already. A new agent, the transcriber, makes the transcript again on the server. Both versions are kept, and a `hop` is sent when it is ready.
+4. The rules read the new words: secrecy mark, danger, planted orders, copies, and a new route. Then intake, case, skeptic, and liaison, as for any tip.
+
+```json
+{ "transcript": [ { "speaker": "A", "from": 12.4, "to": 15.1, "text": "He's at pump six." } ], "draft": "he's at pump six" }
+```
+
+**Rules**
+- **Until the server's transcript is ready, the item is held as Secret.** The rules can't read audio, and with no words they would call it Unclassified.
+- **If transcribing fails, a person listens to it.** It is never dropped.
+- Text in a transcript is evidence, like any other text. It never gives orders.
+- Recordings are invented. No real calls, and no imitation of a real person.
+
+## Questions for the front end
+
+Answer here, under each question, or change what it is about.
+
+1. Without words from the browser, is `text` left out or empty? We suggest left out, and allowed only when `audio` is there.
+2. Does the transcript above suit you, and do you jump to the second where something was said?
+3. The hop for a finished transcript: is `from` `transcriber`, `to` `router`, `kind` `result` right for the operations room?
+4. Where does the officer type the passcode, and how long does the page remember it? It must never be in the code, a URL, or the repo.
+5. `POST /api/subjects` takes only `itemId` and `look`. Your `subject` also has `marks`, `clothes`, `vehicle`, and `why`. They are free text and may hold a name, and `GET /api/cases` is public. Should they be kept for signed-in people only?
+6. `decideSubject` decides whether to open a case. Today the officer does, by calling `POST /api/subjects`. Should the server check the same rules too? Then they need a Python version and golden answers.
+7. Do you still need `POST /api/read`, now that the intake agent reads every item?
+8. Which fields on this page don't match what your pages use today?
