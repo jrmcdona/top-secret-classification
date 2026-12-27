@@ -36,9 +36,9 @@ def says(db, start="Local police"):
 
 @pytest.mark.parametrize("mark, approve, words, before", [
     ({}, None, "Local police: already told. Nothing new was sent", "told"),
-    ({"Marking": SECRET}, None, "Local police: still waiting for the duty officer. Nothing new was sent", "waiting"),
+    ({"Marking": SECRET}, None, "Local police: still waiting for Local Authorities. Nothing new was sent", "waiting"),
     ({"Marking": SECRET}, True, "Local police: already told. Nothing new was sent", "told"),
-    ({"Marking": SECRET}, False, "Local police: the duty officer said no earlier. Nothing new was sent", "refused")])
+    ({"Marking": SECRET}, False, "Local police: Local Authorities said no earlier. Nothing new was sent", "refused")])
 def test_told_before(mark, approve, words, before):
     async def go():
         db = Memory()

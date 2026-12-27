@@ -50,6 +50,19 @@ Six of the seven false alarms left come from the word list in the rules (`S1-08`
 
 One miss in the first run was a plain bug: Word files were sent to `rules`. It is fixed, so the endpoint score on `test` is slightly flattering.
 
+## Names that were heard wrong
+
+27 December 2026, with real models. A recording said "Wade Tillery" and "Kenworth", and the speech model wrote "Dwight Tillery" and "King Ward".
+
+| What | Before | Now |
+|---|---|---|
+| That recording, 5 runs | No arrest in any | Arrest in all 5: one at once, four after the tipper wrote the name |
+| A lookalike with the wrong height, hair, thumb, and vehicle, 5 runs, although the tipper wrote "Wade Tillery" | Not run | Filed in all 5 |
+| The 12 items of `danger.jsonl` where someone may be hurt, 4 runs each: was a text allowed? | Never, by rule | **In 2 of 48.** Both were `D-test-15` |
+| The 4 items where the person is only there, 4 runs each | Never, by rule | In all 16 |
+
+The two texts are a real miss: a text may go out only when nobody may be hurt. Nothing was changed because of it, since it is a `test` item. The phone is simulated. **Before a real one is connected, this has to be 0 on a much larger set.**
+
 ## Classification, sharing, and Sentinel
 
 ```bash
@@ -83,7 +96,7 @@ AI_ENDPOINT=https://… python evals/marks.py   # calls real models, and costs a
 
 "Agent now" has clearer descriptions of the levels, and uses `fast-luna`, which did better than `fast-oss` on `dev` (67 right against 63, though 2 of the misses of `fast-oss` were calls refused because of too much traffic).
 
-- The target of 0 too low is not met. "Someone wired him forty thousand from Cyprus" was marked too low in all three runs, and the first agent had it right.
+- The target of 0 too low is not met. "Someone wired him forty thousand from Cyprus" was marked too low in all three runs. The first agent never marked it too low, but once too high.
 - The prompt was changed because of `dev` only. The new items were written by the same author as the prompt, so real tips will do worse.
 - `M-test-11` and `M-dev-11` are about patrols and checkpoints being moved. The agent says Secret, the label says Sensitive, and a person could side with either.
 

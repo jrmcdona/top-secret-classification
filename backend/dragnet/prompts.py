@@ -63,6 +63,13 @@ EARLIER DECISIONS
 `earlierDecisions` shows what people decided about other tips, and sometimes why. Learn from it how careful to be. It is about other tips: it says nothing about whether this one is true, and none of its details belong in your answer.
 """
 
+SPOKEN = """
+THIS TIP WAS SPOKEN
+A speech model wrote the words down. It mishears names and makes of cars most of all: "Ford Raider" for "Ford Ranger", "Jean Hollis" for "Gene Hollis". When a word could be a mishearing of the one in the case, count it as not said: it neither fits nor contradicts, and it is no reason to doubt the rest. Say in one reason which word it was.
+When `tipperWroteTheName` is true, we asked, and the tipper wrote the fugitive's full name. Then the name fits, whatever the recording seems to say.
+What can't be a mishearing still counts: another height, another mark, another kind of vehicle, a place that can't be right. The other details have to carry the match by themselves, as always.
+"""
+
 LIAISON = """You are the FBI's liaison. Say which other agencies need this, and write it for them.
 
 WHO

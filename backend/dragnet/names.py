@@ -49,3 +49,11 @@ def spelled_right(text: str, name: str) -> str:
     for written in dict.fromkeys(spellings(text, [name]).get(name, [])):
         text = text.replace(written, name)
     return text
+
+
+def half_heard(text: str, names: list[str]) -> bool:
+    """True if a part of a name is in the text, and none of the names as a whole: "Dwight Tillery" for Wade Tillery."""
+    if spellings(text, names) or any(re.search(rf"\b{re.escape(n)}\b", text, re.I) for n in names):
+        return False
+    parts = {s for n in names for w in _WORD.findall(n) if len(s := sound(w)) > 1}
+    return any(m[0][0].isupper() and sound(m[0]) in parts for m in _WORD.finditer(text))

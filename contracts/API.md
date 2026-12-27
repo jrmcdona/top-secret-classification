@@ -165,8 +165,8 @@ With `"human": "before"`, nothing is sent until someone approves. With `"after"`
 | Earlier | `says` | `before` in `steps.liaison.decided` |
 |---|---|---|
 | It was sent, or a person approved it | `Local police: already told. Nothing new was sent` | `told` |
-| It still waits for the duty officer | `Local police: still waiting for the duty officer. Nothing new was sent` | `waiting` |
-| The duty officer said no | `Local police: the duty officer said no earlier. Nothing new was sent` | `refused` |
+| It still waits for the duty officer | `Local police: still waiting for Local Authorities. Nothing new was sent` | `waiting` |
+| The duty officer said no | `Local police: Local Authorities said no earlier. Nothing new was sent` | `refused` |
 
 The hop is `exchange` → `vault`, `result`. It is not a new share: don't count it, and don't add it to the list of who was told. `before` is only there in these three cases. A refusal by the rules is said again in each round, because the rules looked again.
 
@@ -255,13 +255,19 @@ An item is in the queue **from the first failure**, also while an agent is still
 
 **Learning.** No model is retrained. Each `go_on` and `file` on a recommendation is kept as an example, with the facts, the doubts, and `why`. The case agent and the skeptic get the latest six with every new tip. `learnedFrom` in their step says how many. A reset keeps the examples. A wipe deletes them. An example is only advice: code still checks every quote, and decides who is told.
 
+People see the officer's queue as **Local Authorities**. The name in hops stays `officer`. The agency `local` is still **Local police**.
+
 ## Follow-up questions
 
 A tip with `followUp` may be answered with a question. The **Contact** agent (`contact` in hops and `steps`) writes it. Code decides whether it goes out.
 
 **When it asks:** the Fact Finder finds no case or no fact, the case agent is too unsure, the skeptic still disagrees, or the recommendation is only to `watch`. In the second and third case the item is in the duty officer's queue as well, and whichever comes first settles it.
 
-**When it never does:** the tipper didn't agree, someone may be in danger, three questions were asked already, the tipper said STOP, or a person has decided.
+**A name that was heard wrong.** Speech models mishear names. When a recording has only part of the name of the person it was matched to, code asks first, in fixed words: `What is the person's full name? Please spell it.` It never says who we are looking for. `steps.contact` has `model: null` and `about: "who"`. `steps.intake.nameUnclear` is `true` until the whole name is there. It is asked once for a tip.
+
+**When it never does:** the tipper didn't agree, someone may be in danger (with one exception, below), three questions were asked already, the tipper said STOP, or a person has decided.
+
+**The exception:** the question about the name may go out when the only danger is that the wanted person is there now. It may not when someone may be hurt, held, or threatened. Both must say so: the Fact Finder (`steps.intake.harm` is `false`), and a word list in code. A phone that lights up can give a person away, so nothing else is asked then.
 
 **What it knows:** only what the tipper wrote. It never sees the case file. Code refuses a question that asks for anything to be done, names something the tipper never wrote, says what we know, asks who they are, or was asked before.
 
