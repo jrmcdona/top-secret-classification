@@ -1,16 +1,17 @@
-"""The seven agents. Each runs in a container of its own: python -m dragnet intake
+"""The eight agents. Each runs in a container of its own: python -m dragnet intake
 
 A model suggests here, and code decides: which case it is, whether a quote is real, what happens next, and who is told.
 What a model wrote is kept in the item's `steps`. It is never put in a hop.
 """
+import logging
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from . import cameras, exchange, people, prompts, review, texting
+from . import cameras as cctv, exchange, people, prompts, review, texting
 from .abroad import abroad
 from .audio import ENDING
-from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
+from .llm import FACES, FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import half_heard, spelled_right, spellings
 from .rules.classify import LEVELS
 from .rules.policy import AGENCIES
@@ -18,6 +19,7 @@ from .rules.router import is_danger
 from .store import FIRST, active, add_hops, case_of, cases, change_item, content_hash, known_case, now_iso
 from .worker import Result, Step, needs_listener, unchecked
 
+log = logging.getLogger("dragnet.agents")
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 SURE_ENOUGH = 0.5
 MAX_TEXT = 12_000  # longer than this goes to a person, and is never cut without saying so
@@ -43,6 +45,11 @@ class Intake(BaseModel):
     harm: bool = Field(default=True, description="False only if nobody is being hurt, held, or threatened, or may soon be. A wanted person who is there now is not harm by itself")
     caseCode: str | None = Field(description="The code of the fugitive it is about, or null if it isn't clear")
     facts: Annotated[list[Fact], Field(max_length=8)]
+
+
+class Match(BaseModel):
+    same: int = Field(ge=0, le=100, description="How likely it is that both show the same character")
+    why: Line = Field(description="At most 20 words")
 
 
 class Finding(BaseModel):
@@ -183,13 +190,37 @@ async def intake(db, item: dict, llm) -> Result:
     if go_on and texting.may_ask(item, a.danger) and texting.wants_address(item, [n for x in await cases(db) for n in (x["n"], *(x["aka"] or []))]):
         hops.append(("intake", "contact", "ask", "A place, but no address. The tipper may know"))
         return Result(hops, "contact", "read", record, {"caseId": case_id, "then": "case"})
-    seen = cameras.check(item, case_id, a.danger) if go_on else None
-    if seen and seen != item.get("cameras"):  # a later round with the same address says nothing new
-        hops += cameras.hops(seen)
+    seen = cctv.look(item, await case_of(db, case_id), a.danger) if go_on else None
+    if seen and case_id == item["caseId"] and seen["near"] == (item.get("cameras") or {}).get("near"):  # a later round with the same address says nothing new
+        seen = None
+    if seen:
+        hops.append(cctv.ask(seen))
     ask = not go_on and texting.may_ask({**item, "steps": {**item["steps"], "intake": record}})
     if ask:
         hops.append(("intake", "contact", "ask", "Something is missing. The tipper may know"))
-    return Result(hops, "case" if go_on else "contact" if ask else None, "read" if go_on else "done", record, {"caseId": case_id} | ({"cameras": seen} if seen else {}))
+    return Result(hops, "cameras" if seen else "case" if go_on else "contact" if ask else None, "read" if go_on else "done", record, {"caseId": case_id})
+
+
+async def cameras(db, item: dict, llm) -> Result:
+    """Face Match. Compares the known good photo with a still from a simulated camera. One detail for the others: it decides nothing, and a tip never stops here."""
+    c, why = await case_of(db, item["caseId"]), "it broke"
+    try:
+        seen = cctv.look(texting.for_agents(item), c)
+        if not seen:
+            return Result(next="case", changes={"cameras": None})
+        who = seen.pop("who")
+        if not who:
+            seen.update(score=None)
+            return Result([cctv.answer(seen)], "case", record={"model": None}, changes={"cameras": seen})
+        known, still = cctv.picture(c["id"], "face"), cctv.picture(who, "still")
+        a, model = await llm.ask(FACES, prompts.FACES, {}, Match, pictures=(known, still))
+        seen.update(score=a.same, why=a.why, known=known, still=still)
+        return Result([cctv.answer(seen)], "case", record={"model": model, **a.model_dump()}, changes={"cameras": seen})
+    except ModelFailed as e:
+        why = str(e)
+    except Exception:
+        log.exception("Face Match failed")
+    return Result([("cameras", "case", "result", "No answer. The tip goes on without it")], "case", record={"model": None, "error": why}, changes={"cameras": None})
 
 
 def _or_ask(item: dict, step: str) -> tuple[list, str | None]:
@@ -210,7 +241,7 @@ async def case(db, item: dict, llm) -> Result:
     second = bool(item.get("rounds")) and "recommendation" in old
     try:
         a, model = await llm.ask(REASON, prompts.CASE + (prompts.CAMERA if item.get("cameras") else "") + (prompts.SECOND if second else "") + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
-                                 {**await _evidence(db, item), **cameras.evidence(item.get("cameras")), "earlierDecisions": learned}
+                                 {**await _evidence(db, item), **cctv.evidence(item.get("cameras")), "earlierDecisions": learned}
                                  | ({"before": {k: old[k] for k in ("recommendation", "action")}, "doubts": item["steps"]["skeptic"]["objections"]} if second else {}), Finding,
                                  check=prompts.case_ok)
     except ModelFailed as e:
@@ -230,7 +261,7 @@ async def skeptic(db, item: dict, llm) -> Result:
     found, learned = item["steps"]["case"], await review.lessons(db)
     try:  # It sees the evidence and the recommendation, but not the reasons, or it might just repeat them.
         a, model = await llm.ask(SKEPTIC, prompts.SKEPTIC + (prompts.CAMERA if item.get("cameras") else "") + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
-                                 {**await _evidence(db, item), **cameras.evidence(item.get("cameras")), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections,
+                                 {**await _evidence(db, item), **cctv.evidence(item.get("cameras")), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections,
                                  check=prompts.skeptic_ok)
     except ModelFailed as e:
         return _person("skeptic", "Nobody has checked this recommendation. A person has to decide", e)
@@ -301,4 +332,4 @@ async def contact(db, item: dict, llm) -> Result:
     return send(a.question, {"model": model, **a.model_dump()})
 
 
-AGENTS: dict[str, Step] = {"transcriber": transcriber, "classify": classify, "intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison, "contact": contact}
+AGENTS: dict[str, Step] = {"transcriber": transcriber, "classify": classify, "intake": intake, "cameras": cameras, "case": case, "skeptic": skeptic, "liaison": liaison, "contact": contact}

@@ -50,7 +50,7 @@ flowchart TD
 ```
 
 1. **Tests.** Two jobs run side by side. If either fails, nothing is deployed.
-2. **One image for everything.** The API and all seven agents are the same image, started with a different command. Its tag is the commit, so you can always tell what is running.
+2. **One image for everything.** The API and all eight agents are the same image, started with a different command. Its tag is the commit, so you can always tell what is running.
 3. **`infra/app.bicep`** is applied each time. It describes the API and the agents, so adding an agent to its list creates a container for it, which costs money while it is on.
 4. **The agents stay as they were.** The job looks if `dragnet-intake` is running before it starts, and switches the agents off afterwards if they were off.
 5. **It waits up to about five minutes** for the new API to answer. If it never does, the job fails, and Azure keeps the old version running. The job only looks at the API, not at the agents.

@@ -1,4 +1,4 @@
-"""The simulated camera check: always the same, never in the way, and it decides nothing."""
+"""Face Match and its simulated cameras: always the same still, never in the way, and it decides nothing."""
 import asyncio
 import json
 import re
@@ -8,7 +8,7 @@ import pytest
 from dragnet import cameras, people, store, texting, worker
 from dragnet.agents import AGENTS
 from dragnet.db import Memory
-from dragnet.llm import Fake
+from dragnet.llm import Fake, ModelFailed
 
 TIPS = json.loads(re.search(r"=\s*(\[.*\]);", (Path(__file__).parents[2] / "frontend/room/tips.js").read_text(encoding="utf-8"), re.S)[1])
 TIP = {"channel": "web", "text": "I saw Ray Colter at 4410 Quarry Road in Joplin, Missouri. White Ford F-150."}
@@ -35,15 +35,54 @@ def item(text, **more):
 
 
 @pytest.mark.parametrize("n", range(20))
-def test_every_demo_tip_gets_a_strong_match(n):
-    c = cameras.check(item(TIPS[n]["tip"], thread=[{"from": "tipper", "text": TIPS[n]["address"]}]), store.SEED[n]["code"])
-    assert c["score"] >= cameras.STRONG and 1 <= c["camera"] <= c["count"]
+def test_at_every_demo_address_the_still_shows_the_person(n):
+    c = cameras.look(item(TIPS[n]["tip"], thread=[{"from": "tipper", "text": TIPS[n]["address"]}]), store.SEED[n])
+    assert c["who"] == store.SEED[n]["id"] and 1 <= c["camera"] <= c["count"]
 
 
-def test_other_addresses_get_a_weak_match_or_none_and_always_the_same():
-    got = [cameras.check(item(f"He was at {n} Harbor Street."), "DN-401") for n in range(1, 200)]
-    assert got == [cameras.check(item(f"He was at {n} Harbor Street."), "DN-401") for n in range(1, 200)]
-    assert all(c["score"] is None or c["score"] < cameras.STRONG for c in got) and {c["score"] is None for c in got} == {True, False}
+@pytest.mark.parametrize("c", [store.SEED[0], store.SEED[19]])
+def test_elsewhere_it_shows_somebody_else_or_nobody_and_always_the_same(c):
+    got = [cameras.look(item(f"He was at {n} Harbor Street."), c) for n in range(1, 400)]
+    assert got == [cameras.look(item(f"He was at {n} Harbor Street."), c) for n in range(1, 400)]
+    assert {g["who"] for g in got} == {None, *range(1, 21)} - {c["id"]} and all((g["camera"] is None) == (g["who"] is None) for g in got)
+
+
+def test_someone_added_later_has_no_still():
+    assert cameras.look(item("at 4410 Quarry Road"), {**store.SEED[0], "id": 21}) is None
+
+
+def test_it_compares_the_two_pictures_and_shows_them(monkeypatch):
+    async def go():
+        monkeypatch.setenv("IMAGES_URL", "https://pictures.example/subjects")
+        db = Memory()
+        i = await store.add_item(db, TIP)
+        asked = await run(db)
+        two = ("https://pictures.example/subjects/1/face.jpg", "https://pictures.example/subjects/1/still.jpg")
+        d = await store.get_item(db, i)
+        assert asked["Match"] == {"pictures": two}  # and nothing of the tip or the case
+        assert (d["cameras"]["known"], d["cameras"]["still"]) == two and d["cameras"]["score"] == d["steps"]["cameras"]["same"] == 91 and "who" not in d["cameras"]
+    asyncio.run(go())
+
+
+def test_a_weak_match_says_so_to_the_agents():
+    async def go():
+        db = Memory()
+        await store.add_item(db, TIP)
+        asked = await run(db, Match={"same": 79, "why": "Another nose."})
+        assert says(db)[1].endswith("79% match. Too weak to count") and asked["Finding"]["cameraCheck"]["match"]["strong"] is False
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("broken", [ModelFailed("down"), ValueError("a bug")])
+def test_without_an_answer_the_tip_goes_on(broken):
+    async def go():
+        db = Memory()
+        i = await store.add_item(db, TIP)
+        asked = await run(db, Match=broken)
+        d = await store.get_item(db, i)
+        assert says(db)[1] == "No answer. The tip goes on without it" and d["cameras"] is None and d["steps"]["cameras"]["error"]
+        assert "cameraCheck" not in asked["Finding"] and await held(db) == ["DN-401"]
+    asyncio.run(go())
 
 
 def test_the_agents_see_it_and_the_log_has_no_address():
@@ -69,7 +108,7 @@ def test_a_strong_match_alone_arrests_nobody(answers):
 
 def test_no_match_stops_nothing():
     async def go():
-        n = next(n for n in range(1, 99) if cameras.check(item(f"at {n} Harbor Street"), "DN-401")["score"] is None)
+        n = next(n for n in range(1, 99) if cameras.look(item(f"at {n} Harbor Street"), store.SEED[0])["who"] is None)
         db = Memory()
         await store.add_item(db, {**TIP, "text": TIP["text"].replace("4410 Quarry Road", f"{n} Harbor Street")})
         await run(db)

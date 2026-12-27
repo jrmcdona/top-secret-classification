@@ -6,7 +6,7 @@ param corsOrigins string = ''
 param voice bool = false
 
 var suffix = uniqueString(resourceGroup().id)
-var agents = concat([ 'classify', 'intake', 'case', 'skeptic', 'liaison', 'contact' ], voice ? [ 'transcriber' ] : [])
+var agents = concat([ 'classify', 'intake', 'cameras', 'case', 'skeptic', 'liaison', 'contact' ], voice ? [ 'transcriber' ] : [])
 
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = { name: 'dragnet${suffix}' }
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' existing = { name: 'dragnet-env' }
@@ -77,7 +77,10 @@ resource workers 'Microsoft.App/containerApps@2024-03-01' = [for name in agents:
           image: image
           command: [ 'python', '-m', 'dragnet', name ]
           resources: size
-          env: concat(shared, [ { name: 'AI_ENDPOINT', value: 'https://dragnet-ai-${suffix}.services.ai.azure.com' } ])
+          env: concat(shared, [
+            { name: 'AI_ENDPOINT', value: 'https://dragnet-ai-${suffix}.services.ai.azure.com' }
+            { name: 'IMAGES_URL', value: '${images.properties.primaryEndpoints.blob}subjects' } // Face Match compares these
+          ])
         }
       ]
       scale: { minReplicas: 1, maxReplicas: 1 } // infra/demo.sh stops it. With a minimum of 0, nothing would ever wake it

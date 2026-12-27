@@ -2,7 +2,7 @@
 
 How Dragnet turns a flood of emails, documents, web tips, and calls into a few decisions for a person. The scenarios (S1 to S18) and requirements (F1 to F14) are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and seven agents (contact, transcriber, classify, intake, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center runs on it in **Live**, and plays its own story in **Demo**. The inbox, identity, and coordinator agents, and the readers for forms and documents, are a design and haven't been built.
+**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and eight agents (contact, transcriber, classify, intake, cameras, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center runs on it in **Live**, and plays its own story in **Demo**. The inbox, identity, and coordinator agents, and the readers for forms and documents, are a design and haven't been built.
 
 - [The whole system](#the-whole-system)
 - [Life of one item](#life-of-one-item)
@@ -27,7 +27,7 @@ This is the usual path. It leaves out quarantine, items that need no agent, tips
 1. **Rules and Classification** mark it. The rules look for danger too, and choose a route.
 2. **The Fact Finder** takes out the facts and the case.
 3. **The address.** If a tip names a place but no street address, and the tipper agreed to texts, Contact asks for it first. Without an answer it goes on after three minutes.
-4. **The camera check.** With a street address, code makes up what cameras nearby would show. It is one detail for the agents, and decides nothing.
+4. **The camera check.** With a street address, code picks a still from a simulated camera nearby, and the agent **Face Match** compares it with the known good photo of the person. The score is one detail for the agents, and decides nothing.
 5. **The case agent** recommends, and **the skeptic** looks for what is wrong. If they disagree, the case agent thinks again once.
 6. **The liaison** picks the agencies. The sharing rules decide what each may read. When the recommendation is to act, code always adds the local police.
 7. **The ending.** If the case agent says act, the skeptic agrees or a person says go ahead, and the local police have been told, code makes the arrest, anywhere in the world. Otherwise the page shows a case folder: filed, waiting for Local Authorities, or kept on file.
@@ -205,6 +205,7 @@ It has no access to case files and can't open a line again by itself. In Azure, 
 | Transcriber | The recording | A transcript | `speech` | A person listens |
 | Classification | That tip | A mark, with quotes. Code can raise the mark because of it, never lower it | `fast-luna`, then `fast-oss` | The rules' mark stands |
 | Fact Finder (`intake`) | That tip, and the list of names | Facts with quotes, the case, danger | `fast-luna`, then `fast-oss` | A person reads it now |
+| Face Match (`cameras`) | The known good photo and one still. Nothing of the tip or the case | A score, and why | `fast-luna`, then `reason-sol` | The tip goes on without it |
 | Case agent | Its case, the facts, the camera check, earlier decisions by people | Act, watch, or discard, and how sure | `reason-sol` | A person decides |
 | Skeptic | The same, and the recommendation without its reasons | Doubts, and whether it agrees | `fast-oss`, then `fast-luna` | A person decides |
 | Liaison | The case, the facts, the recommendation | Which agencies, a report, and a tear line | `reason-sol` | A person writes it |
@@ -212,7 +213,7 @@ It has no access to case files and can't open a line again by itself. In Azure, 
 
 Names like `fast-luna` are deployments in [`infra/models.bicep`](../infra/models.bicep). `reason-grok` and `embed-small` are deployed as well, and not used yet.
 
-**Code, not agents:** the Router, the sharing rules, Sentinel, the camera check, and the automatic arrest. Contact's questions about an address, a link, or a name that was heard wrong are written by code too.
+**Code, not agents:** the Router, the sharing rules, Sentinel, and the automatic arrest. Contact's questions about an address, a link, or a name that was heard wrong are written by code too.
 
 **A design, not built:**
 
@@ -261,7 +262,7 @@ A fact, later:
 |---|---|---|
 | An agent gets no answer | It tries again after 20, 60, and 180 seconds. A person can decide meanwhile | `test_review.py` |
 | The tipper never answers | The case agent starts after three minutes without the address | `test_address.py` |
-| The camera check fails | The tip goes on without it | `test_cameras.py` |
+| Face Match gives no answer | The tip goes on without it | `test_cameras.py` |
 | A worker dies in the middle of an item | Another one continues from the last finished step | Kill test |
 | A model hangs | Timeout, one retry, then one endpoint up | Freeze test |
 | Foundry is down | `human-now` and `rules` still work. The rest waits in Cosmos DB | Outage test |

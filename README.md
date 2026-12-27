@@ -1,7 +1,7 @@
 # Dragnet
 
 **Top secret classification.** 
-A simulated national manhunt network, built to look like a dark thriller and to run like a production system. Tips arrive by email, document, web, and phone. Seven AI agents work on them. Rules in code decide who is told, and people step in when it matters.
+A simulated national manhunt network, built to look like a dark thriller and to run like a production system. Tips arrive by email, document, web, and phone. Eight AI agents work on them. Rules in code decide who is told, and people step in when it matters.
 
 **See it:** https://jrmcdona.github.io/top-secret-classification/
 
@@ -23,8 +23,8 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 | **Demo** | Works without a back end. The cases are scripted. The rules it follows are real code |
 | Classification, routing, sharing, and Sentinel rules | Work, with evals. Danger detection and classification need a model |
 | API | Works on Cosmos DB: 19 routes and 2 health checks, with at least 20 evals for each of the 19 |
-| Agents | All seven work, each in its own container |
-| Simulated on purpose | The tipper's phone, and the camera check. Nothing is texted, and no camera is used |
+| Agents | All eight work, each in its own container |
+| Simulated on purpose | The tipper's phone and the cameras. Nothing is texted, and no camera is used. The face comparison is real, on our own 3D renders |
 
 ## The agents
 
@@ -33,12 +33,13 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 | Transcriber | Turns a recording into words | gpt-4o-transcribe-diarize |
 | Classification | Judges how secret a tip is. Can raise the mark, never lower it | GPT-6 Luna |
 | Fact Finder (`intake`) | Takes out the facts, with exact quotes, and says who it is about | GPT-6 Luna |
+| Face Match (`cameras`) | Compares the known good photo with a still from a simulated camera, and gives a score | GPT-6 Luna |
 | Case agent | Compares them with the person's file: act, watch, or discard | GPT-6.1 Sol |
 | Skeptic | Looks for what is wrong with that | gpt-oss-120b |
 | Liaison | Picks which agencies to alert, and writes the report | GPT-6.1 Sol |
 | Contact | Texts the tipper when something is missing | GPT-6 Luna |
 
-The Router, the sharing rules, Sentinel, the camera check, and the automatic arrest are code. Grok 4.7 and text-embedding-3-small are deployed too, and nothing uses them yet.
+The Router, the sharing rules, Sentinel, and the automatic arrest are code. Grok 4.7 and text-embedding-3-small are deployed too, and nothing uses them yet.
 
 ## Show it to someone
 

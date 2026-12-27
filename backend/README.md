@@ -1,11 +1,11 @@
 # Back end
 
-The API in [contracts/API.md](../contracts/API.md) and seven agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
+The API in [contracts/API.md](../contracts/API.md) and eight agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
 
 ```text
 tip -> api -> classify -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> agencies, or Local Authorities first
                        contact <- whenever something is missing, if the tipper may be texted. The answer starts the tip again
-                       cameras <- code, inside intake, when there is a street address. Simulated
+                       cameras (Face Match) <- between intake and case, when there is a street address
         \______________ each arrow is one saved change in Cosmos DB ______________/
 
 recording -> api -> transcriber -> api, and then as above
@@ -47,7 +47,7 @@ curl localhost:8080/api/reviews
 | `dragnet/prompts.py` | What the case agent, the skeptic, the liaison, and Contact are told, and the checks in code on their answers |
 | `dragnet/review.py` | What happens when an agent is stuck: new tries, the queue for a person, and what the agents learn from it |
 | `dragnet/texting.py` | Follow-up questions: when one may be asked, links, addresses, and answers |
-| `dragnet/cameras.py` | The simulated camera check |
+| `dragnet/cameras.py` | Face Match's simulated cameras: which still they show, and what is said about the score |
 | `dragnet/abroad.py` | Does a tip name a place outside the USA? Only for the CIA |
 | `dragnet/logs.py` | Reads Log Analytics for the System logs page |
 | `dragnet/llm.py` | The only place that calls a model |
@@ -71,7 +71,7 @@ curl localhost:8080/api/reviews
 | `OFFICER_PASSCODE` | Needed to delete everything, and for nothing else. A secret |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Where traces go. Without it there are none |
 | `AZURE_CLIENT_ID` | Which identity to use, in Azure. There are no keys |
-| `IMAGES_URL` | Where drawings are, such as `https://….blob.core.windows.net/subjects`. Without it none are shown |
+| `IMAGES_URL` | For the API and Face Match: where drawings, known good photos (`<number>/face.jpg`) and camera stills (`<number>/still.jpg`, from `tools/faces/stills.py`) are, such as `https://….blob.core.windows.net/subjects`. Without it none are shown |
 | `RECORDINGS_URL` | Where recordings are kept, such as `https://….blob.core.windows.net/recordings`. Without it `POST /api/recordings` answers `503` |
 | `LOGS_WORKSPACE` | The Log Analytics workspace for the System logs page. Without it `GET /api/logs` answers `503`, or on one machine shows what this process writes |
 | `DAILY_RECORDINGS` | How many recordings a day are taken. 50 unless set |

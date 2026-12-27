@@ -303,21 +303,26 @@ An item that may be texted has three more fields:
 
 ## The camera check
 
-Simulated, for the demo: plain code, with no model, no camera, and no picture of anyone real. When a tip fits a case and has a street address, in the tip or in an answer, code makes up what the cameras nearby would show, before the case agent starts. The same tip always gets the same result.
+The cameras are simulated, and the comparison is real. When a tip fits a case and has a street address, in the tip or in an answer, code picks a still from a camera nearby, before the case agent starts. The same tip always gets the same still. Then the agent **Face Match** (`cameras` in hops and `steps`) compares it with the known good photo of the person, and gives a score and a reason.
 
 ```json
-{ "cameras": { "near": "1218 Lantern Street", "count": 3, "camera": 2, "score": 91 } }
+{ "cameras": { "near": "1218 Lantern Street", "count": 3, "camera": 2, "score": 91, "why": "The same brow, nose and beard.",
+               "known": "https://…/subjects/10/face.jpg", "still": "https://…/subjects/10/still.jpg" } }
 ```
 
+- `known` and `still` are the two pictures that were compared. Show them side by side. `why` was written by a model: show it as text. These three are missing when nobody was seen.
+- Every picture is one of our own 3D renders. Nobody can send one in. Someone added after the twenty has no still, so there is no check.
+- `cameras` is `null` when the agent gave no answer. The tip goes on without it. `steps.cameras` is `{ "at", "model", "same", "why" }`, or has `error`.
+
 - `near` is the tipper's own words: show it as text. `camera` and `score` are `null` when nobody matched. From 80 on a match is strong.
-- The demo tips in `frontend/room/tips.js` get a strong match. Any other address gets a weak one or none.
+- At the addresses of the demo tips in `frontend/room/tips.js` the still shows the person. Anywhere else it shows somebody else, or nobody. The score is the model's, so it can be wrong both ways: see [EVALS.md](../docs/EVALS.md).
 - The case agent and the skeptic see the count and the match, and are told that it is one detail at most. It decides nothing: a match never makes an arrest, and no match never stops a tip.
 - There is none when someone may be in danger, and it never holds up a tip.
 
 | `from` → `to` | `kind` | `says` |
 |---|---|---|
 | `intake` → `cameras` | `ask` | `Checking 3 cameras near the address` |
-| `cameras` → `case` | `result` | `Camera 2: 91% match`, `Camera 1: 48% match. Too weak to count`, or `No match on 3 cameras` |
+| `cameras` → `case` | `result` | `Camera 2: 91% match`, `Camera 1: 48% match. Too weak to count`, `No match on 3 cameras`, or `No answer. The tip goes on without it` |
 
 ## Cases abroad
 
