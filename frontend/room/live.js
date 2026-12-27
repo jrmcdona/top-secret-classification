@@ -117,7 +117,7 @@ export function startLive(x) {
     if (s.liaison) rows.push(["Liaison", off(s.liaison) ?? `Asked for ${s.liaison.needs.map(x.nameOf).join(", ") || "no one"}`]);
     if (item.followUp) rows.push(["Contact", item.texting === "asked" ? `Waits for an answer: ${item.thread.at(-1).text}` : item.texting === "stopped" ? "The tipper wants no more texts" : item.thread.length ? `${item.thread.length / 2} of 3 questions answered` : s.contact?.error ? "No question was sent" : "May text the tipper. Not needed so far"]);
     if (item.status === "routed" && !s.intake && !["rules", "quarantine"].includes(item.route?.endpoint)) rows.push(["Agents", "Waiting for them. They are switched off when nobody uses them"]);
-    $("cmp").innerHTML = `<table>${rows.map(([a, b]) => `<tr><td>${NAMED[a] ? `<button type="button" class="again" data-agent="${NAMED[a]}">${a}</button>` : a}</td><td>${esc(b)}</td></tr>`).join("")}</table>`; $("cmp").hidden = false; x.answered(); if (phone.id === item.id && item.thread?.length && !$("phone").hidden) texts(item);
+    $("cmp").innerHTML = `<table>${rows.map(([a, b]) => `<tr><td>${NAMED[a] ? `<button type="button" class="again" data-agent="${NAMED[a]}">${a}</button>` : a}</td><td>${esc(b)}</td></tr>`).join("")}</table>`; $("cmp").hidden = false; x.answered();
   }
   function person() {
     const c = byCode(cur.caseId); $("img").hidden = !c; if (!c) { $("img").removeAttribute("src"); x.stamp(null); $("name").textContent = "No match yet"; $("crime").textContent = "The network hasn’t tied it to a case"; return; }
@@ -128,21 +128,23 @@ export function startLive(x) {
     shownAt = ""; x.stage(byCode(h.caseId)); person(); await x.tick(fresh ? 1500 : 500); if (fresh) x.beacon(h.says);
     const before = fresh ? [] : past.get(h.itemId) ?? []; for (const p of before) { if (p.kind === "mark") level(levelOf(p)); shared(p); }
     if (phone.id !== h.itemId && !phone.open) $("phone").hidden = true;
-    if (await read(fresh) && !fresh) { if (item.thread?.length && !phone.open && (item.texting === "asked" || up)) texts(item); if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700); await whereabouts(fresh);
+    if (await read(fresh) && !fresh) { if (item.texting === "asked" && !phone.open) texts(item); if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700); await whereabouts(fresh);
   }
   // ---- The tipper's phone, simulated. Contact's questions come in on it, and whoever is at the screen answers ----
   const phone = { id: null, open: false };
   function texts(it) {
-    const ask = it.texting === "asked"; phone.id = it.id; phone.open = ask; $("phone").hidden = false; $("phone").className = ask ? "ask" : ""; $("phn").textContent = it.contact ?? "The tipper";
+    const ask = it.texting === "asked"; phone.id = it.id; phone.open = ask; clearTimeout(phone.away); if ($("phone").hidden) { $("phone").className = "off"; $("phone").hidden = false; void $("phone").offsetWidth; } $("phone").className = ask ? "ask" : ""; $("phc").textContent = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/ [AP]M$/, ""); $("phn").textContent = it.contact ?? "The tipper";
     $("phl").innerHTML = it.thread.map((m) => `<li class="${m.from === "contact" ? "contact" : "tipper"}">${esc(m.text)}</li>`).join(""); $("phl").scrollTop = 1e6;
     $("phs").textContent = ask ? "Text STOP to end it" : { stopped: "No more texts", closed: "Closed. Local Authorities have decided" }[it.texting] ?? (["done", "waiting", "failed"].includes(it.status) ? "Thanks. Nothing else to ask for now" : "The agents are reading the answer");
   }
   /** The message about a question can be faster than the question itself */
   async function ring(id) { for (let i = 0; i < 8; i++) { const it = await api.getItem(id).catch(() => null); if (it?.texting === "asked") { $("pht").value = ""; texts(it); if (cur?.itemId === id) { item = it; answers(); } x.tone(880, .12, .2); setTimeout(() => x.tone(1175, .2, .2), 160); x.voice("Contact has a question for the tipper"); return; } await sleep(400); } }
-  $("phx").onclick = () => { $("phone").hidden = true; phone.open = false; };
+  /** It slides out of the way. What was said stays in Contact's panel */
+  const putAway = () => { phone.open = false; clearTimeout(phone.away); $("phone").classList.add("off"); phone.away = setTimeout(() => { if (!phone.open) $("phone").hidden = true; }, 600); };
+  $("phx").onclick = putAway;
   $("phone").onsubmit = async (e) => {
     e.preventDefault(); const t = $("pht").value.trim(), id = phone.id, b = $("phone").querySelector(".go"); if (!t || b.disabled) return; b.disabled = true;
-    try { await api.reply(id, t); $("pht").value = ""; texts(await api.getItem(id)); } catch (err) { if (err.status === 409) { const it = await api.getItem(id).catch(() => null); if (it) texts(it); } else $("phs").textContent = `${err.message}. Try again.`; } finally { b.disabled = false; }
+    try { await api.reply(id, t); $("pht").value = ""; $("phl").insertAdjacentHTML("beforeend", `<li class="tipper">${esc(t)}</li>`); $("phl").scrollTop = 1e6; $("phone").className = ""; $("phs").textContent = "Delivered"; phone.open = false; const now = phone.away = setTimeout(() => { if (phone.away === now) putAway(); }, 1500); } catch (err) { if (err.status === 409) { const it = await api.getItem(id).catch(() => null); if (it) texts(it); } else $("phs").textContent = `${err.message}. Try again.`; } finally { b.disabled = false; }
   };
   // ---- Alleged sightings: where the tips say someone was. Found in the words of each item, in the page, and only drawn ----
   const said = new Map(), day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
