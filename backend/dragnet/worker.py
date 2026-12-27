@@ -43,7 +43,7 @@ class Result:
 Step = Callable[..., Awaitable[Result]]
 
 
-DANGER = ("router", "officer", "alert", "Danger now. The duty officer is awake")
+DANGER = ("router", "officer", "alert", "Danger now. Local Authorities are alerted")
 DRAFT = "words in the sender's draft that suggest danger now"
 
 

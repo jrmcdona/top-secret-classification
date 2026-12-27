@@ -11,7 +11,7 @@ from . import exchange, people, prompts, review, texting
 from .abroad import abroad
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
-from .names import spelled_right
+from .names import half_heard, spelled_right, spellings
 from .rules.classify import LEVELS
 from .rules.policy import AGENCIES
 from .rules.router import is_danger
@@ -40,6 +40,7 @@ class Fact(BaseModel):
 
 class Intake(BaseModel):
     danger: bool = Field(description="True if someone is being hurt, held, threatened, or may soon be, or if the words say that a wanted person is there now, while the sender writes")
+    harm: bool = Field(default=True, description="False only if nobody is being hurt, held, or threatened, or may soon be. A wanted person who is there now is not harm by itself")
     caseCode: str | None = Field(description="The code of the fugitive it is about, or null if it isn't clear")
     facts: Annotated[list[Fact], Field(max_length=8)]
 
@@ -158,7 +159,7 @@ async def intake(db, item: dict, llm) -> Result:
             raise TooLong("too long for the agents")
         a, model = await llm.ask(
             FAST, "You read one tip for a manhunt network. Take out the facts that could help to find a fugitive, each with the exact words that say so. "
-            "Say which fugitive it is about, and whether a duty officer must be woken for it now. There are two reasons to wake one. "
+            "Say which fugitive it is about, and whether an officer must be woken for it now. There are two reasons to wake one. "
             "1. Someone is being hurt, held, or threatened, or may soon be. It is often only hinted at. When in doubt about this one, say danger. "
             "2. The wanted person is still there while the sender writes: \"he is at my counter\", \"I can see her\". "
             "A sighting in the past tense is not danger, even without a time and with a place: \"I saw him at the station\" can wait. "
@@ -172,11 +173,14 @@ async def intake(db, item: dict, llm) -> Result:
     case_id = item["caseId"] or await known_case(db, a.caseCode)
     hops = []
     if a.danger and not item["route"]["alert"]:
-        hops.append(("intake", "officer", "alert", "Danger that the word list missed. The duty officer is awake"))
+        hops.append(("intake", "officer", "alert", "Danger that the word list missed. Local Authorities are alerted"))
     go_on = bool(case_id and facts)
     hops.append(("intake", "case" if go_on else "vault", "result", f"Facts with a quote: {len(facts)}. {'Case ' + case_id if case_id else 'No case fits'}"))
-    record = {"model": model, "danger": a.danger, "facts": facts, "dropped": len(a.facts) - len(facts)}
-    ask = not go_on and texting.may_ask(item, a.danger)
+    record = {"model": model, "danger": a.danger, "harm": a.harm, "facts": facts, "dropped": len(a.facts) - len(facts)}
+    if item.get("seconds"):  # if it fits no case, it may be because the name was heard wrong: then a part of anyone's name will do
+        c = await case_of(db, case_id)
+        record["nameUnclear"] = any(half_heard(text, [x["n"], *(x["aka"] or [])]) for x in ([c] if c else await cases(db)))
+    ask = not go_on and texting.may_ask({**item, "steps": {**item["steps"], "intake": record}})
     if ask:
         hops.append(("intake", "contact", "ask", "Something is missing. The tipper may know"))
     return Result(hops, "case" if go_on else "contact" if ask else None, "read" if go_on else "done", record, {"caseId": case_id})
@@ -189,21 +193,25 @@ def _or_ask(item: dict, step: str) -> tuple[list, str | None]:
 
 async def _evidence(db, item: dict) -> dict:
     c = await case_of(db, item["caseId"])
+    # Speech is misheard, so the agents hear from code whether the tipper has written the name out.
+    spoken = {"spoken": True, "tipperWroteTheName": bool(spellings("\n".join(texting.replies(item)), [c["n"]]))} if item.get("seconds") else {}
     return {"fugitive": {k: c[k] for k in ("n", "aka", "for", "city", "seen", "ht", "hair", "eyes", "marks", "car", "story", "trail")},
-            "tip": {"receivedAt": item["receivedAt"], "channel": item["channel"], "facts": item["steps"]["intake"]["facts"]}}
+            "tip": {"receivedAt": item["receivedAt"], "channel": item["channel"], "facts": item["steps"]["intake"]["facts"]} | spoken}
 
 
 async def case(db, item: dict, llm) -> Result:
     old, learned = item["steps"].get("case") or {}, await review.lessons(db)
     second = bool(item.get("rounds")) and "recommendation" in old
     try:
-        a, model = await llm.ask(REASON, prompts.CASE + (prompts.SECOND if second else "") + prompts.LEARN + prompts.HOUSE,
+        a, model = await llm.ask(REASON, prompts.CASE + (prompts.SECOND if second else "") + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
                                  {**await _evidence(db, item), "earlierDecisions": learned}
                                  | ({"before": {k: old[k] for k in ("recommendation", "action")}, "doubts": item["steps"]["skeptic"]["objections"]} if second else {}), Finding,
                                  check=prompts.case_ok)
     except ModelFailed as e:
         return _person("case", "The case agent has no answer. A person has to decide", e)
     record = {"model": model, **a.model_dump(), "learnedFrom": len(learned)} | ({"before": {k: old[k] for k in ("recommendation", "action")}} if second else {})
+    if a.recommendation == "discard" and texting.ask_name(item) and texting.may_ask(item):  # it may only be the name that doesn't fit
+        return Result([("case", "contact", "ask", "The name may have been heard wrong. The tipper may know")], "contact", "done", record)
     if a.recommendation == "discard":
         return Result([("case", "vault", "result", "Doesn't fit the case. Filed")], None, "done", record)
     if a.confidence < SURE_ENOUGH:
@@ -215,7 +223,7 @@ async def case(db, item: dict, llm) -> Result:
 async def skeptic(db, item: dict, llm) -> Result:
     found, learned = item["steps"]["case"], await review.lessons(db)
     try:  # It sees the evidence and the recommendation, but not the reasons, or it might just repeat them.
-        a, model = await llm.ask(SKEPTIC, prompts.SKEPTIC + prompts.LEARN + prompts.HOUSE,
+        a, model = await llm.ask(SKEPTIC, prompts.SKEPTIC + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
                                  {**await _evidence(db, item), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections,
                                  check=prompts.skeptic_ok)
     except ModelFailed as e:
@@ -272,6 +280,8 @@ async def contact(db, item: dict, llm) -> Result:
     def send(question: str, record: dict) -> Result:
         return Result([("contact", item["from"], "ask", f"Question {n} of {texting.QUESTIONS}, by text")], record=record,
                       changes={"thread": [*item["thread"], {"from": "contact", "text": question, "at": now_iso()}], "texting": "asked"})
+    if texting.ask_name(item):
+        return send(texting.NAME, {"model": None, "question": texting.NAME, "about": "who"})
     if place := texting.place_question(item):
         return send(place, {"model": None, "question": place, "about": "where"})
     seen = texting.for_agents(item)

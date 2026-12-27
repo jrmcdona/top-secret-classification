@@ -5,7 +5,7 @@ from .rules.policy import AGENCIES, compose, decide
 from .rules.sentinel import Sentinel
 from .store import add_hops, add_release, change_item, sent_says
 
-AGAIN = {"told": "already told", "waiting": "still waiting for the duty officer", "refused": "the duty officer said no earlier"}
+AGAIN = {"told": "already told", "waiting": "still waiting for Local Authorities", "refused": "Local Authorities said no earlier"}
 
 
 async def share(db, item_id: str, case_id: str | None, packet: dict, to: str, turn: str = "") -> dict:

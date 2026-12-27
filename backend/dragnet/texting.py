@@ -18,6 +18,10 @@ _LINK = re.compile(r"""(?:[a-z][a-z0-9+.-]{1,20}://|www\.|(?:geo|mailto|tel|data
 _FILLER = set("a an and at is it its it's the this that here there here's in on see look click open link url map maps google apple location place spot pin address for you my our exactly".split())
 # Written by code, because the only thing to ask is known. The second is for someone who sends a link again.
 PLACE = ("We can't open links. What is the street address, or a landmark close to it?", "In words, please, without a link: which street is it on, or what stands next to it?")
+# Also written by code. It says nothing about who we are looking for.
+NAME = "What is the person's full name? Please spell it."
+# Someone may be hurt. Broad on purpose: a word too many only means that nobody is texted.
+_HARM = re.compile(r"\b(?:guns?|knife|knives|rifles?|pistols?|weapons?|armed|bombs?|hostages?|kidnap\w*|bleed\w*|blood|shots?|shoot\w*|stab\w*|kill\w*|hurt\w*|dead|die[sd]?|threat\w*|held|holding|tied|locked|trapped|scream\w*|crying|help|hiding|afraid|scared|follow\w*|police)\b", re.I)
 _PHONE = re.compile(r"^\+?[\d\s().-]{7,25}$")
 _STOP = re.compile(r"^\W*(stop|stop ?all|unsubscribe|cancel|end|quit|no more)\W*$", re.I)
 
@@ -60,10 +64,19 @@ def words(item: dict) -> str:
 
 
 def may_ask(item: dict, danger: bool = False) -> bool:
-    """Never when someone may be in danger: a phone that lights up can give a person away. The duty officer is awake for that."""
-    asked = sum(m["from"] == "contact" for m in item.get("thread") or [])
-    return bool(item.get("followUp") and item.get("texting") == "idle" and asked < QUESTIONS and not danger
-                and not (item["route"] or {}).get("alert") and not (item["steps"].get("intake") or {}).get("danger"))
+    """Never when someone may be in danger: a phone that lights up can give a person away. Local Authorities are alerted for that.
+    One exception, by the owner's decision: the name, when the only danger is that the wanted person is there now."""
+    asked, read = sum(m["from"] == "contact" for m in item.get("thread") or []), item["steps"].get("intake") or {}
+    if not item.get("followUp") or item.get("texting") != "idle" or asked >= QUESTIONS or danger:
+        return False
+    if (item["route"] or {}).get("alert") or read.get("danger"):
+        return ask_name(item) and read.get("harm") is False and not _HARM.search(full_text(words(item), item.get("draft")))
+    return True
+
+
+def ask_name(item: dict) -> bool:
+    """A recording that has only part of the name, and nobody has asked yet."""
+    return bool((item["steps"].get("intake") or {}).get("nameUnclear")) and NAME not in [m["text"] for m in item.get("thread") or []]
 
 
 def missing(item: dict) -> str:
