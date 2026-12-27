@@ -133,7 +133,8 @@ export function startLive(x) {
   // ---- The tipper's phone, simulated. Contact's questions come in on it, and whoever is at the screen answers ----
   const phone = { id: null, open: false };
   function texts(it) {
-    const ask = it.texting === "asked"; phone.id = it.id; phone.open = ask; clearTimeout(phone.away); if ($("phone").hidden) { $("phone").className = "off"; $("phone").hidden = false; void $("phone").offsetWidth; } $("phone").className = ask ? "ask" : ""; $("phc").textContent = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/ [AP]M$/, ""); $("phn").textContent = it.contact ?? "The tipper";
+    const ask = it.texting === "asked", asked = `${it.id} ${it.thread.filter((m) => m.from === "contact").length}`; if (ask && phone.answered === asked) return; phone.asked = asked;   // an older copy of the tip must not bring back a question that has its answer
+    phone.id = it.id; phone.open = ask; clearTimeout(phone.away); if ($("phone").hidden) { $("phone").className = "off"; $("phone").hidden = false; void $("phone").offsetWidth; } $("phone").className = ask ? "ask" : ""; $("phc").textContent = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/ [AP]M$/, ""); $("phn").textContent = it.contact ?? "The tipper";
     $("phl").innerHTML = it.thread.map((m) => `<li class="${m.from === "contact" ? "contact" : "tipper"}">${esc(m.text)}</li>`).join(""); $("phl").scrollTop = 1e6;
     $("phs").textContent = ask ? "Text STOP to end it" : { stopped: "No more texts", closed: "Closed. Local Authorities have decided" }[it.texting] ?? (["done", "waiting", "failed"].includes(it.status) ? "Thanks. Nothing else to ask for now" : "The agents are reading the answer");
   }
@@ -144,7 +145,8 @@ export function startLive(x) {
   $("phx").onclick = putAway;
   $("phone").onsubmit = async (e) => {
     e.preventDefault(); const t = $("pht").value.trim(), id = phone.id, b = $("phone").querySelector(".go"); if (!t || b.disabled) return; b.disabled = true;
-    try { await api.reply(id, t); $("pht").value = ""; $("phl").insertAdjacentHTML("beforeend", `<li class="tipper">${esc(t)}</li>`); $("phl").scrollTop = 1e6; $("phone").className = ""; $("phs").textContent = "Delivered"; phone.open = false; const now = phone.away = setTimeout(() => { if (phone.away === now) putAway(); }, 1500); } catch (err) { if (err.status === 409) { const it = await api.getItem(id).catch(() => null); if (it) texts(it); } else $("phs").textContent = `${err.message}. Try again.`; } finally { b.disabled = false; }
+    const q = phone.asked;
+    try { await api.reply(id, t); phone.answered = q; $("pht").value = ""; $("phl").insertAdjacentHTML("beforeend", `<li class="tipper">${esc(t)}</li>`); $("phl").scrollTop = 1e6; $("phone").className = ""; $("phs").textContent = "Delivered"; phone.open = false; const now = phone.away = setTimeout(() => { if (phone.away === now) putAway(); }, 1500); } catch (err) { if (err.status === 409) { phone.answered = q; $("phone").className = ""; $("phs").textContent = "This question is closed"; phone.open = false; phone.away = setTimeout(putAway, 1500); } else $("phs").textContent = `${err.message}. Try again.`; } finally { b.disabled = false; }
   };
   // ---- Alleged sightings: where the tips say someone was. Found in the words of each item, in the page, and only drawn ----
   const said = new Map(), day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });

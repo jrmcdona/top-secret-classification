@@ -24,6 +24,8 @@ Merge into `main`. Two workflows start by themselves, and nobody has to press an
 
 **They don't wait for each other.** For a few minutes the new page can talk to the old back end. So a new page has to cope with an API that doesn't know the newest thing yet, and it is best not to demo in the middle of a deployment.
 
+**A browser may show the old site for up to ten minutes,** because GitHub Pages lets it keep files that long. Ctrl+F5 gets the new one at once. Page and scripts always belong together: `pages.yml` puts the commit in the address of every script with [`frontend/version.sh`](../frontend/version.sh).
+
 **The site isn't held back by a failed test.** Only the back end is. That is why a pull request should be green before it is merged.
 
 ## What happens after a merge

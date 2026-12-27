@@ -18,6 +18,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Browsers keep each file for ten minutes. With the commit in every address, a new page never runs with an old script.
+      - run: bash frontend/version.sh "$GITHUB_SHA"
       - uses: actions/upload-pages-artifact@v3
         with: { path: frontend }
       - id: deploy
