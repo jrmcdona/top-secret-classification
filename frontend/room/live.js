@@ -6,6 +6,7 @@ import { LOOK, describe, unknown } from "../rules/subject.js";
 import { record, peaksOf, heard } from "./evidence.js";
 import { placeIn } from "./sightings.js";
 import { outcome } from "./filed.js";
+import { BUSY } from "./agents.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NAMED = { Classification: "classify", "Fact Finder": "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison", Contact: "contact" };
 
@@ -44,7 +45,7 @@ export function startLive(x) {
   const went = new Map();
   function follow(h) {
     const w = went.get(h.itemId); if (!w) return; const n = x.nameOf(h.to), put = (name, list) => { for (const k of ["told", "asks", "not"]) w[k].delete(name); w[list].add(name); };
-    if (h.from === "liaison" && h.to === "exchange") w.of = parseInt(h.says.match(/\d+/)?.[0] ?? "0", 10);
+    if (h.from === "liaison" && h.to === "exchange") w.of = h.says.endsWith("no other agency") ? 0 : h.says.startsWith("Liaison suggests: ") ? h.says.split(",").length : parseInt(h.says.match(/\d+/)?.[0] ?? "0", 10);
     else if (h.from === "exchange" && (h.kind === "full" || h.kind === "tearline")) put(n, "told");
     else if (h.kind === "approve") put(h.says.replace(/^Release to (.*?)\?.*$/, "$1"), "asks");
     else if (h.from === "exchange" && (h.kind === "deny" || h.kind === "hold")) put(h.says.split(": ")[0], "not");
@@ -97,7 +98,7 @@ export function startLive(x) {
   const WORKING = ["received", "routed", "read", "transcribing"];
   function rest() {
     const on = holding(); x.radar(!on && !busy && !q.length); if (busy || !$("filed").hidden || (q.length && !on) || x.quiet() < 3500) return;
-    if (on) { const k = others(), asked = item?.id === run.id && item.texting === "asked"; return x.idle("Tip in progress", `${asked ? "Waiting for the tipper to answer on the phone" : "The agents are working on it"}${k ? `. ${k} more ${k === 1 ? "tip waits" : "tips wait"}` : ""}`); }
+    if (on) { const k = others(), asked = item?.id === run.id && item.texting === "asked"; return x.idle("Tip in progress", `${asked ? "Waiting for the tipper to answer on the phone" : BUSY[past.get(run.id)?.at(-1)?.to] ?? "The agents are working on it"}${k ? `. ${k} more ${k === 1 ? "tip waits" : "tips wait"}` : ""}`); }
     const n = past.size, l = [...past.values()].at(-1)?.[0], at = l && new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (item && WORKING.includes(item.status) && !["rules", "quarantine"].includes(item.route?.endpoint) && Date.now() - new Date(item.receivedAt) < 180000) return x.idle("The agents are working on it", "The next answer shows here by itself");
     x.idle("Waiting for a new tip", n ? `${n} so far. The last one came in at ${at}` : "Press New tip to send one"); if (cur && !$("kind").textContent.startsWith("Last tip")) $("kind").textContent = `Last tip: ${$("kind").textContent.toLowerCase()}`;
@@ -198,7 +199,7 @@ export function startLive(x) {
     if (bad) { x.voice(h.from === "sentinel" ? "Sentinel has stopped a message" : "Wake the duty officer"); if (h.from === "sentinel") x.sentinel(h.says); }
     if (h.kind === "tearline") $("item").classList.add("cut");
     if (x.known(h.from) && x.known(h.to)) await x.send(h.from === "exchange" && sentBy.delete(`${h.itemId}|${h.to}`) ? { ...h, from: "officer" } : h); else await x.tick(400);
-    shared(h); 
+    shared(h); if (BUSY[h.to]) { x.say(BUSY[h.to]); await x.tick(1600); }
     if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) { answers(); if ((h.from === "transcriber" || h.to === "contact") && item.text) await whereabouts(true); } } 
     if (h.from === "officer" || h.to === "officer" || h.from === "exchange") await review(true);
     if (h.from === "contact" && h.kind === "ask") await ring(h.itemId);

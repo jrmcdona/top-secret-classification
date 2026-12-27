@@ -2,6 +2,8 @@
 // What a model wrote is shown here only, as text.
 export const AGENTS = { classify: ["Classification", 76, 23], intake: ["Fact Finder", 76, 34.5], case: ["Case agent", 76, 46], skeptic: ["Skeptic", 76, 57.5], liaison: ["Liaison", 76, 69], contact: ["Contact", 76, 80.5] };
 export const AGENT_LINKS = [["classify", "intake"], ["intake", "case"], ["case", "skeptic"], ["skeptic", "liaison"], ["liaison", "contact"]];
+/** What the screen says while this agent has the tip. Without one, it says that the agents are working on it */
+export const BUSY = { liaison: "Liaison is writing and sending the report" };
 /** What each stop is, for its tooltip. Only AGENTS are AI */
 const AGENCY = "Agency";
 export const ABOUT = {
@@ -14,7 +16,7 @@ const JOB = {
   intake: "Takes out the facts, each with the exact words that say so, and says who it is about.",
   case: "Compares the facts with what is known about this person, and recommends what to do.",
   skeptic: "Looks for what is wrong with the recommendation. It isn’t told the reasons, so that it doesn’t just repeat them.",
-  liaison: "Says who else needs to know, and writes it for them. Rules decide who is really told.",
+  liaison: "Picks which agencies to alert, writes the report, and sends it out. The rules decide who is allowed to get it.",
   contact: "Texts the tipper a question when something is missing. Three at most, only if they agreed, and never when someone may be in danger. It doesn’t see the case file.",
 };
 const DO = { act: "Act on it", watch: "Watch, and wait", discard: "Discard it" }, WORD = { full: "Full report", tearline: "Tear line", hold: "Held", deny: "Refused" };

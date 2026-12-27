@@ -38,6 +38,7 @@ class Result:
     changes: dict = field(default_factory=dict)
     stuck: str | None = None  # why a person has to look. Set by code, never by a model
     again: bool = False  # another try may help
+    wait: int = 0  # seconds before the next step may start
 
 
 Step = Callable[..., Awaitable[Result]]
@@ -157,7 +158,7 @@ async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
         if not mine(d):
             log.warning("%s was too slow with %s. Another worker has it", name, item_id)
             return False
-        d.update(r.changes, next=r.next, claimedBy=None, claimUntil=0, tries=0)
+        d.update(r.changes, next=r.next, claimedBy=None, claimUntil=time.time() + r.wait if r.wait else 0, tries=0)
         if r.status:
             d["status"] = r.status
         if r.record is not None:
