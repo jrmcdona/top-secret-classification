@@ -15,7 +15,7 @@ export function broadcast(p, tools) {
   const box = document.getElementById("news"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, hotel = HOTEL[p.id % HOTEL.length], room = 200 + (p.id * 37) % 90, town = p.city.split(",")[0], home = /, [A-Z]{2}$/.test(p.city), set = new Set(tools.custody ?? caught()); set.add(p.id); const left = 20 - set.size, count = WORDS[left], cap = count[0].toUpperCase() + count.slice(1);
   const shots = [
     { img: "corridor", ms: 6400, mode: "ops", head: home ? "Team in position" : "FBI and local police in position", sub: `${hotel}, ${p.city}. Second floor`, say: `Flash. ${home ? "F B I team" : "Local police and the F B I"} in position. ${town}. Second floor.`, cls: "in" },
-    { img: "door", ms: 5000, mode: "ops", head: `Entry. Room ${room}`, sub: "Hands. Let me see your hands", say: "Entry. Entry.", cls: "hit" },
+    { img: "door", ms: 5000, mode: "ops", head: `Going in. Room ${room}`, sub: "Hands. Let me see your hands", say: "Go, go, go! Let me see your hands!", cls: "hit" },
     { img: "face", ms: 7400, mode: "ops", head: "Subject in custody", sub: `${p.n}. Number ${p.id} of the twenty`, say: `Subject in custody. ${p.n}. Number ${p.id}.`, cls: "face" },
     { img: "walk", ms: 9500, mode: "tv", head: `${p.n} arrested`, sub: LAST[p.id], say: `Breaking news. ${p.n} has been arrested in a ${town} hotel. ${left ? `${cap} ${left === 1 ? "is" : "are"} still at large.` : "No one is left on the list."}`, cls: "out" },
   ];
