@@ -96,6 +96,13 @@
         "decision": { "enum": ["go_on", "file"] }
       }
     },
+    "cameras": {
+      "type": "object",
+      "description": "The simulated camera check. Only on an item that fits a case and has a street address.",
+      "required": ["near", "count", "camera", "score"],
+      "additionalProperties": false,
+      "properties": { "near": { "type": "string", "maxLength": 80 }, "count": { "type": "integer", "minimum": 2, "maximum": 4 }, "camera": { "type": ["integer", "null"] }, "score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 } }
+    },
     "followUp": { "type": "boolean", "description": "Only on an item whose sender may be texted. The next two come with it." },
     "texting": { "enum": ["idle", "asked", "stopped", "closed"] },
     "thread": {

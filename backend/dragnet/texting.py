@@ -44,6 +44,12 @@ _STREET = re.compile(r"\b\d{1,5}[A-Za-z]?\s+(?:[A-Z0-9][\w'’.-]*\s+){0,4}(?:St
                      r"|\b(?:[A-Z][\w'’-]*(?:straat|strasse|straße|gasse|gracht|kade|weg|plein|laan|platz|allee)|(?:Rue|Calle|Via|Avenida|Rua|Plaza)\s+(?:\w+\s+){0,3}\w+)\s+\d{1,5}\b")
 
 
+def address(item: dict) -> str | None:
+    """The street address that the tipper gave last."""
+    found = [m[0] for m in _STREET.finditer(without_links(words(item)))]
+    return found[-1][:80] if found else None
+
+
 def wants_address(item: dict, names: list[str]) -> bool:
     """A place, but no street address, and nobody has asked for one yet."""
     if any(m["from"] == "contact" and m["text"] in (ADDRESS, *PLACE) for m in item.get("thread") or []):

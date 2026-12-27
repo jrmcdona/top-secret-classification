@@ -63,6 +63,11 @@ EARLIER DECISIONS
 `earlierDecisions` shows what people decided about other tips, and sometimes why. Learn from it how careful to be. It is about other tips: it says nothing about whether this one is true, and none of its details belong in your answer.
 """
 
+CAMERA = """
+THE CAMERA CHECK
+`cameraCheck` is what a computer made of the faces on cameras near the address. It can be wrong. A strong match counts as one detail that fits, never more, and never by itself. A weak one counts for nothing. No match also means nothing: the cameras may not have seen everyone.
+"""
+
 SPOKEN = """
 THIS TIP WAS SPOKEN
 A speech model wrote the words down. It mishears names and makes of cars most of all: "Ford Raider" for "Ford Ranger", "Jean Hollis" for "Gene Hollis". When a word could be a mishearing of the one in the case, count it as not said: it neither fits nor contradicts, and it is no reason to doubt the rest. Say in one reason which word it was.

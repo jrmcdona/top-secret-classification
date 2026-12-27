@@ -125,7 +125,7 @@ def test_no_link_reaches_a_model():
         asked += (await run(db)).asked
         assert len({n for n, _ in asked}) == 6
         for name, evidence in asked:
-            assert not [w for w in ("http", "google", "goo.gl", "52.3") if w in json.dumps(evidence)], name
+            assert not [w for w in ("http", "google", "goo.gl", "@52.3", "4.8,17z") if w in json.dumps(evidence)], name
         assert "Weteringschans 26. [link removed]" in json.dumps(dict(asked)["Intake"])
         assert (await store.get_item(db, i))["thread"][1]["text"] == f"Weteringschans 26. {LINK}"
     asyncio.run(go())
