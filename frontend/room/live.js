@@ -63,7 +63,7 @@ export function startLive(x) {
   /** The line in the log that starts an item. Press it to look at that item again */
   function heading(h, at) {
     const li = x.log(h.says, "new", at), b = document.createElement("button"); b.type = "button"; b.className = "again"; heads.set(h.itemId, [b, h.says]); name(h.itemId, h.caseId); li.lastChild.replaceChildren(b);
-    b.onclick = async () => { if (busy || q.length) return x.say("Wait until this one is finished"); busy = true; try { const l = past.get(h.itemId) ?? [h]; await focus({ itemId: h.itemId, caseId: l.at(-1).caseId }, false); x.say(l.at(-1).says); faces(); } finally { busy = false; } };
+    b.onclick = async () => { if (busy || q.length) return x.say("Wait until this one is finished"); busy = true; try { const l = past.get(h.itemId) ?? [h]; await focus({ itemId: h.itemId, caseId: l.at(-1).caseId }, false); x.say(l.at(-1).says); const who = byCode(l.at(-1).caseId)?.n; if (who) x.beacon([who, $("lvl").hidden ? "" : $("lvl").textContent].filter(Boolean).join(". ")); faces(); } finally { busy = false; } };
   }
   const level = (l, hit) => { $("lvl").hidden = false; $("lvl").textContent = l; $("lvl").className = hit ? "hit" : ""; };
 
@@ -88,7 +88,7 @@ export function startLive(x) {
     let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.say("The room is listening"); x.voice("The room is listening"); return h.last; }
     const cut = h.hops.findIndex((m) => m.kind === "arrive"); for (const m of cut > 0 ? h.hops.slice(cut) : h.hops) { keep(m); count(m); if (m.caseId) name(m.itemId, m.caseId); if (m.kind === "arrive") heading(m, m.at); else x.log(m.says, m.kind === "alert" ? "bad" : "", m.at); }
     x.total(); const all = [...past.values()], l = all.findLast((v) => byCode(v.at(-1).caseId)) ?? all.at(-1), n = past.size;   // the latest that is about someone we know
-     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (!q.length) { const all = `${n} ${n === 1 ? "signal" : "signals"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(`${all}. The room is listening`); x.voice(`${all}. ${who ? `The latest is about ${who}. ` : ""}The room is listening`); } faces(); return h.last;
+     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (!q.length) { const all = `${n} ${n === 1 ? "signal" : "signals"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(`${all}. The room is listening`); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}The room is listening`); } faces(); return h.last;
   }
   let up = null; roster().catch(() => x.log("The case files can’t be read from the back end", "bad")).then(restore).then((from) => api.events((h) => { if (h?.kind === "reset") q.length = 0; if (h?.itemId && typeof h.says === "string") q.push(h); }, (ok) => { if (ok === up) return; if (!ok && up !== null) { x.log("The line to the network is down. Trying again", "bad"); x.say("The line is down"); } if (ok && up === false) x.log("The line is back. Nothing was missed", "new"); up = ok; $("net").textContent = ok ? "Live" : "No line"; $("net").className = ok ? "" : "bad"; }, from));
 
