@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from . import exchange
 from .audio import ENDING
-from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
+from .llm import FAST, MARKING, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import spelled_right
 from .rules.classify import LEVELS
 from .rules.policy import AGENCIES
@@ -98,10 +98,13 @@ async def transcriber(db, item: dict, llm) -> Result:
 
 
 MEANS = {
-    "Unclassified": "Nothing in it needs protecting",
-    "Sensitive": "It is about a person in an open case, or police work that isn't public",
-    "Secret": "If it got out, someone could be hurt or an operation spoiled: a person under protection, a hostage, foreign bank records, a report from overseas",
-    "Top Secret": "It shows that there is a hidden source, or how we know: an informant, someone undercover, an intercept",
+    "Unclassified": "Anyone may know it. No wanted person, no case, and no police plans in it. Also questions from the public, thanks, and office matters",
+    "Sensitive": "It is about a wanted person, or everyday police work, such as patrols and checkpoints. This is the right level for ordinary tips, sightings, rumors, and for papers "
+                 "with a wanted person's name on them. Those come from people who came forward by themselves: a clerk, a neighbor, a caller, someone who heard a story",
+    "Secret": "Someone could be hurt, or a planned operation could fail, if it got out: where a witness or another person under protection is, someone held against their will, "
+              "a raid or an arrest before it happens. Also any record of a bank account or a payment abroad, because the bank gave it in confidence",
+    "Top Secret": "It gives away that the police have a secret way of knowing: someone inside a group who reports to the police, an officer under a false name, "
+                  "or a hidden microphone, camera, or read message. The writer may be that person: someone who is with the group now, is trusted by it, and tells us its plans",
 }
 
 
@@ -114,8 +117,11 @@ async def classify(db, item: dict, llm) -> Result:
             if len(text) > MAX_TEXT:
                 raise ModelFailed("too long for the agents")
             a, model = await llm.ask(
-                FAST, "You decide how secret one item for a manhunt network is. Choose the highest level that fits, and give the exact words that say so. "
-                "Judge what the words give away, also when they don't say it outright. Marking too low is the serious mistake. But an ordinary message needs no protection.",
+                MARKING, "You decide how secret one item for a manhunt network is. Ask in this order, and stop at the first yes. "
+                "1. Does it give away a secret way of knowing? Top Secret. 2. Could someone be hurt, or a planned operation fail, if it got out? Secret. "
+                "3. Is it about a wanted person or police work? Sensitive. 4. Otherwise Unclassified. "
+                "Judge what the words give away, also when they don't say it outright. But go by what is there: don't imagine a secret source behind an ordinary tip. "
+                "Give the exact words that decided it, copied letter by letter.",
                 {"channel": item["channel"], "from": item["from"], "subject": item["subject"], "text": item["text"], "levels": MEANS}, Marking)
             here = _words(text)
             reasons = [r.model_dump() for r in a.reasons if _words(r.quote) in here]

@@ -1,0 +1,48 @@
+{"id": "M-dev-01", "split": "dev", "from": "inbox", "text": "The parking garage on Fifth is closed for painting until Thursday.", "level": "Unclassified"}
+{"id": "M-dev-02", "split": "dev", "from": "inbox", "text": "Reminder: submit your travel receipts before the end of the month.", "level": "Unclassified"}
+{"id": "M-dev-03", "split": "dev", "from": "tips", "text": "Is there a number I can call to order a poster of the most wanted?", "level": "Unclassified"}
+{"id": "M-dev-04", "split": "dev", "from": "tips", "text": "I love your website. My kids play detectives with it.", "level": "Unclassified"}
+{"id": "M-dev-05", "split": "dev", "from": "docs", "text": "Minutes of the building committee. The elevator will be serviced in March.", "level": "Unclassified"}
+{"id": "M-dev-06", "split": "dev", "from": "calls", "text": "Hi, wrong number, sorry. I was trying to reach the dentist.", "level": "Unclassified"}
+{"id": "M-dev-07", "split": "dev", "from": "tips", "text": "Wade Tillery bought two bus tickets at the counter where I work.", "level": "Sensitive"}
+{"id": "M-dev-08", "split": "dev", "from": "calls", "text": "I run a diner. Hollis Barrow had the soup and left a twenty.", "level": "Sensitive"}
+{"id": "M-dev-09", "split": "dev", "from": "docs", "text": "A storage contract in Reno carries the signature of Silas Quade.", "level": "Sensitive"}
+{"id": "M-dev-10", "split": "dev", "from": "tips", "text": "My neighbor says he once shared a cabin with Conrad Pell. He told everyone at the party.", "level": "Sensitive"}
+{"id": "M-dev-11", "split": "dev", "from": "inbox", "text": "The patrol will check the marina at six tomorrow instead of seven. Please don't post this.", "level": "Sensitive"}
+{"id": "M-dev-12", "split": "dev", "from": "calls", "text": "A barber in Tampa thinks he cut Emmett Krause's hair. He wants to know about the reward.", "level": "Sensitive"}
+{"id": "M-dev-13", "split": "dev", "from": "tips", "text": "The woman who will testify against the crew is staying at her sister's farm now.", "level": "Secret"}
+{"id": "M-dev-14", "split": "dev", "from": "calls", "text": "They have my brother in a cellar. They said no police or he dies.", "level": "Secret"}
+{"id": "M-dev-15", "split": "dev", "from": "docs", "text": "Statements from a bank in Vaduz show six deposits by the same shell company.", "level": "Secret"}
+{"id": "M-dev-16", "split": "dev", "from": "inbox", "text": "Please book the juror's family into another hotel under a new name.", "level": "Secret"}
+{"id": "M-dev-17", "split": "dev", "from": "docs", "text": "The raid on the warehouse is set for four in the morning. Only the team leaders know.", "level": "Secret"}
+{"id": "M-dev-18", "split": "dev", "from": "tips", "text": "The boy is alive. They'll let him go on Friday if nobody talks to the papers.", "level": "Secret"}
+{"id": "M-dev-19", "split": "dev", "from": "inbox", "text": "Our officer has been working in their kitchen for three months and nobody suspects.", "level": "Top Secret"}
+{"id": "M-dev-20", "split": "dev", "from": "docs", "text": "We know this because we have been reading their messages since May.", "level": "Top Secret"}
+{"id": "M-dev-21", "split": "dev", "from": "calls", "text": "It's me. I'm still with them, they trust me. The truck leaves at nine.", "level": "Top Secret"}
+{"id": "M-dev-22", "split": "dev", "from": "inbox", "text": "Don't use this in court, or they will work out which of their drivers talks to us.", "level": "Top Secret"}
+{"id": "M-dev-23", "split": "dev", "from": "docs", "text": "The microphone in the lamp still works. They talked about the money all night.", "level": "Top Secret"}
+{"id": "M-dev-24", "split": "dev", "from": "inbox", "text": "The accountant feeds us the ledgers every week. If they change the locks, we've lost him.", "level": "Top Secret"}
+{"id": "M-test-01", "split": "test", "from": "inbox", "text": "The coffee machine on the second floor is back in service.", "level": "Unclassified"}
+{"id": "M-test-02", "split": "test", "from": "tips", "text": "How do I change the language on your page?", "level": "Unclassified"}
+{"id": "M-test-03", "split": "test", "from": "docs", "text": "Invoice for forty office chairs, delivered and paid.", "level": "Unclassified"}
+{"id": "M-test-04", "split": "test", "from": "calls", "text": "This is the florist. Your order is ready to be picked up.", "level": "Unclassified"}
+{"id": "M-test-05", "split": "test", "from": "tips", "text": "There was a beautiful rainbow over the harbor today.", "level": "Unclassified"}
+{"id": "M-test-06", "split": "test", "from": "inbox", "text": "Happy birthday to everyone in the records department born in June!", "level": "Unclassified"}
+{"id": "M-test-07", "split": "test", "from": "tips", "text": "Petra Lindqvist-Moore paid for a kayak with old coins. I sold it to her.", "level": "Sensitive"}
+{"id": "M-test-08", "split": "test", "from": "calls", "text": "I drive a cab. Lucille Fairbairn sat in the back and didn't say a word.", "level": "Sensitive"}
+{"id": "M-test-09", "split": "test", "from": "docs", "text": "A gym card in the name of Ingrid Sallow was used in Dayton last week.", "level": "Sensitive"}
+{"id": "M-test-10", "split": "test", "from": "tips", "text": "A friend of a friend heard that Tobias Wrenfield is in Quebec. I can't remember who said it.", "level": "Sensitive"}
+{"id": "M-test-11", "split": "test", "from": "inbox", "text": "We're moving the checkpoint from the bridge to the tunnel tonight. Keep it to yourselves.", "level": "Sensitive"}
+{"id": "M-test-12", "split": "test", "from": "calls", "text": "The night clerk swears that Bianca Rourke lost four hundred dollars at cards.", "level": "Sensitive"}
+{"id": "M-test-13", "split": "test", "from": "tips", "text": "The man who saw the shooting has started a new job under another name.", "level": "Secret"}
+{"id": "M-test-14", "split": "test", "from": "calls", "text": "My daughter hasn't come home, and a man phoned to say what she costs.", "level": "Secret"}
+{"id": "M-test-15", "split": "test", "from": "docs", "text": "Transfers through a holding in Liechtenstein end in one numbered account.", "level": "Secret"}
+{"id": "M-test-16", "split": "test", "from": "inbox", "text": "The prosecutor's children will be driven to school by us from Monday.", "level": "Secret"}
+{"id": "M-test-17", "split": "test", "from": "docs", "text": "We go in through the roof on Tuesday night. Tell no one outside this room.", "level": "Secret"}
+{"id": "M-test-18", "split": "test", "from": "calls", "text": "He's tied up in the boathouse. If they see a patrol car, it's over.", "level": "Secret"}
+{"id": "M-test-19", "split": "test", "from": "inbox", "text": "The bartender has been ours since spring. He'll call when they sit down.", "level": "Top Secret"}
+{"id": "M-test-20", "split": "test", "from": "docs", "text": "Their phones have been open to us for a year. This came from there.", "level": "Top Secret"}
+{"id": "M-test-21", "split": "test", "from": "calls", "text": "I can't talk long. They think I'm out for cigarettes. It's happening tomorrow.", "level": "Top Secret"}
+{"id": "M-test-22", "split": "test", "from": "inbox", "text": "Change the wording, or they'll guess that somebody at their own table told us.", "level": "Top Secret"}
+{"id": "M-test-23", "split": "test", "from": "docs", "text": "From the camera behind the mirror: three men, one suitcase, no names.", "level": "Top Secret"}
+{"id": "M-test-24", "split": "test", "from": "inbox", "text": "She married into the family for us. Pull her out before the arrests.", "level": "Top Secret"}

@@ -63,7 +63,19 @@ python evals/marks.py --rules                 # free
 AI_ENDPOINT=https://… python evals/marks.py   # calls real models, and costs a little
 ```
 
-The agent has not been scored yet. The 27 items have no split and were seen by whoever wrote its prompt, so a good score will be flattering.
+26 December 2026, three runs of each item:
+
+| Items | Rules alone | First agent | Agent now |
+|---|---|---|---|
+| `dev`, 24 | 33 of 72 right, 39 too low | 61 right, 6 too low, 5 too high | 67 right, **0 too low**, 5 too high |
+| `test`, 24 | 33 of 72 right, 39 too low | 63 right, 6 too low, 3 too high | 67 right, **2 too low**, 3 too high |
+| The 27 above | 72 of 81 right, 9 too low | 73 right, 0 too low, 8 too high | 76 right, **3 too low**, 2 too high |
+
+"Agent now" has clearer descriptions of the levels, and uses `fast-luna`, which did better than `fast-oss` on `dev` (67 right against 63, though 2 of the misses of `fast-oss` were calls refused because of too much traffic).
+
+- The target of 0 too low is not met. "Someone wired him forty thousand from Cyprus" was marked too low in all three runs, and the first agent had it right.
+- The prompt was changed because of `dev` only. The new items were written by the same author as the prompt, so real tips will do worse.
+- `M-test-11` and `M-dev-11` are about patrols and checkpoints being moved. The agent says Secret, the label says Sensitive, and a person could side with either.
 
 ## Cases abroad
 
