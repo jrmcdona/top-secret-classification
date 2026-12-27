@@ -21,7 +21,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `GET /api/items/{id}/audio` | The recording itself | The whole file, or `404` |
 | `POST /api/items/{id}/replies` | `{ "text": "Around noon." }`, 600 characters at most. What the tipper texts back. See [Follow-up questions](#follow-up-questions) | `204`, `404` if nobody is texted about it, or `409` if no question is waiting |
 | `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. All of it comes from Cosmos DB. A change made there shows within half a minute | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
-| `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }` | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
+| `POST /api/subjects` | Opens a case from a tip: `{ "itemId": "itm_…", "look": { … } }` | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
 | `POST /api/arrests` | `{ "caseId": "DN-541" }`. For a person at the screen. See also [the automatic arrest](#the-automatic-arrest) | `201` with `id caseId at by`, `404`, or `409` if already in custody |
 | `DELETE /api/arrests` | Sets everyone loose, for the next demo | `204` |
 | `GET /api/hops` | What has happened since the last reset, so that a page doesn't open empty: the latest 400 messages. Anyone may read it, as with `events` | `{ "last": 123, "hops": [ … ] }`. Send `last` as `Last-Event-ID` to go on from there |
@@ -108,7 +108,7 @@ The CIA gets foreign matters: a cable, or a tip that names a country or a large 
 
 ## New people, and who has been arrested
 
-A signal can describe someone who isn't one of the twenty. That person joins the board, gets a face, and stays there after a restart.
+A tip can describe someone who isn't one of the twenty. That person joins the board, gets a face, and stays there after a restart.
 
 ```json
 { "n": "Subject 21", "id": 21, "code": "DN-541", "seen": "2026-12-25", "for": null, "city": null, "reward": null,
@@ -118,9 +118,9 @@ A signal can describe someone who isn't one of the twenty. That person joins the
 ```
 
 **Rules**
-- **A new person is only ever called "Subject 21", 22, and so on.** A name from the signal is kept in the item and never shown, spoken, or put in a broadcast. Otherwise anyone could type a real person's name and get a convincing video of their arrest.
+- **A new person is only ever called "Subject 21", 22, and so on.** A name from the tip is kept in the item and never shown, spoken, or put in a broadcast. Otherwise anyone could type a real person's name and get a convincing video of their arrest.
 - **No photo may be uploaded or copied.** Faces come only from the options in `look`. Anything else in it is refused. The choices are those of `LOOK` in `frontend/rules/subject.js`.
-- What the signal doesn't say is `null`, and the drawing job picks something. The page marks those as unknown. Every field of `frontend/people.js` is there, but for a new person most are `null`, so check before you format one.
+- What the tip doesn't say is `null`, and the drawing job picks something. The page marks those as unknown. Every field of `frontend/people.js` is there, but for a new person most are `null`, so check before you format one.
 - `sex`, `skin` and the rest describe an invented character for drawing. They are never used to decide who is dangerous, who matches, or who is told.
 
 | `look` | One of these, or `null` |

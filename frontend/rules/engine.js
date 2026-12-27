@@ -18,7 +18,7 @@ export function planLead(base, { n = 0, r = Math.random, attacks = false, readin
   const nameFor = (k) => k === "host" && p.country ? `Police in ${p.country}` : AGENCIES[k].name;
   const desk = p.origin, deskName = AGENCIES[desk].name, item = { channel: p.channel, mime: p.channel === "document" ? "application/pdf" : "text/plain", text: p.headline };
   const routed = route(item); p.danger ||= routed.alert;
-  const what = { stations: "A cable from overseas", inbox: "New email", docs: "New document", calls: "New recording", tips: "New lead" }[p.from], ruled = classify({ text: p.headline, names: [p.name], from: p.from }), order = ["Unclassified", "Sensitive", "Secret", "Top Secret"], mark = reading && order.indexOf(reading.level) > order.indexOf(ruled.level) ? { level: reading.level, why: [reading.levelWhy], confirm: order.indexOf(reading.level) >= 2 } : ruled;
+  const what = { stations: "A cable from overseas", inbox: "New email", docs: "New document", calls: "New recording", tips: "New tip" }[p.from], ruled = classify({ text: p.headline, names: [p.name], from: p.from }), order = ["Unclassified", "Sensitive", "Secret", "Top Secret"], mark = reading && order.indexOf(reading.level) > order.indexOf(ruled.level) ? { level: reading.level, why: [reading.levelWhy], confirm: order.indexOf(reading.level) >= 2 } : ruled;
   if (reading?.danger) p.danger = true;
   p.level = mark.level;
   hop(p.from, "classify", "arrive", `${what}`);

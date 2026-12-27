@@ -27,7 +27,7 @@ export function decideSubject(reading, known = []) {
   if (!s || s.role === "none") return { open: false, reason: "No one is described" };
   if (s.role !== "suspect") return { open: false, reason: `The person described is a ${s.role}, not a suspect` };
   if (s.minor) return { open: false, reason: "A child is never put on the board" };
-  if (reading.planted) return { open: false, reason: "The signal gives orders to the machine" };
+  if (reading.planted) return { open: false, reason: "The tip gives orders to the machine" };
   if (!s.why) return { open: false, reason: "Nothing says what they did" };
   const one = s.same && known.find((k) => k.id === s.same); if (one) { const { agree, clash } = compareTo(s, one); if (agree >= 2 && !clash) return { open: false, same: one.id, reason: `Agrees with Subject ${one.id} on ${agree} details` }; if (agree && !clash) return { open: false, reason: `Could be Subject ${one.id}, but one detail is not enough` }; }
   if (facts(s) < 2) return { open: false, reason: "Too little to go on. Two details are needed" };

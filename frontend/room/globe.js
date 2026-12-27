@@ -3,6 +3,7 @@ import world from "./world.js";
 const D = Math.PI / 180, vec = (lon, lat) => [Math.cos(lat * D) * Math.cos(lon * D), Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D)];
 const pack = (a, k) => { const o = new Float32Array(a.length / 2 * 3); for (let i = 0, j = 0; i < a.length; i += 2) { const v = vec(a[i] / k, a[i + 1] / k); o[j++] = v[0]; o[j++] = v[1]; o[j++] = v[2]; } return o; };
 const DOTS = pack(world.dots, 10), US = pack(world.us, 100), FINE = pack(world.fine, 10), BORDERS = world.borders.map((l) => pack(l, 100)), STATES = world.states.map((l) => pack(l, 100)), COAST = world.coast.map((l) => pack(l, 100));
+const DC = [-77.04, 38.9], DC_KEY = DC.join();
 // 3:14 in the morning, Central time, on December 22
 const SUN = vec(41, -23.4), ease = (t) => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
@@ -18,13 +19,24 @@ export class Globe {
   }
   put(x, y, z) { const m = this.m; return [this.cx + this.r * (m[3] * x + m[4] * y), this.cy - this.r * (m[6] * x + m[7] * y + m[8] * z), m[0] * x + m[1] * y + m[2] * z]; }
   /** A line over the surface between two places. It stays lit, and fades to a dull red. */
-  arc(a, b, now, ms) { const p = vec(...a), q = vec(...b), w = Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) || 1e-4, n = 48, pts = []; for (let i = 0; i <= n; i++) { const t = i / n, u = Math.sin((1 - t) * w) / Math.sin(w), v = Math.sin(t * w) / Math.sin(w), h = 1 + Math.sin(Math.PI * t) * w * .16; pts.push([(p[0] * u + q[0] * v) * h, (p[1] * u + q[1] * v) * h, (p[2] * u + q[2] * v) * h]); } this.arcs.push({ pts, at: now, ms: Math.max(1, ms), end: b }); if (this.arcs.length > 60) this.arcs.shift(); }
+  arc(a, b, now, ms) { const p = vec(...a), q = vec(...b), w = Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) || 1e-4, n = 48, pts = []; for (let i = 0; i <= n; i++) { const t = i / n, u = Math.sin((1 - t) * w) / Math.sin(w), v = Math.sin(t * w) / Math.sin(w), h = 1 + Math.sin(Math.PI * t) * w * .16; pts.push([(p[0] * u + q[0] * v) * h, (p[1] * u + q[1] * v) * h, (p[2] * u + q[2] * v) * h]); } this.arcs.push({ pts, at: now, ms: Math.max(1, ms), end: b, from: a.join() }); if (this.arcs.length > 60) this.arcs.shift(); }
   drawArcs(g, now) {
     const { cx, cy, r } = this; g.lineCap = "round";
     for (const a of this.arcs) { const k = Math.min(1, (now - a.at) / a.ms), age = Math.max(0, 1 - (now - a.at) / 14000), last = Math.floor(k * (a.pts.length - 1)); g.strokeStyle = `rgba(255,${52 + 10 * age},44,${.28 + .6 * age})`; g.lineWidth = 1 + 1.3 * age; g.beginPath(); let pen = false, tip = null;
       for (let i = 0; i <= last; i++) { const [x, y, z] = this.put(...a.pts[i]); if (z < 0 && Math.hypot(x - cx, y - cy) < r) { pen = false; continue; } pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; tip = [x, y]; } g.stroke();
       if (k < 1 && tip) { const gl = g.createRadialGradient(...tip, 0, ...tip, 30); gl.addColorStop(0, "#fff"); gl.addColorStop(.15, "#ff3b30cc"); gl.addColorStop(1, "#ff3b3000"); g.fillStyle = gl; g.fillRect(tip[0] - 30, tip[1] - 30, 60, 60); }
       if (k === 1) { const [x, y, z] = this.at(...a.end); if (z > 0) { g.fillStyle = "#ff3b30"; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); } } }
+  }
+  /** Washington, where every red line starts: a star with its name. Out of view, the name stands where the line leaves the map. edge: how far the map goes to the right */
+  capital(g, edge) {
+    const name = "Washington, D.C.", [x, y, z] = this.at(...DC), inside = (a, b) => a > 14 && a < edge && b > 14 && b < this.h - 14; g.save(); g.font = '600 17px "Barlow Condensed","Arial Narrow",sans-serif'; g.textBaseline = "middle"; g.shadowColor = "#000"; g.shadowBlur = 6; const w = g.measureText(name).width;
+    const write = (text, a, b) => { g.textAlign = "left"; g.lineJoin = "round"; g.lineWidth = 4; g.strokeStyle = "#020404"; g.strokeText(text, a, b); g.fillStyle = "#fff"; g.fillText(text, a, b); };
+    if (z > .05 && inside(x, y)) {
+      g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9.5, t = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(x + r * Math.cos(t), y + r * Math.sin(t)); } g.closePath(); g.lineWidth = 3; g.strokeStyle = "#020404"; g.stroke(); g.fillStyle = "#fff"; g.fill(); x + 14 + w < edge ? write(name, x + 14, y - 13) : write(name, Math.min(x - w / 2, edge - w), y + 23);   // beside it, or below it when there is no room
+    } else {
+      const arc = this.arcs.at(-1), out = arc?.from === DC_KEY && arc.pts.map((p) => this.put(...p)).find(([a, b, c]) => inside(a, b) && (c > 0 || Math.hypot(a - this.cx, b - this.cy) > this.r)); if (out && performance.now() > arc.at) write(`From ${name}`, Math.max(18, Math.min(out[0] + 6, edge - w - 90)), Math.max(190, out[1] - 16));
+    }
+    g.restore();
   }
   /** Dashes over the ground from place to place, in order, with a number on each. places: { at, name, note, known } */
   trail(g, places, right) {

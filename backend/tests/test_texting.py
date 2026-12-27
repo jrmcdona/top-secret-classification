@@ -41,7 +41,7 @@ def test_an_answer_is_evidence_and_a_question_is_not():
         await run(db, Intake={**READ, "facts": [{"what": "Cap", "quote": "a red cap"}, {"what": "Left", "quote": "Which way did they go"}]})
         d = await get_item(db, i)
         assert [f["what"] for f in d["steps"]["intake"]["facts"]] == ["Cap"] and d["steps"]["intake"]["dropped"] == 1 and d["text"] == TIP["text"]
-        assert [h["says"] for h in db.docs["hops"].values() if h["type"] == "hop"].count("New lead") == 1
+        assert [h["says"] for h in db.docs["hops"].values() if h["type"] == "hop"].count("New tip") == 1
     asyncio.run(go())
 
 
