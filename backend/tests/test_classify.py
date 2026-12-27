@@ -45,7 +45,7 @@ def test_real_words_raise_the_mark():
     assert {k: v for k, v in item["steps"]["classify"].items() if k != "at"} == {"model": "fake", "level": "Top Secret", "reasons": [REAL], "dropped": 1, "ruled": "Sensitive", "raised": True}
     assert hops(db)[1:7] == [("classify", "vault", "store", "Sealed copy stored"), ("classify", "router", "mark", "Sensitive. It is about a person in an open case"),
                              ("router", "classify", "read", "Routed to fast. Classification checks the mark"), ("classify", "router", "mark", "Top Secret. Raised by the agent"),
-                             ("router", "intake", "read", "Intake reads it"), hops(db)[6]]
+                             ("router", "intake", "read", "Fact Finder reads it"), hops(db)[6]]
     assert hops(db)[6][0] == "intake"
 
 
@@ -79,7 +79,7 @@ def test_whatever_breaks_the_danger_check_still_comes(trouble, tip):
     s = item["steps"]["classify"]
     assert (s["model"], s["ruled"], s["raised"]) == (None, "Sensitive", False) and s["error"] and item["mark"]["level"] == "Sensitive"
     at = hops(db).index(("classify", "officer", "hold", "Nobody checked the mark. The rules' mark stands"))
-    assert hops(db)[at - 1][3] == "Sensitive. The rules' mark stands" and hops(db)[at + 1] == ("router", "intake", "read", "Intake reads it")
+    assert hops(db)[at - 1][3] == "Sensitive. The rules' mark stands" and hops(db)[at + 1] == ("router", "intake", "read", "Fact Finder reads it")
     assert "intake" in item["steps"]
 
 

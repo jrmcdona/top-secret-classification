@@ -141,7 +141,7 @@ async def classify(db, item: dict, llm) -> Result:
     if record["raised"]:
         changes["mark"] = {"level": final, "why": ["The classification agent found more to protect"], "confirm": LEVELS.index(final) >= 2, "confirmedBy": None}
     says = "Raised by the agent" if record["raised"] else "The agent agrees" if record["level"] == ruled else "The rules' mark stands"
-    return Result([("classify", "router", "mark", f"{final}. {says}"), ("router", "intake", "read", "Intake reads it")], "intake", record=record, changes=changes)
+    return Result([("classify", "router", "mark", f"{final}. {says}"), ("router", "intake", "read", "Fact Finder reads it")], "intake", record=record, changes=changes)
 
 
 async def intake(db, item: dict, llm) -> Result:

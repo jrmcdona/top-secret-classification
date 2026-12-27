@@ -92,7 +92,7 @@ def unchecked(item: dict, error: str) -> Result:
     """Nobody checked the mark. It stands, and the item goes on: a failed mark check must never stop the danger check."""
     ruled = item["mark"]["level"]
     return Result([("classify", "router", "mark", f"{ruled}. The rules' mark stands"), ("classify", "officer", "hold", "Nobody checked the mark. The rules' mark stands"),
-                   ("router", "intake", "read", "Intake reads it")], "intake", record={"model": None, "error": error, "ruled": ruled, "raised": False})
+                   ("router", "intake", "read", "Fact Finder reads it")], "intake", record={"model": None, "error": error, "ruled": ruled, "raised": False})
 
 
 def needs_listener(record: dict | None = None) -> Result:
