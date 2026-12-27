@@ -202,6 +202,7 @@ Items that go to `quarantine` or `rules`, or are over the day's limit, go to no 
 | `classify` → `router` | `mark` | `Secret. Raised by the agent`, `Sensitive. The agent agrees`, or `Sensitive. The rules' mark stands` |
 | `classify` → `officer` | `hold` | Only if it gave no answer: `Nobody checked the mark. The rules' mark stands` |
 | `router` → `intake` | `read` | `Fact Finder reads it` |
+| `liaison` → `exchange` | `ask` | `Liaison suggests: Local police, US Marshals`, or `Liaison suggests: no other agency`. The names come from code. What each one gets follows in a message of its own |
 
 People see intake as **Fact Finder**. Its name in hops and `steps` stays `intake`.
 
