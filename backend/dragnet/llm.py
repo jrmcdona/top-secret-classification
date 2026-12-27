@@ -14,6 +14,7 @@ T = TypeVar("T", bound=BaseModel)
 TIMEOUT = 25
 # The deployments in infra/models.bicep. Each list is tried from left to right: one retry, then one model up.
 FAST, REASON = ["fast-oss", "fast-oss", "reason-sol"], ["reason-sol", "reason-sol"]
+MARKING = ["fast-luna", "fast-luna", "fast-oss"]  # the better of the two fast ones at this, and the cheaper. See docs/EVALS.md
 SPEECH = ["speech", "speech"]
 LISTEN = 40  # seconds for one try. Two tries and the download have to fit in CLAIM_SECONDS of worker.py
 SKEPTIC = ["fast-oss", "fast-oss", "fast-luna"]  # never the model that made the recommendation

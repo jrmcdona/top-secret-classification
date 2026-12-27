@@ -49,7 +49,7 @@ The rules exist in JavaScript and in Python. `contracts/golden/` holds inputs wi
 
 ## Publish the site
 
-**The site and the back end.** The API is at `https://dragnet-api.delightfulmoss-e75531a1.eastus2.azurecontainerapps.io`, and its address is in `frontend/config.js`. Only the address: the officer types the passcode in the control center, and it is never saved. With no address, or when the API doesn't answer, the pages run on their own and play the demo. The API sleeps when nobody calls it, so the first call takes longer. The agents only work while the demo is on: `bash infra/demo.sh on`, then `off`.
+**The site and the back end.** The API is at `https://dragnet-api.delightfulmoss-e75531a1.eastus2.azurecontainerapps.io`, and its address is in `frontend/config.js`. Only the address: the officer types the passcode in the control center, and it is never saved. With no address, or when the API doesn't answer, the pages run on their own and play the demo. The API is always awake. The agents only work while the demo is on: `bash infra/demo.sh on`, then `off`.
 
 To try both on one machine, run `docker compose up --build` and `npm start`, then open http://localhost:8000 and press **Live**. The passcode there is `local-officer`.
 
