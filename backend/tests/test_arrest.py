@@ -37,6 +37,15 @@ def test_everything_in_place():
     asyncio.run(go())
 
 
+@pytest.mark.parametrize("place", ["Austin, Texas", "Amsterdam, in the Netherlands", "Tokyo, Japan"])
+def test_the_place_makes_no_difference(place):
+    async def go():
+        db = Memory()
+        await through(db, tip={**TIP, "text": f"Ray Colter is at a motel in {place}. White Ford F-150."})
+        assert await custody(db) == ["DN-401"]
+    asyncio.run(go())
+
+
 @pytest.mark.parametrize("answers", [
     {"Finding": {"recommendation": "watch", "action": "Wait.", "confidence": .8, "reasons": ["x"]}}, {"Finding": {"recommendation": "act", "action": "Go.", "confidence": .2, "reasons": ["x"]}},
     {"Objections": {"agrees": False, "objections": ["Thin"]}}, {"Intake": {**READ, "facts": []}}])
