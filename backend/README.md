@@ -58,7 +58,7 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 |---|---|
 | `COSMOS_URL` | Needed, unless `LOCAL=true` |
 | `AI_ENDPOINT` | The models. Without it, stand-ins answer |
-| `OFFICER_PASSCODE` | What the release officer signs in with. A secret |
+| `OFFICER_PASSCODE` | Needed to delete everything, and for nothing else. A secret |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Where traces go. Without it there are none |
 | `AZURE_CLIENT_ID` | Which identity to use, in Azure. There are no keys |
 | `IMAGES_URL` | Where drawings are, such as `https://….blob.core.windows.net/subjects`. Without it none are shown |

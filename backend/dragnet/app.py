@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
 from . import audio, people, store, tracing, worker
-from .auth import officer
+from .auth import NAME, officer
 from .db import Unavailable
 from .models import Decision, NewArrest, NewItem, NewRecording, NewSubject, Wipe
 from .settings import Settings
@@ -120,7 +120,7 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         return {"id": await store.add_item(request.app.state.db, item.model_dump())}
 
     @app.get("/api/items/{item_id}")
-    async def get_item(item_id: str, request: Request, _: Officer):
+    async def get_item(item_id: str, request: Request):
         found = await store.get_item(request.app.state.db, item_id) if item_id.isascii() and item_id.isprintable() else None
         if not found:
             raise HTTPException(404, "No such item")
@@ -158,7 +158,7 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         return {"id": await store.add_recording(db, data, mime, seconds, audio.ENDING[mime], about)}
 
     @app.get("/api/items/{item_id}/audio")
-    async def get_audio(item_id: str, request: Request, _: Officer):
+    async def get_audio(item_id: str, request: Request):
         found = await store.recording(request.app.state.db, item_id) if item_id.isascii() and item_id.isprintable() else None
         if not found:
             raise HTTPException(404, "No such recording")
@@ -176,18 +176,18 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         raise HTTPException(404, "No such case")
 
     @app.post("/api/subjects", status_code=201)
-    async def add_subject(new: NewSubject, request: Request, who: Officer):
-        result = await people.open_subject(request.app.state.db, new.itemId, new.look.model_dump(), who, s.images_url)
+    async def add_subject(new: NewSubject, request: Request):
+        result = await people.open_subject(request.app.state.db, new.itemId, new.look.model_dump(), NAME, s.images_url)
         if result == "missing":
             raise HTTPException(404, "No such item")
         if result == "exists":
             raise HTTPException(409, "This item already has a case")
         return result
 
-    # No agent may call these. Agents have no passcode, and nothing in agents.py leads here.
+    # For a person at the screen. No agent may call these, and nothing in agents.py leads here.
     @app.post("/api/arrests", status_code=201)
-    async def add_arrest(new: NewArrest, request: Request, who: Officer):
-        result = await people.arrest(request.app.state.db, new.caseId, who)
+    async def add_arrest(new: NewArrest, request: Request):
+        result = await people.arrest(request.app.state.db, new.caseId, NAME)
         if result == "missing":
             raise HTTPException(404, "No such case")
         if result == "already":
@@ -195,8 +195,8 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         return result
 
     @app.delete("/api/arrests", status_code=204)
-    async def free_everyone(request: Request, who: Officer):
-        await people.free_everyone(request.app.state.db, who)
+    async def free_everyone(request: Request):
+        await people.free_everyone(request.app.state.db, NAME)
         return Response(status_code=204)
 
     @app.get("/api/hops")
@@ -205,10 +205,10 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
 
     # No agent may call these either.
     @app.post("/api/reset", status_code=204)
-    async def reset(request: Request, who: Officer):
+    async def reset(request: Request):
         await store.reset(request.app.state.db)
-        await people.reset(request.app.state.db, who)
-        logging.getLogger("dragnet").warning("everything was reset by the %s", who)
+        await people.reset(request.app.state.db, NAME)
+        logging.getLogger("dragnet").warning("everything was reset by the %s", NAME)
         return Response(status_code=204)
 
     @app.delete("/api/data")
@@ -245,13 +245,13 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.get("/api/releases")
-    async def releases(request: Request, _: Officer):
+    async def releases(request: Request):
         return await store.waiting_releases(request.app.state.db)
 
     @app.post("/api/releases/{release_id}", status_code=204)
-    async def decide(release_id: str, d: Decision, request: Request, who: Officer):
+    async def decide(release_id: str, d: Decision, request: Request):
         ok = release_id.isascii() and release_id.isprintable()
-        result = await store.decide_release(request.app.state.db, release_id, d.approve, who) if ok else "missing"
+        result = await store.decide_release(request.app.state.db, release_id, d.approve, NAME) if ok else "missing"
         if result == "missing":
             raise HTTPException(404, "No such release")
         if result == "decided":
