@@ -199,7 +199,7 @@ export function startLive(x) {
     if (bad) { x.voice(h.from === "sentinel" ? "Sentinel has stopped a message" : "Wake the duty officer"); if (h.from === "sentinel") x.sentinel(h.says); }
     if (h.kind === "tearline") $("item").classList.add("cut");
     if (x.known(h.from) && x.known(h.to)) await x.send(h.from === "exchange" && sentBy.delete(`${h.itemId}|${h.to}`) ? { ...h, from: "officer" } : h); else await x.tick(400);
-    shared(h); 
+    shared(h); if (BUSY[h.to]) { x.say(BUSY[h.to]); await x.tick(1600); }
     if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) { answers(); if ((h.from === "transcriber" || h.to === "contact") && item.text) await whereabouts(true); } } 
     if (h.from === "officer" || h.to === "officer" || h.from === "exchange") await review(true);
     if (h.from === "contact" && h.kind === "ask") await ring(h.itemId);
