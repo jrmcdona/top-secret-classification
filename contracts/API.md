@@ -179,7 +179,7 @@ One message crossing the network. The operations room already plays these, from 
   "from": "exchange", "to": "border", "kind": "tearline", "says": "Border: tear line only" }
 ```
 
-- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local transcriber intake case skeptic liaison contact`. The story mode of the control center also uses `host interpol ally`
+- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local transcriber intake case skeptic liaison contact cameras`. The story mode of the control center also uses `host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack reset`
 - `act` is an arrest that the back end made by itself. See [the automatic arrest](#the-automatic-arrest)
 - The router sends a `read` to whoever gets the item next: `classify`, then `intake`. Or `officer`, or `fbi` when no agent needs to read it
@@ -300,6 +300,24 @@ An item that may be texted has three more fields:
 | `contact` → `vault` | `result` | `No question was sent` |
 | where it came from → `contact` | `result` | `The tipper answered`, `The tipper wants no more texts`, or `The tipper sent only a link. Nobody opens it` |
 | `contact` → `vault` | `result` | `A link can't be used, and no questions are left`, after a link on the third question |
+
+## The camera check
+
+Simulated, for the demo: plain code, with no model, no camera, and no picture of anyone real. When a tip fits a case and has a street address, in the tip or in an answer, code makes up what the cameras nearby would show, before the case agent starts. The same tip always gets the same result.
+
+```json
+{ "cameras": { "near": "1218 Lantern Street", "count": 3, "camera": 2, "score": 91 } }
+```
+
+- `near` is the tipper's own words: show it as text. `camera` and `score` are `null` when nobody matched. From 80 on a match is strong.
+- The demo tips in `frontend/room/tips.js` get a strong match. Any other address gets a weak one or none.
+- The case agent and the skeptic see the count and the match, and are told that it is one detail at most. It decides nothing: a match never makes an arrest, and no match never stops a tip.
+- There is none when someone may be in danger, and it never holds up a tip.
+
+| `from` → `to` | `kind` | `says` |
+|---|---|---|
+| `intake` → `cameras` | `ask` | `Checking 3 cameras near the address` |
+| `cameras` → `case` | `result` | `Camera 2: 91% match`, `Camera 1: 48% match. Too weak to count`, or `No match on 3 cameras` |
 
 ## Cases abroad
 

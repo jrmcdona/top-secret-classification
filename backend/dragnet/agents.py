@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from . import exchange, people, prompts, review, texting
+from . import cameras, exchange, people, prompts, review, texting
 from .abroad import abroad
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
@@ -183,10 +183,13 @@ async def intake(db, item: dict, llm) -> Result:
     if go_on and texting.may_ask(item, a.danger) and texting.wants_address(item, [n for x in await cases(db) for n in (x["n"], *(x["aka"] or []))]):
         hops.append(("intake", "contact", "ask", "A place, but no address. The tipper may know"))
         return Result(hops, "contact", "read", record, {"caseId": case_id, "then": "case"})
+    seen = cameras.check(item, case_id, a.danger) if go_on else None
+    if seen and seen != item.get("cameras"):  # a later round with the same address says nothing new
+        hops += cameras.hops(seen)
     ask = not go_on and texting.may_ask({**item, "steps": {**item["steps"], "intake": record}})
     if ask:
         hops.append(("intake", "contact", "ask", "Something is missing. The tipper may know"))
-    return Result(hops, "case" if go_on else "contact" if ask else None, "read" if go_on else "done", record, {"caseId": case_id})
+    return Result(hops, "case" if go_on else "contact" if ask else None, "read" if go_on else "done", record, {"caseId": case_id} | ({"cameras": seen} if seen else {}))
 
 
 def _or_ask(item: dict, step: str) -> tuple[list, str | None]:
@@ -206,8 +209,8 @@ async def case(db, item: dict, llm) -> Result:
     old, learned = item["steps"].get("case") or {}, await review.lessons(db)
     second = bool(item.get("rounds")) and "recommendation" in old
     try:
-        a, model = await llm.ask(REASON, prompts.CASE + (prompts.SECOND if second else "") + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
-                                 {**await _evidence(db, item), "earlierDecisions": learned}
+        a, model = await llm.ask(REASON, prompts.CASE + (prompts.CAMERA if item.get("cameras") else "") + (prompts.SECOND if second else "") + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
+                                 {**await _evidence(db, item), **cameras.evidence(item.get("cameras")), "earlierDecisions": learned}
                                  | ({"before": {k: old[k] for k in ("recommendation", "action")}, "doubts": item["steps"]["skeptic"]["objections"]} if second else {}), Finding,
                                  check=prompts.case_ok)
     except ModelFailed as e:
@@ -226,8 +229,8 @@ async def case(db, item: dict, llm) -> Result:
 async def skeptic(db, item: dict, llm) -> Result:
     found, learned = item["steps"]["case"], await review.lessons(db)
     try:  # It sees the evidence and the recommendation, but not the reasons, or it might just repeat them.
-        a, model = await llm.ask(SKEPTIC, prompts.SKEPTIC + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
-                                 {**await _evidence(db, item), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections,
+        a, model = await llm.ask(SKEPTIC, prompts.SKEPTIC + (prompts.CAMERA if item.get("cameras") else "") + prompts.LEARN + (prompts.SPOKEN if item.get("seconds") else "") + prompts.HOUSE,
+                                 {**await _evidence(db, item), **cameras.evidence(item.get("cameras")), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections,
                                  check=prompts.skeptic_ok)
     except ModelFailed as e:
         return _person("skeptic", "Nobody has checked this recommendation. A person has to decide", e)
