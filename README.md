@@ -44,7 +44,7 @@ The Router, the sharing rules, Sentinel, the camera check, and the automatic arr
 
 1. Open the site on a computer, and press **Live**. The agents have to be on: `bash infra/demo.sh on`.
 2. Open **Most wanted**, and pick someone who isn't in custody.
-3. At the bottom of their details, open **Secret: a tip that should pass**. Press **Use this tip**, then **Send it**. The address is copied.
+3. At the bottom of their details, open **Secret: a tip that leads to arrest**. Press **Use this tip**, then **Send it**. The address is copied.
 4. When the phone asks for the address, paste it, and press **Send**.
 5. The cameras look for a match, and the case agent and the skeptic decide. If they agree, there is an arrest.
 
