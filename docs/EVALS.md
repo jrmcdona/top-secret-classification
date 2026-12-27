@@ -144,3 +144,9 @@ In Azure, the same cases can run in [Foundry evaluations](https://learn.microsof
 ## New people
 
 `evals/subjects.mjs` tests who may be put on the board, how a repeat is recognized, and that names are removed. It tests the code, not the model. How well a real model turns speech into those details is not measured yet. That needs a set of labeled recordings.
+
+## What the agents are told
+
+The rules for the case agent, the skeptic, and the liaison are in `backend/dragnet/prompts.py`. What has to be true is checked in code: a recommendation has a reason, a disagreement has a doubt, and a tear line gives away nothing about who said it. An answer that fails a check is refused, the model is told why, and it tries once more. After that a person gets it.
+
+`python evals/prompts.py` runs 12 tips through the real agents: 6 for tuning, 6 held back. **It has not been run with real models yet, so there is no score.** Run it before and after a change to the prompts. It needs `AI_ENDPOINT` and costs a little.

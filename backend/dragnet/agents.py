@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from . import exchange, review
+from . import exchange, prompts, review
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import spelled_right
@@ -181,18 +181,14 @@ async def _evidence(db, item: dict) -> dict:
             "tip": {"receivedAt": item["receivedAt"], "channel": item["channel"], "facts": item["steps"]["intake"]["facts"]}}
 
 
-LEARN = "earlierDecisions shows what people decided about other tips: learn from it how careful to be. It says nothing about whether this tip is true. "
-
-
 async def case(db, item: dict, llm) -> Result:
     old, learned = item["steps"].get("case") or {}, await review.lessons(db)
     second = bool(item.get("rounds")) and "recommendation" in old
     try:
-        a, model = await llm.ask(REASON, "You work one fugitive's case. Compare the new facts with what is known: place, time, looks, car, habits. "
-                                 "Recommend act, watch, or discard. An innocent person may be hurt by a wrong match, so say how sure you are. " + LEARN
-                                 + ("You recommended something before, and a skeptic had the doubts below. Think again. Change it if they are right, and keep it if they are not." if second else ""),
+        a, model = await llm.ask(REASON, prompts.CASE + (prompts.SECOND if second else "") + prompts.LEARN + prompts.HOUSE,
                                  {**await _evidence(db, item), "earlierDecisions": learned}
-                                 | ({"before": {k: old[k] for k in ("recommendation", "action")}, "doubts": item["steps"]["skeptic"]["objections"]} if second else {}), Finding)
+                                 | ({"before": {k: old[k] for k in ("recommendation", "action")}, "doubts": item["steps"]["skeptic"]["objections"]} if second else {}), Finding,
+                                 check=prompts.case_ok)
     except ModelFailed as e:
         return _person("case", "The case agent has no answer. A person has to decide", e)
     record = {"model": model, **a.model_dump(), "learnedFrom": len(learned)} | ({"before": {k: old[k] for k in ("recommendation", "action")}} if second else {})
@@ -206,11 +202,9 @@ async def case(db, item: dict, llm) -> Result:
 async def skeptic(db, item: dict, llm) -> Result:
     found, learned = item["steps"]["case"], await review.lessons(db)
     try:  # It sees the evidence and the recommendation, but not the reasons, or it might just repeat them.
-        a, model = await llm.ask(SKEPTIC, "You are the skeptic. Someone recommends the step below. Look for what is wrong with it: a detail that contradicts "
-                                 "what is known, a time or place that can't be right, a source with a motive, or so little detail that it fits many people. "
-                                 "To act means that officers go and check. It is not an arrest, and a tip is never proof, so missing proof is no reason to disagree. "
-                                 "Disagree if something contradicts the match, or if fewer than two distinctive details support it. List real doubts either way. " + LEARN,
-                                 {**await _evidence(db, item), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections)
+        a, model = await llm.ask(SKEPTIC, prompts.SKEPTIC + prompts.LEARN + prompts.HOUSE,
+                                 {**await _evidence(db, item), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections,
+                                 check=prompts.skeptic_ok)
     except ModelFailed as e:
         return _person("skeptic", "Nobody has checked this recommendation. A person has to decide", e)
     record = {"model": model, **a.model_dump(), "learnedFrom": len(learned)}
@@ -224,10 +218,10 @@ async def skeptic(db, item: dict, llm) -> Result:
 async def liaison(db, item: dict, llm) -> Result:
     c, found, facts = await case_of(db, item["caseId"]), item["steps"]["case"], item["steps"]["intake"]["facts"]
     try:
-        a, model = await llm.ask(REASON, "You are the FBI's liaison. Say which other agencies need this, and write it for them. "
-                                 "Use the fugitive's full name. The CIA only gets foreign matters.",
+        a, model = await llm.ask(REASON, prompts.LIAISON + prompts.HOUSE,
                                  {**await _evidence(db, item), "recommended": {k: found[k] for k in ("recommendation", "action")},
-                                  "agencies": {k: v["name"] for k, v in AGENCIES.items() if k != "fbi"}}, Plan)
+                                  "agencies": {k: v["name"] for k, v in AGENCIES.items() if k != "fbi"}}, Plan,
+                                 check=prompts.plan_ok(full_text(item["subject"], item["text"]), item["contact"], c["n"]))
     except ModelFailed as e:
         return _person("liaison", "Nobody has written this up for the other agencies. A person has to do it", e)
     needs = [n for n in dict.fromkeys(a.needs) if n != "fbi"]

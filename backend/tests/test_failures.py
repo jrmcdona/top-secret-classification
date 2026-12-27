@@ -109,7 +109,8 @@ def test_models_do_not_decide_who_is_told():
     assert {d["to"]: d["verdict"] for d in item["steps"]["liaison"]["decided"]} == {"cia": "deny", "marshals": "full"}
 
 
-def test_a_tear_line_that_names_its_source_is_stopped():
+def test_a_tear_line_that_names_its_source_is_stopped(monkeypatch):
+    monkeypatch.setattr("dragnet.prompts.plan_ok", lambda *_: None)  # the check on the answer comes first. Here it lets one through
     secret = {**TIP, "text": TIP["text"] + " The witness saw it."}
     db, _, item = through({"Plan": {"needs": ["state"], "headline": "Colter seen.", "tearline": "caller 7 saw him."}}, secret)
     assert item["mark"]["level"] == "Secret" and not db.docs["releases"] and item["status"] == "waiting"

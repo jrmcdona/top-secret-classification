@@ -27,10 +27,10 @@ def says(db):
 
 def test_the_two_agents_settle_it():
     class Convinced(Fake):
-        async def ask(self, models, task, evidence, shape):
+        async def ask(self, models, task, evidence, shape, check=None):
             if shape.__name__ == "Objections":
                 self.answers["Objections"] = NO if sum(n == "Objections" for n, _ in self.asked) == 0 else {"agrees": True, "objections": []}
-            return await super().ask(models, task, evidence, shape)
+            return await super().ask(models, task, evidence, shape, check)
 
     async def go():
         db, llm = Memory(), Convinced({"Intake": READ})
