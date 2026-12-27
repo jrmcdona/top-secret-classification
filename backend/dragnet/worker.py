@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from .db import Conflict, Unavailable
-from . import tracing
+from . import review, tracing
 from .names import spellings
 from .rules.classify import classify
 from .rules.router import full_text, is_danger, route
@@ -36,6 +36,8 @@ class Result:
     status: str | None = None  # None leaves it as it is
     record: dict | None = None  # what the agent answered
     changes: dict = field(default_factory=dict)
+    stuck: str | None = None  # why a person has to look. Set by code, never by a model
+    again: bool = False  # another try may help
 
 
 Step = Callable[..., Awaitable[Result]]
@@ -85,7 +87,8 @@ async def mark(db, item: dict, llm=None) -> Result:
         hops.append(("router", "officer", "hold", "Today's limit for the agents is reached. A person has to read it"))
     # To whoever really gets it next: a person, the first agent, or nobody but the FBI's files.
     hops.append(("router", "officer" if person else following or "fbi", "read", f"Routed to {routed['endpoint']}{'. Classification checks the mark' if following else ''}"))
-    return Result(hops, following, "routed", changes={"mark": {**level, "confirmedBy": None}, "route": routed} | ({"held": False} if voice else {}))
+    stuck = None if not person else "It may be harmful, so no agent may read it" if routed["endpoint"] == "quarantine" else "Today's limit for the agents is reached"
+    return Result(hops, following, "routed", stuck=stuck, changes={"mark": {**level, "confirmedBy": None}, "route": routed} | ({"held": False} if voice else {}))
 
 
 def unchecked(item: dict, error: str) -> Result:
@@ -95,10 +98,10 @@ def unchecked(item: dict, error: str) -> Result:
                    ("router", "intake", "read", "Fact Finder reads it")], "intake", record={"model": None, "error": error, "ruled": ruled, "raised": False})
 
 
-def needs_listener(record: dict | None = None) -> Result:
+def needs_listener(record: dict | None = None, again: bool = False) -> Result:
     """The recording stays held. A person listens to it, and sees the draft."""
     return Result([("transcriber", "officer", "alert", "A recording could not be turned into words. A person has to listen to it now")], status="needs_listener",
-                  record=record, changes={"transcript": {"status": "failed"}})
+                  record=record, changes={"transcript": {"status": "failed"}}, stuck="It could not be turned into words", again=again)
 
 
 async def work_one(db, name: str = "mark", step: Step = mark, llm=None) -> bool:
@@ -131,7 +134,7 @@ async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
             raise RuntimeError("tried too often")
         with tracing.step(name, item_id, tries=item["tries"]) as span:
             r = await step(db, item, llm)
-            await add_hops(db, item_id, r.changes.get("caseId", item["caseId"]), name, r.hops)
+            await add_hops(db, item_id, r.changes.get("caseId", item["caseId"]), name + review.turn(item), review.messages(item, name, r))
             span.set_attributes({"next": r.next or "nobody", "to_a_person": any(h[1] == "officer" for h in r.hops)})
     except asyncio.CancelledError:
         # Told to stop, for example by a new version. Give the item back at once.
@@ -145,8 +148,8 @@ async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
             await change_item(db, item_id, let_go)
             return
         # Set it aside for a person, so that one bad item can't block the rest.
-        r = needs_listener() if item.get("held") else unchecked(item, "it failed too often") if name == "classify" else Result([("router", "officer", "alert", "An item could not be processed. A person has to read it")], status="failed")
-        await add_hops(db, item_id, item["caseId"], f"{name}:failed", r.hops)
+        r = needs_listener() if item.get("held") else unchecked(item, "it failed too often") if name == "classify" else Result([("router", "officer", "alert", "An item could not be processed. A person has to read it")], status="failed", stuck="It could not be processed")
+        await add_hops(db, item_id, item["caseId"], f"{name}:failed{review.turn(item)}", r.hops)
 
     def save(d: dict):
         if not mine(d):
@@ -157,6 +160,7 @@ async def _do(db, name: str, step: Step, llm, item: dict, me: str) -> None:
             d["status"] = r.status
         if r.record is not None:
             d["steps"][name] = {"at": now_iso(), **r.record}
+        review.note(d, name, r)
     await change_item(db, item_id, save)
 
 

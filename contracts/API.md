@@ -16,7 +16,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | Call | Does | Answers |
 |---|---|---|
 | `POST /api/items` | Takes a tip, email, or document, as text. Stores it, then returns. Calls no model | `202` with `{ "id": "itm_…" }`, `422` if something is wrong with it, `413` over 300 KB |
-| `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered| The [envelope](envelope.schema.json), or `404` |
+| `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered | The [envelope](envelope.schema.json), or `404` |
 | `POST /api/recordings` | Takes a voice. Stores it, then returns. Calls no model. See [voice](#voice) | `202` with `{ "id": "itm_…" }`, `413`, `415`, `422`, `429`, or `503` while it is switched off |
 | `GET /api/items/{id}/audio` | The recording itself | The whole file, or `404` |
 | `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. All of it comes from Cosmos DB. A change made there shows within half a minute | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
@@ -28,7 +28,9 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `DELETE /api/data` | Deletes everything for good. **No page calls it.** Needs the passcode and `{ "confirm": "delete everything" }` | `200` with how many were `deleted`, `422` without the words |
 | `GET /api/logs` | What the API and the agents wrote in their logs, for the System logs page. The newest 500 lines of the last day. See [logs](#logs) | `{ "asOf": "…", "logs": [ … ] }`, or `503` with the reason |
 | `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
-| `GET /api/releases` | What is waiting for a release officer| Decisions with the exact text to be sent |
+| `GET /api/reviews` | What an agent could not finish, and needs a person. See [when an agent is stuck](#when-an-agent-is-stuck) | A list: danger first, then the oldest |
+| `POST /api/reviews/{itemId}` | `{ "decision": "again" }`, `"go_on"` or `"file"`, and optionally `"why"`, 300 characters at most | `204`, `404`, `409` if already decided or not one of its `choices`, or `429` when today's limit is reached |
+| `GET /api/releases` | What is waiting for a release officer | Decisions with the exact text to be sent |
 | `POST /api/releases/{id}` | `{ "approve": true }` | `204`, `409` if already decided, or `404` |
 
 ## When something is wrong
@@ -189,6 +191,41 @@ People see intake as **Fact Finder**. Its name in hops and `steps` stays `intake
 - `dropped` counts reasons whose quote isn't in the text. They are not kept.
 - Without an answer: `{ "at", "model": null, "error", "ruled", "raised": false }`.
 - After a raise, `mark.why` is always `["The classification agent found more to protect"]`. The agent's own words are only in `steps`.
+
+## When an agent is stuck
+
+It helps itself first. Then a person decides, and the agents learn from the answer.
+
+| What happens | What it does by itself | When that doesn't help |
+|---|---|---|
+| A model gives no answer | The same agent tries again after 20, 60, and 180 seconds | It stays in the queue |
+| The skeptic disagrees | The case agent gets the doubts, and thinks again once. Then the skeptic looks again | It goes to the queue |
+| The case agent is too unsure | Nothing. Asking the same again helps no one | It goes to the queue |
+| It broke, may be harmful, or today's limit is reached | Nothing | It goes to the queue |
+
+An item is in the queue **from the first failure**, also while an agent is still trying, so nothing waits unseen. If a later try works, it leaves the queue by itself.
+
+```json
+[ { "itemId": "itm_…", "caseId": "DN-401", "receivedAt": "…", "channel": "web", "subject": null, "text": "…", "danger": false,
+    "step": "skeptic", "why": "The skeptic and the case agent disagree", "at": "…", "state": "open", "tries": 1, "choices": ["go_on", "again", "file"],
+    "recommended": { "recommendation": "act", "action": "Send a car.", "confidence": 0.8 }, "doubts": ["…"] } ]
+```
+
+- `state`: `trying` while an agent tries again by itself, `open` when only a person can help. A person may decide either way.
+- `why` comes from code. `recommended` and `doubts` come from models: show them as text. `recommended` is `null` when the case agent never answered.
+- **`go_on`** accepts the recommendation, and the liaison goes on with it. The sharing rules and releases still apply. **`again`** lets the agent try once more, and counts toward the day's limit. **`file`** does nothing more with it. Offer only what is in `choices`.
+
+**Hops**
+
+| `from` → `to` | `kind` | `says` |
+|---|---|---|
+| the agent → `officer` | `hold`, or `alert` from intake and the transcriber | At the first failure. Why a person has to look |
+| the agent → `officer` | `ok` | `Solved on another try. Nobody is needed` |
+| the agent → `officer` | `hold` | `Still stuck after 4 tries. A person has to decide` |
+| `skeptic` → `case` | `ask` | `The skeptic disagrees. The case agent thinks again` |
+| `officer` → `liaison`, `vault`, or the agent | `ok`, `result`, `read` | `A person decided: go ahead`, `A person decided: file it`, `A person asked for another try` |
+
+**Learning.** No model is retrained. Each `go_on` and `file` on a recommendation is kept as an example, with the facts, the doubts, and `why`. The case agent and the skeptic get the latest six with every new tip. `learnedFrom` in their step says how many. A reset keeps the examples. A wipe deletes them. An example is only advice: code still checks every quote, and decides who is told.
 
 ## Cases abroad
 

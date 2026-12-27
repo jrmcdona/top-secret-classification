@@ -24,6 +24,9 @@ export const getCase = (code) => call(`/api/cases/${id(code)}`);
 export const cases = () => call("/api/cases", { ms: 30000 });
 export const releases = () => call("/api/releases");
 export const decide = (r, approve) => call(`/api/releases/${id(r)}`, { method: "POST", body: { approve } });
+/** What an agent could not finish. decision: again, go_on or file */
+export const reviews = () => call("/api/reviews");
+export const review = (i, decision, why) => call(`/api/reviews/${id(i)}`, { method: "POST", body: { decision, ...(why && { why }) } });
 export const openSubject = (itemId, look) => call("/api/subjects", { method: "POST", body: { itemId, look } });
 export const arrest = (caseId) => call("/api/arrests", { method: "POST", body: { caseId } });
 /** What has happened since the last reset, and the number to go on from */

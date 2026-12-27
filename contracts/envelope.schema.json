@@ -81,6 +81,21 @@
         "properties": { "at": { "type": "string", "format": "date-time" }, "model": { "type": ["string", "null"] }, "error": { "type": "string" } }
       }
     },
+    "review": {
+      "type": "object",
+      "description": "Only on an item that an agent could not finish. closed: an agent solved it on another try, or a person decided.",
+      "required": ["step", "why", "at", "state", "tries"],
+      "additionalProperties": false,
+      "properties": {
+        "step": { "enum": ["mark", "hear", "transcriber", "intake", "case", "skeptic", "liaison"] },
+        "why": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" },
+        "state": { "enum": ["trying", "open", "closed"] },
+        "tries": { "type": "integer", "minimum": 0 },
+        "by": { "type": "string" },
+        "decision": { "enum": ["go_on", "file"] }
+      }
+    },
     "status": { "enum": ["received", "marked", "routed", "read", "waiting", "done", "failed", "transcribing", "needs_listener"] }
   }
 }

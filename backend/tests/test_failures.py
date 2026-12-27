@@ -27,8 +27,9 @@ async def drain(db, name="mark", llm=None):
 
 
 async def everyone(db, llm):
-    for name in ("mark", *AGENTS):
-        await drain(db, name, llm)
+    for _ in range(2):  # twice, because the skeptic may send it back once
+        for name in ("mark", *AGENTS):
+            await drain(db, name, llm)
 
 
 def hops(db):

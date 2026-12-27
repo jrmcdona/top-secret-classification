@@ -22,7 +22,7 @@ ARRIVED = {"inbox": "New email", "docs": "New document", "calls": "New recording
 FIRST = 10**16  # taken from the rank of anything urgent, so that it sorts before the rest
 _SHOWN = ("id", "channel", "from", "office", "receivedAt", "mime", "subject", "text", "language", "form", "messages", "contentHash",
           "caseHint", "contact", "mark", "route", "caseId", "steps", "status")
-_VOICE = ("seconds", "held", "draft", "transcript")  # only a recording has these
+_VOICE = ("seconds", "held", "draft", "transcript", "review")  # only a recording has the first four, and only what needed a person the last
 _RELEASE = ("id", "itemId", "caseId", "to", "verdict", "rule", "human", "level", "text", "masked", "createdAt")
 _last = 0
 

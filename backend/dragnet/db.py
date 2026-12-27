@@ -36,6 +36,9 @@ QUERIES = {
     "hops": Query("hops", "c.type = 'hop' and c.seq > @seq", "seq", lambda d, p: d["type"] == "hop" and d["seq"] > p["seq"]),
     "cases": Query("hops", "c.type = 'case'", "number", lambda d, p: d["type"] == "case"),
     "subjects": Query("hops", "c.type = 'subject'", "number", lambda d, p: d["type"] == "subject"),
+    "reviews": Query("items", "(c.review.state = 'open' or c.review.state = 'trying') and c.arrival > @since", "rank",
+                     lambda d, p: (d.get("review") or {}).get("state") in ("open", "trying") and d["arrival"] > p["since"]),
+    "lessons": Query("releases", "c.type = 'lesson'", "rank", lambda d, p: d["type"] == "lesson"),
     "waiting": Query("releases", "c.type = 'release' and c.status = 'waiting'", "rank", lambda d, p: d["type"] == "release" and d["status"] == "waiting"),
 }
 
