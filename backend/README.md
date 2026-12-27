@@ -81,7 +81,7 @@ curl localhost:8080/api/reviews
 
 ## Azure
 
-Everything is in [`infra/`](../infra/), in East US 2.
+Everything is in [`infra/`](../infra/), in East US 2. How a merge gets there, what each part is for, and what to do when it fails: [docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md).
 
 ```bash
 bash infra/setup.sh       # once. Shows what it will create and what that costs, and asks first

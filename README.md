@@ -11,6 +11,7 @@ A simulated national manhunt network, built to look like a dark thriller and to 
 |---|---|
 | [Requirements](docs/REQUIREMENTS.md) | The scenarios and what the system must do |
 | [Architecture](docs/ARCHITECTURE.md) | Parts, routing, agents, data, failures |
+| [Deployment](docs/DEPLOYMENT.md) | What happens after a merge, what is in Azure, what it costs, and how to go back |
 | [Evals](docs/EVALS.md) | How we measure it, and today's scores |
 | [Control center](frontend/index.html) | The whole site: tips cross the network between the CIA, FBI, and police. The most wanted and every way to send a tip open over it |
 
@@ -80,7 +81,7 @@ The rules exist in JavaScript and in Python. `contracts/golden/` holds inputs wi
 
 To try both on one machine, run `docker compose up --build` and `npm start`, then open http://localhost:8000 and press **Live**.
 
-In the repo's settings, under Pages, set the source to **GitHub Actions**. Each push to `main` then publishes `frontend/` at https://jrmcdona.github.io/top-secret-classification/.
+In the repo's settings, under Pages, set the source to **GitHub Actions**. Each push to `main` that changes `frontend/` then publishes it at https://jrmcdona.github.io/top-secret-classification/. The back end is deployed to Azure by itself as well: see [Deployment](docs/DEPLOYMENT.md).
 
 ## Credits
 
