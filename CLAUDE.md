@@ -4,7 +4,7 @@ A fictional manhunt network with a production-grade back end. Read `docs/REQUIRE
 
 ## Layout
 - `frontend/`: plain HTML and JavaScript. No build step and no dependencies. Keep it that way.
-- `backend/`: Python. The API (FastAPI) and seven agents, each in a container of its own, from one image. Records are in Cosmos DB.
+- `backend/`: Python. The API (FastAPI) and eight agents, each in a container of its own, from one image. Records are in Cosmos DB.
 - `infra/`: Azure, in Bicep. The deploy job is in `.github/workflows/evals.yml`.
 - `contracts/`: the API, the record schemas, and golden answers. Change these first, then both sides.
 

@@ -9,7 +9,7 @@ import { outcome } from "./filed.js";
 import { cctv } from "./camera.js";
 import { BUSY } from "./agents.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const NAMED = { Classification: "classify", "Fact Finder": "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison", Contact: "contact" };
+const NAMED = { Classification: "classify", "Fact Finder": "intake", "Face Match": "cameras", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison", Contact: "contact" };
 
 /** x: the tools of index.html */
 export function startLive(x) {
@@ -111,7 +111,7 @@ export function startLive(x) {
     if (s.classify) { rows.push(["Classification", s.classify.error ? "No answer. The mark from the rules stands" : s.classify.raised ? `Raised it from ${s.classify.ruled} to ${s.classify.level}` : s.classify.level === s.classify.ruled ? `Agrees: ${s.classify.level}` : `Suggested ${s.classify.level}. The mark from the rules stands`]); }
     if (item.review && item.review.state !== "closed") rows.unshift(["Local Authorities", `${item.review.why}. ${item.review.state === "trying" ? "It is trying again by itself" : "Waiting for you"}`]); else if (item.review) rows.push(["A person", item.review.by === "agent" ? "Not needed. It was solved on another try" : item.review.by === "tipper" ? "Not needed. The tipper answered" : { go_on: "Said go ahead", file: "Filed it" }[item.review.decision] ?? "Asked for another try"]);
     if (s.intake) rows.push(["Fact Finder", off(s.intake) ?? `Danger: ${yes(s.intake.danger)}. ${s.intake.facts.length} ${s.intake.facts.length === 1 ? "fact" : "facts"} with a quote${s.intake.dropped ? `, ${s.intake.dropped} thrown out` : ""}`]);
-    if (item.cameras) rows.push(["Cameras", item.cameras.score === null ? `No match on ${item.cameras.count}` : `${item.cameras.score}% match on camera ${item.cameras.camera}${item.cameras.score < 80 ? ". Too weak to count" : ""}`]);
+    if (item.cameras) rows.push(["Face Match", item.cameras.score === null ? "No match" : `${item.cameras.score}% match${item.cameras.score < 80 ? ". Too weak to count" : ""}`]); else if (item.cameras === null && s.cameras) rows.push(["Face Match", "No answer. The tip goes on without it"]);
     if (s.case) rows.push(["Case agent", off(s.case) ?? `${{ act: "Act", watch: "Watch", discard: "Discard" }[s.case.recommendation]}, ${pc(s.case.confidence)}. ${s.case.action}`]);
     if (s.skeptic) rows.push(["Skeptic", off(s.skeptic) ?? `${s.skeptic.agrees ? "No strong objection" : "Disagrees"}${s.skeptic.objections[0] ? `. ${s.skeptic.objections[0]}` : ""}`]);
     if (s.liaison) rows.push(["Liaison", off(s.liaison) ?? `Asked for ${s.liaison.needs.map(x.nameOf).join(", ") || "no one"}`]);
@@ -200,7 +200,7 @@ export function startLive(x) {
     moved.add(h.itemId); run = { id: h.itemId, at: Date.now() };
     const fresh = h.kind === "arrive"; if (fresh) heading(h, h.at); if (cur?.itemId !== h.itemId) await focus(h, fresh); keep(h); count(h);
     if (h.caseId && h.caseId !== cur.caseId) { cur.caseId = h.caseId; name(h.itemId, h.caseId); person(); if (item && claim(item)) shownAt = ""; else x.stage(byCode(h.caseId)); await whereabouts(false); await x.tick(1500); }
-    if (h.from === "cameras") { const it = await api.getItem(h.itemId).catch(() => null), p = byCode(it?.caseId); for (let i = 0; it && !it.cameras && i < 6; i++) { await sleep(400); it.cameras = (await api.getItem(h.itemId).catch(() => null))?.cameras; } if (it?.cameras && p) await cctv(it.cameras, p, { ...x, ids: PEOPLE.map((q) => q.id).filter((i) => i <= 20) }).catch(console.error); }
+    if (h.from === "cameras" && !h.says.startsWith("No answer")) { const it = await api.getItem(h.itemId).catch(() => null), p = byCode(it?.caseId); for (let i = 0; it && !it.cameras && i < 6; i++) { await sleep(400); it.cameras = (await api.getItem(h.itemId).catch(() => null))?.cameras; } if (it?.cameras && p) await cctv(it.cameras, p, { ...x, ids: PEOPLE.map((q) => q.id).filter((i) => i <= 20) }).catch(console.error); }
     const bad = h.kind === "alert"; x.say(h.says); if (!fresh) x.log(h.says, bad ? "bad" : "", h.at); x.tone(bad ? 660 : h.kind === "deny" ? 110 : 320, .16, .1);
     if (h.kind === "mark") { const l = levelOf(h); if (l) { const same = $("lvl").textContent === l && !$("lvl").hidden; level(l, true); if (!same) { x.tone(150, .3, .3, "square"); x.voice(l); } } }
     if (bad) { x.voice(h.from === "sentinel" ? "Sentinel has stopped a message" : "Local Authorities are alerted"); if (h.from === "sentinel") x.sentinel(h.says); }

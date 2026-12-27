@@ -18,7 +18,7 @@ How Dragnet turns a flood of emails, documents, web tips, and calls into a few d
 
 ## What happens to an incoming tip
 
-![A tip goes from arrival through the rules and the AI agents to the agencies, and ends in an arrest or a case folder. Contact texts the tipper when something is missing. A simulated camera check runs when there is a street address. Local Authorities, a person, step in when someone is in danger, an agent gives no answer, the case agent is too unsure, the skeptic disagrees, or a report needs approval.](tip-workflow.png)
+![A tip goes from arrival through the rules and the AI agents to the agencies, and ends in an arrest or a case folder. Contact texts the tipper when something is missing. When there is a street address, the agent Face Match compares the known photo with a still from a simulated camera. Local Authorities, a person, step in when someone is in danger, an agent gives no answer, the case agent is too unsure, the skeptic disagrees, or a report needs approval.](tip-workflow.png)
 
 This is the usual path. It leaves out quarantine, items that need no agent, tips that the case agent discards, and the daily limit.
 
