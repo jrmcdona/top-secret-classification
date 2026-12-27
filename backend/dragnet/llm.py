@@ -52,9 +52,22 @@ class Foundry:
         await self.http.close()
         await self.who.close()
 
-    async def ask(self, models: list[str], task: str, evidence: dict, shape: type[T]) -> tuple[T, str]:
-        """The answer, and the model that gave it."""
-        return await self._each(models, lambda model, span: self._once(model, task, evidence, shape, span))
+    async def ask(self, models: list[str], task: str, evidence: dict, shape: type[T], check=None) -> tuple[T, str]:
+        """The answer, and the model that gave it. check: says in words what is wrong with an answer, or None. The next try is told, so that it can mend it."""
+        wrong = ""
+
+        async def once(model, span):
+            nonlocal wrong
+            try:
+                a = await self._once(model, task + (f"\n\nYour last answer was refused: {wrong}. Give a better one." if wrong else ""), evidence, shape, span)
+            except _Shape as e:
+                wrong = f"it doesn't fit the schema ({e.where})"
+                raise
+            if check and (why := check(a)):
+                wrong = why
+                raise _Bad("an answer that broke a rule")
+            return a
+        return await self._each(models, once)
 
     async def hear(self, models: list[str], audio: bytes, mime: str, ending: str) -> tuple[Heard, str]:
         """What is said in a recording. The sender's draft is not passed on, or it could put words in the transcript."""
@@ -114,12 +127,20 @@ class Foundry:
         found = re.search(r"\{.*\}", said, re.S)
         try:
             return shape.model_validate_json(found[0] if found else "")
-        except ValidationError:
-            raise _Bad("an answer in the wrong shape") from None
+        except ValidationError as e:
+            raise _Shape("an answer in the wrong shape", e) from None
 
 
 class _Bad(Exception): ...
 class _Blocked(Exception): ...
+
+
+class _Shape(_Bad):
+    """Which fields are wrong, without what was in them."""
+
+    def __init__(self, says: str, e: ValidationError):
+        super().__init__(says)
+        self.where = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'not JSON'}: {x['type']}" for x in e.errors()[:4])
 
 
 class Fake:
@@ -140,10 +161,13 @@ class Fake:
     async def hear(self, models: list[str], audio: bytes, mime: str, ending: str) -> tuple[Heard, str]:
         return await self.ask(models, "", {"bytes": len(audio)}, Heard)
 
-    async def ask(self, models: list[str], task: str, evidence: dict, shape: type[T]) -> tuple[T, str]:
+    async def ask(self, models: list[str], task: str, evidence: dict, shape: type[T], check=None) -> tuple[T, str]:
         self.asked.append((shape.__name__, evidence))
         await asyncio.sleep(0)
         a = self.answers[shape.__name__]
         if isinstance(a, BaseException):
             raise a
-        return shape.model_validate(a), "fake"
+        a = shape.model_validate(a)
+        if check and check(a):
+            raise ModelFailed("an answer that broke a rule")
+        return a, "fake"

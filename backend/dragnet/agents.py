@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from . import exchange
+from . import exchange, prompts, review
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import spelled_right
@@ -61,12 +61,16 @@ class Plan(BaseModel):
     tearline: Line = Field(description="A version for people who are not cleared: what they need to act, and nothing about who said it or how we know")
 
 
+class TooLong(ModelFailed):
+    """Another try can't help."""
+
+
 def _words(text: str) -> str:
     return " ".join(text.casefold().split())
 
 
 def _person(step: str, says: str, e: Exception) -> Result:
-    return Result([(step, "officer", "alert" if step == "intake" else "hold", says)], None, "waiting", {"model": None, "error": str(e)})
+    return Result([(step, "officer", "alert" if step == "intake" else "hold", says)], None, "waiting", {"model": None, "error": str(e)}, stuck=says.partition(".")[0], again=not isinstance(e, TooLong))
 
 
 async def transcriber(db, item: dict, llm) -> Result:
@@ -81,7 +85,7 @@ async def transcriber(db, item: dict, llm) -> Result:
         if not (text := heard.text.strip()):
             raise ModelFailed("no words")
     except ModelFailed as e:
-        return needs_listener({"model": None, "error": str(e)})
+        return needs_listener({"model": None, "error": str(e)}, again=True)
     letters: dict[str | None, str] = {}  # a voice is a letter, whatever the model called it, and never a person
 
     def second(x: float) -> float:
@@ -148,7 +152,7 @@ async def intake(db, item: dict, llm) -> Result:
     text = full_text(item["subject"], item["text"])
     try:
         if len(text) > MAX_TEXT:
-            raise ModelFailed("too long for the agents")
+            raise TooLong("too long for the agents")
         a, model = await llm.ask(
             FAST, "You read one tip for a manhunt network. Take out the facts that could help to find a fugitive, each with the exact words that say so. "
             "Say which fugitive it is about, and whether a duty officer must be woken for it now. There are two reasons to wake one. "
@@ -178,42 +182,46 @@ async def _evidence(db, item: dict) -> dict:
 
 
 async def case(db, item: dict, llm) -> Result:
+    old, learned = item["steps"].get("case") or {}, await review.lessons(db)
+    second = bool(item.get("rounds")) and "recommendation" in old
     try:
-        a, model = await llm.ask(REASON, "You work one fugitive's case. Compare the new facts with what is known: place, time, looks, car, habits. "
-                                 "Recommend act, watch, or discard. An innocent person may be hurt by a wrong match, so say how sure you are.", await _evidence(db, item), Finding)
+        a, model = await llm.ask(REASON, prompts.CASE + (prompts.SECOND if second else "") + prompts.LEARN + prompts.HOUSE,
+                                 {**await _evidence(db, item), "earlierDecisions": learned}
+                                 | ({"before": {k: old[k] for k in ("recommendation", "action")}, "doubts": item["steps"]["skeptic"]["objections"]} if second else {}), Finding,
+                                 check=prompts.case_ok)
     except ModelFailed as e:
         return _person("case", "The case agent has no answer. A person has to decide", e)
-    record = {"model": model, **a.model_dump()}
+    record = {"model": model, **a.model_dump(), "learnedFrom": len(learned)} | ({"before": {k: old[k] for k in ("recommendation", "action")}} if second else {})
     if a.recommendation == "discard":
         return Result([("case", "vault", "result", "Doesn't fit the case. Filed")], None, "done", record)
     if a.confidence < SURE_ENOUGH:
-        return Result([("case", "officer", "hold", "Too unsure to go on. A person has to decide")], None, "waiting", record)
+        return Result([("case", "officer", "hold", "Too unsure to go on. A person has to decide")], None, "waiting", record, stuck="The case agent is too unsure")
     return Result([("case", "skeptic", "ask", "A recommendation to check")], "skeptic", "read", record)
 
 
 async def skeptic(db, item: dict, llm) -> Result:
-    found = item["steps"]["case"]
+    found, learned = item["steps"]["case"], await review.lessons(db)
     try:  # It sees the evidence and the recommendation, but not the reasons, or it might just repeat them.
-        a, model = await llm.ask(SKEPTIC, "You are the skeptic. Someone recommends the step below. Look for what is wrong with it: a detail that contradicts "
-                                 "what is known, a time or place that can't be right, a source with a motive, or so little detail that it fits many people. "
-                                 "To act means that officers go and check. It is not an arrest, and a tip is never proof, so missing proof is no reason to disagree. "
-                                 "Disagree if something contradicts the match, or if fewer than two distinctive details support it. List real doubts either way.",
-                                 {**await _evidence(db, item), "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections)
+        a, model = await llm.ask(SKEPTIC, prompts.SKEPTIC + prompts.LEARN + prompts.HOUSE,
+                                 {**await _evidence(db, item), "earlierDecisions": learned, "recommended": {k: found[k] for k in ("recommendation", "action")}}, Objections,
+                                 check=prompts.skeptic_ok)
     except ModelFailed as e:
         return _person("skeptic", "Nobody has checked this recommendation. A person has to decide", e)
-    record = {"model": model, **a.model_dump()}
+    record = {"model": model, **a.model_dump(), "learnedFrom": len(learned)}
+    if not a.agrees and not item.get("rounds"):  # the two of them try to settle it first, once
+        return Result([("skeptic", "case", "ask", "The skeptic disagrees. The case agent thinks again")], "case", "read", record, {"rounds": 1})
     if not a.agrees:
-        return Result([("skeptic", "officer", "hold", "The skeptic disagrees. A person has to decide")], None, "waiting", record)
+        return Result([("skeptic", "officer", "hold", "The skeptic still disagrees. A person has to decide")], None, "waiting", record, stuck="The skeptic and the case agent disagree")
     return Result([("skeptic", "liaison", "ok", "No strong objection")], "liaison", "read", record)
 
 
 async def liaison(db, item: dict, llm) -> Result:
     c, found, facts = await case_of(db, item["caseId"]), item["steps"]["case"], item["steps"]["intake"]["facts"]
     try:
-        a, model = await llm.ask(REASON, "You are the FBI's liaison. Say which other agencies need this, and write it for them. "
-                                 "Use the fugitive's full name. The CIA only gets foreign matters.",
+        a, model = await llm.ask(REASON, prompts.LIAISON + prompts.HOUSE,
                                  {**await _evidence(db, item), "recommended": {k: found[k] for k in ("recommendation", "action")},
-                                  "agencies": {k: v["name"] for k, v in AGENCIES.items() if k != "fbi"}}, Plan)
+                                  "agencies": {k: v["name"] for k, v in AGENCIES.items() if k != "fbi"}}, Plan,
+                                 check=prompts.plan_ok(full_text(item["subject"], item["text"]), item["contact"], c["n"]))
     except ModelFailed as e:
         return _person("liaison", "Nobody has written this up for the other agencies. A person has to do it", e)
     needs = [n for n in dict.fromkeys(a.needs) if n != "fbi"]

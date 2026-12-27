@@ -82,6 +82,15 @@ class NewRecording(BaseModel):
     storable = field_validator("*")(_storable)
 
 
+class ReviewDecision(BaseModel):
+    """What a person decided about something an agent could not. The reason is optional, and the agents learn from it."""
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["again", "go_on", "file"]
+    why: _text(300) | None = None
+
+    storable = field_validator("why")(_storable)
+
+
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     approve: StrictBool

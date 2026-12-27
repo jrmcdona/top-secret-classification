@@ -12,11 +12,11 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
-from . import audio, people, store, tracing, worker
+from . import audio, people, review, store, tracing, worker
 from .auth import NAME, officer
 from .db import Unavailable
 from .logs import NoLogs
-from .models import Decision, NewArrest, NewItem, NewRecording, NewSubject, Wipe
+from .models import Decision, NewArrest, NewItem, NewRecording, NewSubject, ReviewDecision, Wipe
 from .settings import Settings
 
 MAX_BODY = 300_000
@@ -260,6 +260,20 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
                     quiet = 0.0
                 await asyncio.sleep(0 if hops else 0.5)
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    @app.get("/api/reviews")
+    async def reviews(request: Request):
+        return await review.queue(request.app.state.db)
+
+    @app.post("/api/reviews/{item_id}", status_code=204)
+    async def decide_review(item_id: str, d: ReviewDecision, request: Request):
+        ok = item_id.isascii() and item_id.isprintable()
+        result = await review.decide(request.app.state.db, item_id, d.decision, d.why, NAME, worker.DAILY_ITEMS) if ok else "missing"
+        if result != "ok":
+            code, says = {"missing": (404, "Nothing about this item needs a person"), "decided": (409, "Already decided"), "cannot": (409, "That can't be chosen for this one"),
+                          "limit": (429, "Today's limit for the agents is reached")}[result]
+            raise HTTPException(code, says, headers={"Retry-After": "3600"} if code == 429 else None)
+        return Response(status_code=204)
 
     @app.get("/api/releases")
     async def releases(request: Request):

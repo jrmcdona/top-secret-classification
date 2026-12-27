@@ -32,7 +32,7 @@ ROUTES = {"post-items": "POST /api/items", "get-item": "GET /api/items/{id}", "g
           "get-events": "GET /api/events", "get-releases": "GET /api/releases", "post-release": "POST /api/releases/{id}",
           "post-subjects": "POST /api/subjects", "post-arrests": "POST /api/arrests", "delete-arrests": "DELETE /api/arrests",
           "get-hops": "GET /api/hops", "post-reset": "POST /api/reset", "delete-data": "DELETE /api/data",
-          "post-recordings": "POST /api/recordings", "get-audio": "GET /api/items/{id}/audio", "get-logs": "GET /api/logs"}
+          "post-recordings": "POST /api/recordings", "get-audio": "GET /api/items/{id}/audio", "get-logs": "GET /api/logs", "get-reviews": "GET /api/reviews", "post-review": "POST /api/reviews/{itemId}"}
 TOKEN = "for-tests-only"
 PACKET = {"name": "NAME-7", "headline": "NAME-7 seen by SRC-9", "source": "SRC-9", "tearline": "NAME-7 may be in Tulsa", "level": "Sensitive", "origin": "fbi",
           "foreign": False, "danger": False, "usPerson": True, "originatorControl": False, "consent": False, "sourced": True, "needs": [], "needsName": []}
@@ -111,6 +111,22 @@ class Case:
                 LOGS.add("api", f"INFO: line {n}", at=f"2026-12-26T10:{n // 60:02}:{n % 60:02}Z")
         elif "logs_down" in s:
             LOGS.down = s["logs_down"]
+        elif "agents" in s:  # runs them until nothing is due. A null answer: that model fails
+            llm = Fake({k: ModelFailed("down") if v is None else v for k, v in s["agents"].items()})
+            for _ in range(20):
+                if not any([await worker.work_one(self.db, n, a, llm) for n, a in {"mark": worker.mark, "hear": worker.hear, **AGENTS}.items()]):
+                    break
+        elif "later" in s:  # the waiting time before another try is over
+            for d in self.db.docs["items"].values():
+                d["claimUntil"] = 0
+        elif "review" in s:
+            r = await self.http.post(self.fill(f"/api/reviews/{s['review']}"), json=s["body"])
+            return None if r.status_code == s["status"] else f"review: wanted {s['status']}, got {r.status_code}"
+        elif "budget" in s:
+            worker.DAILY_ITEMS = s["budget"]
+        elif "lessons" in s:
+            got = [d["decided"] for d in self.db.docs["releases"].values() if d["type"] == "lesson"]
+            return differs(s["lessons"], got, "lessons")
         elif "recording" in s:
             v = s["recording"]
             self.last = await store.add_recording(self.db, tone(v.get("kind", "webm")), f"audio/{v.get('kind', 'webm')}", 2.0, v.get("kind", "webm"), v.get("about", {}))
@@ -196,8 +212,10 @@ class Case:
         return {"data": u.get("fields", {}), "files": files}
 
     async def run(self) -> str | None:
+        self.db.docs["hops"].pop(f"budget-{store.now_iso()[:10]}", None)
         self.db.audio.files.clear()
         LOGS.raw.clear()
+        worker.DAILY_ITEMS = 200
         LOGS.down = None
         for kind in self.db.docs.values():  # all but the counter: numbers are never used twice
             for id in [i for i in kind if i != "counter"]:
@@ -264,6 +282,7 @@ class Case:
                 return "wrong fields"
             if "has_case" in e and b["hops"][0]["caseId"] != e["has_case"]:
                 return "wrong case"
+        e = json.loads(self.fill(json.dumps(e)))
         for k, got in (("body", b), ("first", b[0] if isinstance(b, list) and b else None), ("last", b[-1] if isinstance(b, list) and b else None)):
             if k in e and (d := differs(e[k], got, k)):
                 return d

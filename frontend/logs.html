@@ -23,7 +23,7 @@ header{display:flex;align-items:center;gap:20px;padding:9px 18px;background:var(
 <header><h1>System logs</h1><b id="net" role="status">Connecting</b><p>What the API and the agents write, straight from Log Analytics.</p><a href="index.html">Control center</a></header>
 <div id="bar"><label for="app">From <select id="app"><option value="">Everything</option></select></label><label for="lv">Show <select id="lv"><option value="">All lines</option><option value="warning">Warnings and errors</option><option value="error">Errors only</option></select></label><label for="q">Find <input id="q" type="search" autocomplete="off"></label><button id="hold" type="button" aria-pressed="false">Pause</button><span id="n"></span></div>
 <main id="box" tabindex="0" aria-label="Log lines, newest first"><p id="note">Reading the logs.</p><ol id="list"></ol></main>
-<footer>A line usually shows up 20 seconds to 3 minutes after it was written, because Azure collects it first. Addresses and keys are hidden. Health checks are left out.</footer>
+<footer>A line usually shows up 20 seconds to 3 minutes after it was written, because Azure collects it first.</footer>
 <script src="config.js"></script>
 <script type="module">
 import * as api from "./room/api.js";

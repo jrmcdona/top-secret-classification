@@ -274,3 +274,5 @@ The control center is the whole site.
 - The globe shows the red line of the signal on the screen, and no others.
 - **System logs** opens a page of its own: what the API and the agents write, from Log Analytics, as it comes in. It can be searched, filtered, and paused. It is there only where there is a back end.
 - In **Live**, the map goes to the place a tip names, such as Austin, Texas. Everywhere tips say this person was is numbered in order and joined by dashes, from the last known place on. These are alleged sightings: they are drawn, and change no mark, route, or case file. When no place is clearly named, the map stays at the last known one.
+- **Needs a person** is the first button in **Live**, and is red with a number when something waits. It holds every tip that an agent could not finish: why it stopped, what it wanted to do, and the doubts. A person says go ahead, try again, or file it. An agent first tries to solve it itself, and learns from what people decide.
+- When nothing is happening, the room says **Waiting for a new tip**, how many came in so far, and when the last one did. The tip on the left is then marked as the last one.
