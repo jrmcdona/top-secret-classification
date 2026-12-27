@@ -11,7 +11,7 @@ export function bars(c, peaks, upTo = 1, color = "#ff4a3f") { const g = c.getCon
 /** Puts a recorder into "host". on: { start, stop } */
 export function recorder(host, on = {}) {
   host.innerHTML = `<div class="rec"><div class="rtop"><button type="button" class="rb" aria-pressed="false"><i></i><span>Record</span></button><b class="rt">0:00</b><canvas width="640" height="90" aria-hidden="true"></canvas></div>
-    <p class="rs" role="status">Press Record and speak. Up to one minute.</p><label>What was said <small>You can correct it</small><textarea class="rw" maxlength="600"></textarea></label><div class="rp" hidden><button type="button" class="pl">Play it back</button><button type="button" class="ag">Start over</button></div></div>`;
+    <p class="rs" role="status">Press Record and speak. Up to one minute.</p><label>What was said <small class="demo">You can correct it</small><small class="onlive">A rough draft from your browser. The Transcriber listens to the sound and writes the accurate version</small><textarea class="rw" maxlength="600"></textarea></label><div class="rp" hidden><button type="button" class="pl">Play it back</button><button type="button" class="ag">Start over</button></div></div>`;
   const q = (s) => host.querySelector(s), btn = q(".rb"), cv = q("canvas"), words = q(".rw"), state = q(".rs");
   let live = false, stream = null, tape = null, chunks = [], blob = null, level = [], peaks = [], t0 = 0, len = 0, timer = 0, ctx = null, sr = null, fixed = "", heard = false, player = null, run = 0, done = null;
   bars(cv, []);

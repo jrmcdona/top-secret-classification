@@ -22,6 +22,8 @@ How Dragnet turns a flood of emails, documents, web tips, and calls into a few d
 
 This is the usual path. It leaves out quarantine, items that need no agent, tips that the case agent discards, and the daily limit.
 
+**A voice recording is written down twice.** While someone speaks, their browser shows a quick draft, which is often wrong. After they send it, the Transcriber, an AI model, listens to the sound itself and writes the accurate version. The agents only read that one. The draft is there to spot danger early.
+
 1. **Rules and Classification** mark it. The rules look for danger too, and choose a route.
 2. **The Fact Finder** takes out the facts and the case.
 3. **The address.** If a tip names a place but no street address, and the tipper agreed to texts, Contact asks for it first. Without an answer it goes on after three minutes.
