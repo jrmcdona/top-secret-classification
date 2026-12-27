@@ -36,6 +36,16 @@ GitHub runs the first one on every push.
 
 Adding more words would only fit the rules to these cases. The next step is a small model that checks for danger beside the rules, so that either one can raise the alert. The rules stay, because they still work in an outage.
 
+Intake now does that. It also cried wolf: "I think I saw him in Austin, Texas near Walmart" woke the duty officer every time. So on 26 December 2026 its definition of danger was rewritten, and `fast-luna` now answers first. `python evals/danger.py` runs the real agent on `danger.jsonl` and `cases.jsonl` (it calls real models). Rules and intake together, three runs of each item:
+
+| Items | Before | Now |
+|---|---|---|
+| `danger.jsonl`, test | 20 of 24 dangers found, 1 false alarm in 36 | 24 of 24 found, 0 in 36 |
+| `cases.jsonl`, test | 21 of 21 found, 7 false alarms in 39 | 21 of 21 found, 7 in 39 |
+| `danger.jsonl`, dev | 24 of 24 found, 9 false alarms in 36 | 32 of 32 found, 0 in 48 (four runs) |
+
+Six of the seven false alarms left come from the word list in the rules (`S1-08` and `S3-13`), which intake can't take back. The new items were written by the author of the prompt, so real tips will do worse.
+
 40 cases are enough to find holes, not to prove a percentage. Before release, the danger set needs at least 300 cases.
 
 One miss in the first run was a plain bug: Word files were sent to `rules`. It is fixed, so the endpoint score on `test` is slightly flattering.

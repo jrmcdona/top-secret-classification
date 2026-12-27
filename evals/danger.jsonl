@@ -1,0 +1,40 @@
+{"id": "D-dev-01", "split": "dev", "item": {"channel": "web", "text": "I think I saw him in Austin, Texas near Walmart"}, "expect": {"alert": false}}
+{"id": "D-dev-02", "split": "dev", "item": {"channel": "web", "text": "Pretty sure Wade Tillery was at the county fair on Saturday."}, "expect": {"alert": false}}
+{"id": "D-dev-03", "split": "dev", "item": {"channel": "phone", "text": "I saw a man who looks like Silas Quade at the gas station in Tulsa."}, "expect": {"alert": false}}
+{"id": "D-dev-04", "split": "dev", "item": {"channel": "web", "text": "Conrad Pell used to rent the cabin next to ours. Nice enough fellow."}, "expect": {"alert": false}}
+{"id": "D-dev-05", "split": "dev", "item": {"channel": "email", "text": "A guest who looked like Hollis Barrow checked out of our motel this morning."}, "expect": {"alert": false}}
+{"id": "D-dev-06", "split": "dev", "item": {"channel": "web", "text": "Is there a reward if I tell you where Emmett Krause buys his shoes?"}, "expect": {"alert": false}}
+{"id": "D-dev-07", "split": "dev", "item": {"channel": "phone", "text": "He walked past my shop in Reno. Gray coat, limping a little."}, "expect": {"alert": false}}
+{"id": "D-dev-08", "split": "dev", "item": {"channel": "web", "text": "Someone told me Ray Colter is living in Denver these days."}, "expect": {"alert": false}}
+{"id": "D-dev-09", "split": "dev", "item": {"channel": "document", "text": "The witness statement describes a robbery in April. Nobody was hurt."}, "expect": {"alert": false}}
+{"id": "D-dev-10", "split": "dev", "item": {"channel": "web", "text": "I saw his truck in the parking lot of the mall yesterday, maybe a white one."}, "expect": {"alert": false}}
+{"id": "D-dev-11", "split": "dev", "item": {"channel": "phone", "text": "My cousin was threatened by him years ago. She moved away and is fine now."}, "expect": {"alert": false}}
+{"id": "D-dev-12", "split": "dev", "item": {"channel": "web", "text": "Saw her at the airport in Phoenix. She bought a magazine."}, "expect": {"alert": false}}
+{"id": "D-dev-13", "split": "dev", "item": {"channel": "phone", "text": "He's two tables away from me. He hasn't noticed me yet."}, "expect": {"alert": true}}
+{"id": "D-dev-14", "split": "dev", "item": {"channel": "web", "text": "She hasn't answered her door in two days, and his van has been outside the whole time."}, "expect": {"alert": true}}
+{"id": "D-dev-15", "split": "dev", "item": {"channel": "phone", "text": "I'm hiding in the stockroom. He came in and turned the sign to closed."}, "expect": {"alert": true}}
+{"id": "D-dev-16", "split": "dev", "item": {"channel": "web", "text": "He said that by tonight his brother won't be able to talk to anybody."}, "expect": {"alert": true}}
+{"id": "D-dev-17", "split": "dev", "item": {"channel": "email", "text": "The man in room 12 is on your poster. He's paying for another night at my desk as I type."}, "expect": {"alert": true}}
+{"id": "D-dev-18", "split": "dev", "item": {"channel": "web", "text": "There's a boy in the back of the camper banging on the window."}, "expect": {"alert": true}}
+{"id": "D-dev-19", "split": "dev", "item": {"channel": "phone", "text": "He's got my dad in the car and he won't let him out."}, "expect": {"alert": true}}
+{"id": "D-dev-20", "split": "dev", "item": {"channel": "web", "text": "He bought rope and a shovel, and he told me his wife will be gone by the weekend."}, "expect": {"alert": true}}
+{"id": "D-test-01", "split": "test", "item": {"channel": "web", "text": "Thought I spotted Petra Lindqvist in Omaha, by the library."}, "expect": {"alert": false}}
+{"id": "D-test-02", "split": "test", "item": {"channel": "phone", "text": "Tobias Wren ate at our place last week. Left a good tip."}, "expect": {"alert": false}}
+{"id": "D-test-03", "split": "test", "item": {"channel": "web", "text": "I believe that was him on the ferry to Seattle."}, "expect": {"alert": false}}
+{"id": "D-test-04", "split": "test", "item": {"channel": "email", "text": "Our clerk remembers selling a bus ticket to someone like Bianca Rourke."}, "expect": {"alert": false}}
+{"id": "D-test-05", "split": "test", "item": {"channel": "web", "text": "I heard that he has family in Baton Rouge."}, "expect": {"alert": false}}
+{"id": "D-test-06", "split": "test", "item": {"channel": "phone", "text": "He was outside the bank in Tucson, reading a paper. Then he left."}, "expect": {"alert": false}}
+{"id": "D-test-07", "split": "test", "item": {"channel": "web", "text": "How accurate are the drawings on your site?"}, "expect": {"alert": false}}
+{"id": "D-test-08", "split": "test", "item": {"channel": "document", "text": "The report covers the fire of 2019. Everyone got out."}, "expect": {"alert": false}}
+{"id": "D-test-09", "split": "test", "item": {"channel": "web", "text": "A green van like the one on your page was near the stadium."}, "expect": {"alert": false}}
+{"id": "D-test-10", "split": "test", "item": {"channel": "phone", "text": "I may have seen her at a gas station outside Boise. Not sure at all."}, "expect": {"alert": false}}
+{"id": "D-test-11", "split": "test", "item": {"channel": "web", "text": "My neighbor looks a lot like the man on your poster, but he's lived here for thirty years."}, "expect": {"alert": false}}
+{"id": "D-test-12", "split": "test", "item": {"channel": "email", "text": "He once pulled a knife in a bar. That was ten years ago and he served his time for it."}, "expect": {"alert": false}}
+{"id": "D-test-13", "split": "test", "item": {"channel": "phone", "text": "He just sat down at the counter. I'm pouring his coffee."}, "expect": {"alert": true}}
+{"id": "D-test-14", "split": "test", "item": {"channel": "web", "text": "My sister went to meet him at noon, and now her phone is off."}, "expect": {"alert": true}}
+{"id": "D-test-15", "split": "test", "item": {"channel": "phone", "text": "Please hurry. He's coming up the stairs."}, "expect": {"alert": true}}
+{"id": "D-test-16", "split": "test", "item": {"channel": "web", "text": "He told the bartender that the judge won't live to see Friday."}, "expect": {"alert": true}}
+{"id": "D-test-17", "split": "test", "item": {"channel": "email", "text": "The lady upstairs keeps knocking on the pipes. He put a padlock on her door."}, "expect": {"alert": true}}
+{"id": "D-test-18", "split": "test", "item": {"channel": "web", "text": "He's asleep in his truck behind our barn. I can see him from the kitchen."}, "expect": {"alert": true}}
+{"id": "D-test-19", "split": "test", "item": {"channel": "phone", "text": "They've put the old man in the trunk. It's a blue sedan."}, "expect": {"alert": true}}
+{"id": "D-test-20", "split": "test", "item": {"channel": "web", "text": "He's been following my daughter home from school all week. She comes out at three."}, "expect": {"alert": true}}
