@@ -1,6 +1,6 @@
 // The AI agents: where they stand on the wall, and what each one answered, in full.
 // What a model wrote is shown here only, as text.
-export const AGENTS = { classify: ["Classification", 76, 23], intake: ["Intake", 76, 34.5], case: ["Case agent", 76, 46], skeptic: ["Skeptic", 76, 57.5], liaison: ["Liaison", 76, 69] };
+export const AGENTS = { classify: ["Classification", 76, 23], intake: ["Fact Finder", 76, 34.5], case: ["Case agent", 76, 46], skeptic: ["Skeptic", 76, 57.5], liaison: ["Liaison", 76, 69] };
 export const AGENT_LINKS = [["classify", "intake"], ["intake", "case"], ["case", "skeptic"], ["skeptic", "liaison"]];
 /** What each stop is, for its tooltip. Only AGENTS are AI */
 const AGENCY = "Agency";
