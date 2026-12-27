@@ -34,6 +34,24 @@ def replies(item: dict) -> list[str]:
     return [m["text"] for m in item.get("thread") or [] if m["from"] == "tipper"]
 
 
+ADDRESS = "Thank you. What is the street address there?"
+ADDRESS_WAIT = 180  # seconds. Then the case agent starts without it
+_NOT_A_PLACE = set("""january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday christmas easter
+    i he she it they we you my his her the a an god english spanish french german room unit suite apartment space berth""".split())
+_PLACE = re.compile(r"\b(?:in|at|near|from|to|outside|around|through|leaving|visiting)\s+(?:the\s+|downtown\s+|central\s+|north\s+|south\s+|east\s+|west\s+)?([A-Z][\w'’-]+)")
+# "4410 Quarry Road", or "Tulpkade 26" as in much of Europe. A miss costs one question
+_STREET = re.compile(r"\b\d{1,5}[A-Za-z]?\s+(?:[A-Z0-9][\w'’.-]*\s+){0,4}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Highway|Hwy|Way|Court|Ct|Place|Square|Parkway|Terrace|Loop|Row|Plaza|Quay|Causeway|Rue|Calle)\b"
+                     r"|\b(?:[A-Z][\w'’-]*(?:straat|strasse|straße|gasse|gracht|kade|weg|plein|laan|platz|allee)|(?:Rue|Calle|Via|Avenida|Rua|Plaza)\s+(?:\w+\s+){0,3}\w+)\s+\d{1,5}\b")
+
+
+def wants_address(item: dict, names: list[str]) -> bool:
+    """A place, but no street address, and nobody has asked for one yet."""
+    if any(m["from"] == "contact" and m["text"] in (ADDRESS, *PLACE) for m in item.get("thread") or []):
+        return False
+    said, people = without_links(words(item)), {w.casefold() for n in names for w in n.split()} | _NOT_A_PLACE
+    return any(m[1].casefold() not in people for m in _PLACE.finditer(said)) and not _STREET.search(said)
+
+
 def without_links(text: str | None) -> str | None:
     return _LINK.sub(REMOVED, text) if text else text
 
@@ -106,14 +124,17 @@ async def reply(db, item_id: str, text: str) -> str:
             return False
         d["thread"].append({"from": "tipper", "text": text, "at": now_iso()})
         d.update(replies=n, texting="stopped" if stop else "idle")
+        paused = bool(d.get("then") and d["next"] == d["then"] and not d["claimedBy"])  # the case agent waits for this answer
+        if paused and (stop or link and not left):
+            d["claimUntil"] = 0
         if stop:
             return
         if link:  # nothing new to judge, so what the agents and the duty officer had before still stands
-            if left and not d["next"]:
+            if left and (paused or not d["next"]):
                 d.update(next="contact", claimedBy=None, claimUntil=0, tries=0)
             return
         d["steps"].pop("classify", None)  # the new words have to be judged too. The mark itself never goes down: see worker.mark
-        d.update(next="mark", status="received", claimedBy=None, claimUntil=0, tries=0, fixes=0, rounds=0)
+        d.update(next="mark", status="received", claimedBy=None, claimUntil=0, tries=0, fixes=0, rounds=0, then=None)
         if is_danger(words(d)):
             d["rank"] = d["arrival"] - FIRST
         if (d.get("review") or {}).get("state") in ("open", "trying"):

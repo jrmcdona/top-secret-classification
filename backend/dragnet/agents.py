@@ -180,6 +180,9 @@ async def intake(db, item: dict, llm) -> Result:
     if item.get("seconds"):  # if it fits no case, it may be because the name was heard wrong: then a part of anyone's name will do
         c = await case_of(db, case_id)
         record["nameUnclear"] = any(half_heard(text, [x["n"], *(x["aka"] or [])]) for x in ([c] if c else await cases(db)))
+    if go_on and texting.may_ask(item, a.danger) and texting.wants_address(item, [n for x in await cases(db) for n in (x["n"], *(x["aka"] or []))]):
+        hops.append(("intake", "contact", "ask", "A place, but no address. The tipper may know"))
+        return Result(hops, "contact", "read", record, {"caseId": case_id, "then": "case"})
     ask = not go_on and texting.may_ask({**item, "steps": {**item["steps"], "intake": record}})
     if ask:
         hops.append(("intake", "contact", "ask", "Something is missing. The tipper may know"))
@@ -273,16 +276,17 @@ class Question(BaseModel):
 
 async def contact(db, item: dict, llm) -> Result:
     """Asks the tipper one thing. It sees only what the tipper said, and never the case file. Code checks the question before it goes out."""
+    then = item.get("then")  # the case agent hasn't had its turn yet, and gets it whatever happens here
     if not texting.may_ask(item) or not await active(db, item["id"]):
-        return Result()
+        return Result(next=then)
     n = 1 + sum(m["from"] == "contact" for m in item["thread"])
 
     def send(question: str, record: dict) -> Result:
-        return Result([("contact", item["from"], "ask", f"Question {n} of {texting.QUESTIONS}, by text")], record=record,
+        return Result([("contact", item["from"], "ask", f"Question {n} of {texting.QUESTIONS}, by text")], then, record=record, wait=texting.ADDRESS_WAIT if then else 0,
                       changes={"thread": [*item["thread"], {"from": "contact", "text": question, "at": now_iso()}], "texting": "asked"})
     if texting.ask_name(item):
         return send(texting.NAME, {"model": None, "question": texting.NAME, "about": "who"})
-    if place := texting.place_question(item):
+    if place := texting.place_question(item) or (texting.ADDRESS if then else None):
         return send(place, {"model": None, "question": place, "about": "where"})
     seen = texting.for_agents(item)
     said, thread = texting.words(seen), seen["thread"]
@@ -290,7 +294,7 @@ async def contact(db, item: dict, llm) -> Result:
         a, model = await llm.ask(FAST, prompts.CONTACT + prompts.HOUSE, {"tip": texting.words({**seen, "thread": []})[:MAX_TEXT], "conversation": thread, "missing": texting.missing(item)}, Question,
                                  check=prompts.question_ok(said, [m["text"] for m in thread if m["from"] == "contact"]))
     except ModelFailed as e:  # nobody waits for this. What was stuck is with the duty officer already
-        return Result([("contact", "vault", "result", "No question was sent")], record={"model": None, "error": str(e)})
+        return Result([("contact", "vault", "result", "No question was sent")], then, record={"model": None, "error": str(e)})
     return send(a.question, {"model": model, **a.model_dump()})
 
 

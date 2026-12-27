@@ -265,6 +265,8 @@ A tip with `followUp` may be answered with a question. The **Contact** agent (`c
 
 **A name that was heard wrong.** Speech models mishear names. When a recording has only part of the name of the person it was matched to, code asks first, in fixed words: `What is the person's full name? Please spell it.` It never says who we are looking for. `steps.contact` has `model: null` and `about: "who"`. `steps.intake.nameUnclear` is `true` until the whole name is there. It is asked once for a tip.
 
+**It asks for the address first.** When a tip fits a case and names a place, but gives no street address, Contact asks for it before the case agent starts. Code writes this question. Without an answer the case agent starts by itself after three minutes, and at once after STOP. A later answer still counts. Any answer in words will do: it is asked once for each tip.
+
 **When it never does:** the tipper didn't agree, someone may be in danger (with one exception, below), three questions were asked already, the tipper said STOP, or a person has decided.
 
 **The exception:** the question about the name may go out when the only danger is that the wanted person is there now. It may not when someone may be hurt, held, or threatened. Both must say so: the Fact Finder (`steps.intake.harm` is `false`), and a word list in code. A phone that lights up can give a person away, so nothing else is asked then.
@@ -292,6 +294,7 @@ An item that may be texted has three more fields:
 | `from` → `to` | `kind` | `says` |
 |---|---|---|
 | `intake` → `contact` | `ask` | `Something is missing. The tipper may know` |
+| `intake` → `contact` | `ask` | `A place, but no address. The tipper may know` |
 | `case`, `skeptic` or `liaison` → `contact` | `ask` | `The tipper may know more` |
 | `contact` → where the item came from | `ask` | `Question 1 of 3, by text` |
 | `contact` → `vault` | `result` | `No question was sent` |

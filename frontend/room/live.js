@@ -44,7 +44,7 @@ export function startLive(x) {
   const went = new Map();
   function follow(h) {
     const w = went.get(h.itemId); if (!w) return; const n = x.nameOf(h.to), put = (name, list) => { for (const k of ["told", "asks", "not"]) w[k].delete(name); w[list].add(name); };
-    if (h.from === "liaison" && h.to === "exchange") w.of = parseInt(h.says.match(/\d+/)?.[0] ?? "0", 10);
+    if (h.from === "liaison" && h.to === "exchange") w.of = h.says.endsWith("no other agency") ? 0 : h.says.startsWith("Liaison suggests: ") ? h.says.split(",").length : parseInt(h.says.match(/\d+/)?.[0] ?? "0", 10);
     else if (h.from === "exchange" && (h.kind === "full" || h.kind === "tearline")) put(n, "told");
     else if (h.kind === "approve") put(h.says.replace(/^Release to (.*?)\?.*$/, "$1"), "asks");
     else if (h.from === "exchange" && (h.kind === "deny" || h.kind === "hold")) put(h.says.split(": ")[0], "not");
