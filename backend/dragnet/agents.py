@@ -244,7 +244,8 @@ async def liaison(db, item: dict, llm) -> Result:
     packet = {"name": c["n"], "headline": spelled_right(a.headline, c["n"]), "tearline": spelled_right(a.tearline, c["n"]), "source": item["contact"] or "", "level": item["mark"]["level"], "origin": "fbi",
               "foreign": item["from"] == "stations" or abroad(texting.words(item)), "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
               "originatorControl": False, "consent": False, "sourced": bool(facts), "needs": needs, "needsName": needs}
-    await add_hops(db, item["id"], item["caseId"], "liaison:ask" + review.turn(item), [("liaison", "exchange", "ask", f"Agencies that may need this: {len(needs)}")])
+    picked = ", ".join(AGENCIES[n]["name"] for n in needs) or "no other agency"
+    await add_hops(db, item["id"], item["caseId"], "liaison:ask" + review.turn(item), [("liaison", "exchange", "ask", f"Liaison suggests: {picked}")])
     decided = [await exchange.share(db, item["id"], item["caseId"], packet, to, review.turn(item)) for to in needs]
     await people.close_in(db, item["id"])
     record = {"model": model, **a.model_dump(), "decided": [{k: d[k] for k in ("to", "verdict", "rule", "human", "before") if k in d} for d in decided]}

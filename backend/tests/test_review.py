@@ -79,7 +79,16 @@ def test_solving_it_goes_on_with_the_work():
         await through(db, Fake({"Intake": READ, "Plan": ModelFailed("down")}))
         await through(db, Fake({"Intake": READ}), later=True)
         assert (await store.get_item(db, i))["review"]["by"] == "agent" and "Solved on another try. Nobody is needed" in says(db)
-        assert "Agencies that may need this: 2" in says(db)
+        assert "Liaison suggests: US Marshals, Local police" in says(db)
+    asyncio.run(go())
+
+
+def test_the_liaison_may_suggest_no_one():
+    async def go():
+        db, watch = Memory(), {"recommendation": "watch", "action": "Ask for the address.", "confidence": 0.6, "reasons": ["The truck fits."]}
+        await store.add_item(db, TIP)
+        await through(db, Fake({"Intake": READ, "Finding": watch, "Plan": {"needs": [], "headline": "He may be at the motel.", "tearline": "He may be nearby."}}))
+        assert "Liaison suggests: no other agency" in says(db)
     asyncio.run(go())
 
 
