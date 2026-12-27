@@ -172,8 +172,23 @@ In Azure, the same cases can run in [Foundry evaluations](https://learn.microsof
 
 `evals/subjects.mjs` tests who may be put on the board, how a repeat is recognized, and that names are removed. It tests the code, not the model. How well a real model turns speech into those details is not measured yet. That needs a set of labeled recordings.
 
+## Face Match
+
+`python evals/faces.py` compares each known good photo with the same person's still, and with the stills of two others. It calls the real model, so it isn't part of `npm run evals`. A match counts as strong from 80. On 27 December 2026, with `fast-luna`:
+
+| Run | The same person, strong | Somebody else, strong (wrong) |
+|---|---|---|
+| Picture addresses sent to the model | 18 of 20 | 6 of 40 |
+| Pictures sent themselves, as it works now | 17 of 20 | 5 of 40 |
+
+- **About one wrong person in eight gets a strong match.** The twenty share a few face shapes, haircuts, and beards. That is why a match is one detail and never enough for an arrest.
+- Always missed: number 3, whose eyes are in shadow in the portrait. Sometimes missed: 6, in a hood, and 18.
+- A stricter wording, tried on other pairs, stopped every wrong match (0 of 34) and found only 12 of 20 of the right people. It isn't used.
+- With the address of a picture, the model often timed out while fetching it. Now the agent fetches it once and sends it along.
+- Not measured: whether the case agent and the skeptic decide better because of it.
+
 ## What the agents are told
 
 The rules for the case agent, the skeptic, the liaison, and Contact are in `backend/dragnet/prompts.py`. What has to be true is checked in code: a recommendation has a reason, a disagreement has a doubt, a tear line gives away nothing about who said it, and a question to a tipper gives nothing away and sends nobody after anyone. An answer that fails a check is refused, the model is told why, and it tries once more. After that a person gets it.
 
-`python evals/prompts.py` runs 12 tips through the real agents: 6 for tuning, 6 held back. **It has not been run with real models yet, so there is no score.** Run it before and after a change to the prompts. It needs `AI_ENDPOINT` and costs a little. Contact's questions and the camera check are not in it yet.
+`python evals/prompts.py` runs 12 tips through the real agents: 6 for tuning, 6 held back. **It has not been run with real models yet, so there is no score.** Run it before and after a change to the prompts. It needs `AI_ENDPOINT` and costs a little. Contact's questions are not in it yet, and Face Match has its own.

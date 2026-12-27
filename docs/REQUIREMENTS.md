@@ -73,7 +73,7 @@ A caller whispers that the man from the poster is at the next pump. The recordin
 - The answer is **same**, **different**, or **unsure**, with the facts for and against.
 - A second agent has to argue that it's the wrong person before a match is confirmed.
 - A name alone is never enough. A match needs two independent facts.
-- No face recognition. Portraits are only shown to people.
+- Face Match may compare the portraits of the twenty invented people with stills of them. It never sees a photo of anyone real, and its score is never enough by itself.
 
 ### S6. Danger right now
 
@@ -183,13 +183,13 @@ The control center shows what the real network does, as it happens.
 - **Reset** starts over, for everyone who has the room open. What was there becomes inactive. It is not deleted.
 - Deleting everything is a call to the back end. No page offers it.
 - Each message lights up the wall as it arrives. After a break it goes on where it was.
-- The seven agents stand on the wall. In the Demo, the Transcriber and Contact are left out. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
+- The eight agents stand on the wall. In the Demo, the Transcriber and Contact are left out. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
 - Nobody signs in. Whoever opens the site can read items, play recordings, decide releases, open a case, make an arrest, and reset. That is the owner's choice for a demo with invented people. Only deleting everything for good needs a passcode.
 - The officer reads the exact text before it is released. What was sent at once, because a life was at risk, is reviewed afterwards.
 - **Every tip has an ending that you can see.** An arrest plays the film. A question lights up the phone. Anything else is a case folder on the wall, with a stamp: filed with whoever was told, waiting for Local Authorities, or kept on file. It shows only what the messages say happened.
 - **One tip at a time.** The next one waits until this one has ended. Until then the room says **Tip in progress**, and how many more wait. It moves on when a tipper doesn't answer for a minute while others wait, or when the agents are silent for about three minutes. The back end still takes every tip at once.
 - **The agent that has the tip is red** until it hands it on.
-- **Camera check.** A tip with a street address gets a simulated look at the cameras nearby. It uses only the twenty invented faces, never a real camera, photo, or person. It is one more detail for the agents, and decides nothing.
+- **Camera check.** A tip with a street address gets a look at the simulated cameras nearby. The agent Face Match compares the still with the known good photo, and the page shows both with the score. It uses only the twenty invented faces, never a real camera, photo, or person. It is one more detail for the agents, and decides nothing.
 - **Demo tips.** Each case file under Most wanted has a secret section: a tip that fits this person, and the address to text back when Contact asks. They are in `frontend/room/tips.js`, and all invented. In Live, such a tip always comes with a made-up phone number.
 - **Follow-up questions.** If the tipper leaves a number and agrees, the Contact agent may text up to three questions. It never sees the case file, never asks for anything to be done, and never writes when someone may be in danger. The phone is simulated. When a tip names a place without a street address, it asks for that first.
 - Only a person at the screen can open a case or reset. **An arrest is made by itself** when the case agent says act, the skeptic agrees, and the local police have been told. If the skeptic disagrees, a person can say go ahead instead. That is a rule in code. A person can also order one.
@@ -256,7 +256,7 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 
 **Next:** S5, S7, S8, and the comparison of a team of agents with a single agent.
 
-**Out:** real people, real case data, real face recognition, real cameras, real text messages, and live phone calls. The camera check and the phone are simulated.
+**Out:** real people, real case data, face recognition on real people, real cameras, real text messages, and live phone calls. The cameras and the phone are simulated.
 
 ## Open questions
 

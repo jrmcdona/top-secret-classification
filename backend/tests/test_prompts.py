@@ -44,7 +44,7 @@ class Answers(Foundry):
         super().__init__("https://x")
         self.said, self.tasks = list(said), []
 
-    async def _once(self, model, task, evidence, shape, span):
+    async def _once(self, model, task, evidence, shape, span, pictures=()):
         self.tasks.append(task)
         a = self.said.pop(0)
         try:

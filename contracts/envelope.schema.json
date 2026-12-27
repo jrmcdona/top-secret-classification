@@ -74,7 +74,7 @@
     "steps": {
       "type": "object",
       "description": "What each agent answered, by agent. Suggestions, never decisions.",
-      "propertyNames": { "enum": ["transcriber", "classify", "intake", "case", "skeptic", "liaison", "contact"] },
+      "propertyNames": { "enum": ["transcriber", "classify", "intake", "cameras", "case", "skeptic", "liaison", "contact"] },
       "additionalProperties": {
         "type": "object",
         "required": ["at", "model"],
@@ -97,11 +97,12 @@
       }
     },
     "cameras": {
-      "type": "object",
-      "description": "The simulated camera check. Only on an item that fits a case and has a street address.",
+      "type": ["object", "null"],
+      "description": "What Face Match found on the simulated cameras. Only on an item that fits a case and has a street address. null: it gave no answer.",
       "required": ["near", "count", "camera", "score"],
       "additionalProperties": false,
-      "properties": { "near": { "type": "string", "maxLength": 80 }, "count": { "type": "integer", "minimum": 2, "maximum": 4 }, "camera": { "type": ["integer", "null"] }, "score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 } }
+      "properties": { "near": { "type": "string", "maxLength": 80 }, "count": { "type": "integer", "minimum": 2, "maximum": 4 }, "camera": { "type": ["integer", "null"] }, "score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "why": { "type": "string", "maxLength": 400, "description": "A model wrote it. This and the next two come only with a score." }, "known": { "type": "string", "description": "The address of the known good photo" }, "still": { "type": "string", "description": "The address of the camera's still" } }
     },
     "followUp": { "type": "boolean", "description": "Only on an item whose sender may be texted. The next two come with it." },
     "texting": { "enum": ["idle", "asked", "stopped", "closed"] },
