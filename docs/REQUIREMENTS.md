@@ -177,7 +177,7 @@ A signal describes a person who isn't one of the twenty.
 
 The control center shows what the real network does, as it happens.
 
-- It opens with what has happened since the last reset: the log, the counts, the lines on the map, and the latest signal about someone known. Any earlier signal can be opened again.
+- It opens with what has happened since the last reset: the log, the counts, and the latest signal about someone known. Any earlier signal can be opened again.
 - **Reset** starts over, for everyone who has the room open. What was there becomes inactive. It is not deleted.
 - Deleting everything is a call to the back end. No page offers it.
 - Each message lights up the wall as it arrives. After a break it goes on where it was.
@@ -271,3 +271,4 @@ The control center is the whole site.
 - On the map, an AI agent has a glowing **AI** marker. Agencies and people are rings. Each has a tooltip that says what it is and does.
 - Classification is an AI agent. It suggests a level with the exact words that say so. Code can raise the mark because of it, and never lowers one.
 - The map is in the order a tip travels: the agents in one column from top to bottom, and beside them the duty officer and the agencies. The router, the vault, the Exchange, and Sentinel work out of sight, and show up in the log.
+- The globe shows the red line of the signal on the screen, and no others.
