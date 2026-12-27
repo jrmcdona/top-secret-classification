@@ -7,7 +7,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from . import exchange, prompts, review
+from . import exchange, people, prompts, review
+from .abroad import abroad
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import spelled_right
@@ -225,11 +226,14 @@ async def liaison(db, item: dict, llm) -> Result:
     except ModelFailed as e:
         return _person("liaison", "Nobody has written this up for the other agencies. A person has to do it", e)
     needs = [n for n in dict.fromkeys(a.needs) if n != "fbi"]
+    if found["recommendation"] == "act" and "local" not in needs:
+        needs.append("local")  # someone has to go there. The sharing rules still decide what they may read
     packet = {"name": c["n"], "headline": spelled_right(a.headline, c["n"]), "tearline": spelled_right(a.tearline, c["n"]), "source": item["contact"] or "", "level": item["mark"]["level"], "origin": "fbi",
-              "foreign": item["from"] == "stations", "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
+              "foreign": item["from"] == "stations" or abroad(full_text(item["subject"], item["text"])), "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
               "originatorControl": False, "consent": False, "sourced": bool(facts), "needs": needs, "needsName": needs}
     await add_hops(db, item["id"], item["caseId"], "liaison:ask", [("liaison", "exchange", "ask", f"Agencies that may need this: {len(needs)}")])
     decided = [await exchange.share(db, item["id"], item["caseId"], packet, to) for to in needs]
+    await people.close_in(db, item["id"])
     record = {"model": model, **a.model_dump(), "decided": [{k: d[k] for k in ("to", "verdict", "rule", "human")} for d in decided]}
     # A release that waits has set the status already, and the officer may even have answered.
     held, asked = any(d["verdict"] == "hold" for d in decided), any(d["human"] != "none" for d in decided)

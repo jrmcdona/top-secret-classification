@@ -21,15 +21,15 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `GET /api/items/{id}/audio` | The recording itself | The whole file, or `404` |
 | `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. All of it comes from Cosmos DB. A change made there shows within half a minute | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
 | `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }` | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
-| `POST /api/arrests` | `{ "caseId": "DN-541" }`. No agent may call it | `201` with `id caseId at by`, `404`, or `409` if already in custody |
+| `POST /api/arrests` | `{ "caseId": "DN-541" }`. For a person at the screen. See also [the automatic arrest](#the-automatic-arrest) | `201` with `id caseId at by`, `404`, or `409` if already in custody |
 | `DELETE /api/arrests` | Sets everyone loose, for the next demo | `204` |
 | `GET /api/hops` | What has happened since the last reset, so that a page doesn't open empty: the latest 400 messages. Anyone may read it, as with `events` | `{ "last": 123, "hops": [ … ] }`. Send `last` as `Last-Event-ID` to go on from there |
 | `POST /api/reset` | Starts over. Everything so far becomes inactive: kept, but not shown and not worked on | `204` |
 | `DELETE /api/data` | Deletes everything for good. **No page calls it.** Needs the passcode and `{ "confirm": "delete everything" }` | `200` with how many were `deleted`, `422` without the words |
 | `GET /api/logs` | What the API and the agents wrote in their logs, for the System logs page. The newest 500 lines of the last day. See [logs](#logs) | `{ "asOf": "…", "logs": [ … ] }`, or `503` with the reason |
 | `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
-| `GET /api/reviews` | What an agent could not finish, and needs a person. See [when an agent is stuck](#when-an-agent-is-stuck) | A list: danger first, then the oldest |
-| `POST /api/reviews/{itemId}` | `{ "decision": "again" }`, `"go_on"` or `"file"`, and optionally `"why"`, 300 characters at most | `204`, `404`, `409` if already decided or not one of its `choices`, or `429` when today's limit is reached |
+| `GET /api/reviews` | What needs a person: alerts about danger, and what an agent could not finish. See [when an agent is stuck](#when-an-agent-is-stuck) | A list: danger first, then the oldest |
+| `POST /api/reviews/{itemId}` | `{ "decision": "again" }`, `"go_on"`, `"file"` or `"seen"`, and optionally `"why"`, 300 characters at most | `204`, `404`, `409` if already decided or not one of its `choices`, or `429` when today's limit is reached |
 | `GET /api/releases` | What is waiting for a release officer | Decisions with the exact text to be sent |
 | `POST /api/releases/{id}` | `{ "approve": true }` | `204`, `409` if already decided, or `404` |
 
@@ -67,6 +67,18 @@ A `500` is a mistake in the back end. Please report it. `GET /healthz` and `GET 
 ```bash
 curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
 ```
+
+## The automatic arrest
+
+The back end makes an arrest by itself when all of this is true. It is a rule in code, in `people.close_in`. No model decides it.
+
+1. The case agent recommends `act`, and the skeptic agrees. Or a person said go ahead.
+2. The local police have been told: at once, or when the duty officer sends it. When the case agent recommends `act`, code always puts the local police on the list. The sharing rules decide what they may read.
+3. The person isn't in custody yet.
+
+The FBI runs the case, so it knows already. The hop is `local` → `fbi`, `act`, `Arrest made. Local police and the FBI moved in`. Play the arrest when it comes in live, and not when it is read from the history.
+
+The CIA gets foreign matters: a cable, or a tip that names a country or a large city abroad.
 
 ## Logs
 
@@ -157,6 +169,7 @@ One message crossing the network. The operations room already plays these, from 
 
 - `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local transcriber intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack reset`
+- `act` is an arrest that the back end made by itself. See [the automatic arrest](#the-automatic-arrest)
 - The router sends a `read` to whoever gets the item next: `classify`, then `intake`. Or `officer`, or `fbi` when no agent needs to read it
 - `says` never contains secret text, or anything a model wrote. The operations room is not cleared for everything.
 
@@ -206,12 +219,13 @@ It helps itself first. Then a person decides, and the agents learn from the answ
 An item is in the queue **from the first failure**, also while an agent is still trying, so nothing waits unseen. If a later try works, it leaves the queue by itself.
 
 ```json
-[ { "itemId": "itm_…", "caseId": "DN-401", "receivedAt": "…", "channel": "web", "subject": null, "text": "…", "danger": false,
+[ { "itemId": "itm_…", "caseId": "DN-401", "receivedAt": "…", "channel": "web", "subject": null, "text": "…", "kind": "stuck", "danger": false,
     "step": "skeptic", "why": "The skeptic and the case agent disagree", "at": "…", "state": "open", "tries": 1, "choices": ["go_on", "again", "file"],
     "recommended": { "recommendation": "act", "action": "Send a car.", "confidence": 0.8 }, "doubts": ["…"] } ]
 ```
 
 - `state`: `trying` while an agent tries again by itself, `open` when only a person can help. A person may decide either way.
+- `kind`: `stuck` for what an agent could not finish, or `alert` for danger that nobody has looked at yet. An item that is both is `stuck`, with `danger` true. An `alert` has one choice, **`seen`**, which takes it off the list and stops nothing: the agents go on either way. Any other decision about an item counts as having seen its alert.
 - `why` comes from code. `recommended` and `doubts` come from models: show them as text. `recommended` is `null` when the case agent never answered.
 - **`go_on`** accepts the recommendation, and the liaison goes on with it. The sharing rules and releases still apply. **`again`** lets the agent try once more, and counts toward the day's limit. **`file`** does nothing more with it. Offer only what is in `choices`.
 
@@ -223,6 +237,7 @@ An item is in the queue **from the first failure**, also while an agent is still
 | the agent → `officer` | `ok` | `Solved on another try. Nobody is needed` |
 | the agent → `officer` | `hold` | `Still stuck after 4 tries. A person has to decide` |
 | `skeptic` → `case` | `ask` | `The skeptic disagrees. The case agent thinks again` |
+| `officer` → `vault` | `ok` | `A person has seen the alert` |
 | `officer` → `liaison`, `vault`, or the agent | `ok`, `result`, `read` | `A person decided: go ahead`, `A person decided: file it`, `A person asked for another try` |
 
 **Learning.** No model is retrained. Each `go_on` and `file` on a recommendation is kept as an example, with the facts, the doubts, and `why`. The case agent and the skeptic get the latest six with every new tip. `learnedFrom` in their step says how many. A reset keeps the examples. A wipe deletes them. An example is only advice: code still checks every quote, and decides who is told.

@@ -57,7 +57,7 @@ def test_a_tip_goes_through_every_agent():
     assert [n for n, _ in llm.asked] == ["Marking", "Intake", "Finding", "Objections", "Plan"]
     assert not list(ENVELOPE.iter_errors(item))
     assert item["caseId"] == "DN-401" and item["status"] == "done"
-    assert [(h["from"], h["to"]) for h in hops(db)][-5:] == [("intake", "case"), ("case", "skeptic"), ("skeptic", "liaison"), ("liaison", "exchange"), ("exchange", "marshals")]
+    assert [(h["from"], h["to"]) for h in hops(db)][-7:] == [("intake", "case"), ("case", "skeptic"), ("skeptic", "liaison"), ("liaison", "exchange"), ("exchange", "marshals"), ("exchange", "local"), ("local", "fbi")]
     assert [h["seq"] for h in hops(db)] == list(range(1, len(hops(db)) + 1))
 
 
@@ -106,7 +106,7 @@ def test_the_skeptic_can_stop_it():
 
 def test_models_do_not_decide_who_is_told():
     db, _, item = through({"Plan": {"needs": ["cia", "marshals"], "headline": "Ray Colter is at a motel.", "tearline": "He may be near."}})
-    assert {d["to"]: d["verdict"] for d in item["steps"]["liaison"]["decided"]} == {"cia": "deny", "marshals": "full"}
+    assert {d["to"]: d["verdict"] for d in item["steps"]["liaison"]["decided"]} == {"cia": "deny", "marshals": "full", "local": "full"}  # code adds the local police when the agent says act
 
 
 def test_a_tear_line_that_names_its_source_is_stopped(monkeypatch):

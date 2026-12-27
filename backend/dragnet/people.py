@@ -4,7 +4,7 @@ All of it is in one partition, with one roster. Every change replaces the roster
 is never given twice, and two officers can't both make the same arrest. Records are only ever added.
 """
 from .db import Conflict
-from .store import PEOPLE as HERE, SEED, _pause, active, cases, known_case, now_iso
+from .store import PEOPLE as HERE, SEED, _pause, active, add_hops, cases, known_case, now_iso
 
 TWENTY = len(SEED)  # new people are numbered from here
 _BLANK = {k: None for k in SEED[0]} | {"aka": [], "trail": []}
@@ -107,3 +107,25 @@ async def free_everyone(db, by: str) -> None:
         except Conflict:
             await _pause(attempt)
     raise Conflict("people")
+
+
+async def close_in(db, item_id: str) -> bool:
+    """Makes the arrest by itself once everything is in place. The project's owner asked for this. A rule in code decides it, and no model:
+
+    1. The case agent says act, and the skeptic agrees. Or a person said go ahead.
+    2. Local police have been told. The FBI runs the case, so it knows already.
+    Safe to call again. It does nothing for someone who is in custody.
+    """
+    d = await db.get("items", item_id, item_id)
+    if not d or not d["caseId"] or not await active(db, item_id):
+        return False
+    s = d["steps"]
+    sure = (s.get("skeptic") or {}).get("agrees") or (d.get("review") or {}).get("decision") == "go_on"
+    if (s.get("case") or {}).get("recommendation") != "act" or not sure:
+        return False
+    # "after" means that it went out at once, because a life was at risk
+    told = any(r["to"] == "local" and (r["status"] in ("sent", "approved") or r["human"] == "after") for r in await db.find("told", 50, partition=item_id))
+    if not told or d["caseId"] in (await _roster(db))[0]["custody"] or not await known_case(db, d["caseId"]):
+        return False
+    await add_hops(db, item_id, d["caseId"], "arrest", [("local", "fbi", "act", "Arrest made. Local police and the FBI moved in")])  # first, so that a restart can't leave an arrest unseen
+    return isinstance(await arrest(db, d["caseId"], f"the rules, after {item_id}"), dict)

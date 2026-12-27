@@ -4,7 +4,8 @@
 2. The skeptic disagrees: the case agent gets the doubts, and thinks again once. See agents.py.
 3. Still stuck, or too unsure: it stays in the queue until a person decides.
 
-Whatever needs a person is in the queue from the first moment, also while an agent is still trying. So nothing waits unseen.
+An alert about danger is in the queue too, until a person says that they have seen it.
+Whatever needs a person is there from the first moment, also while an agent is still trying. So nothing waits unseen.
 No model is retrained. What people decided is shown to the agents as examples, and code still decides what a model may only suggest.
 """
 import time
@@ -47,8 +48,18 @@ def note(d: dict, step: str, r) -> None:
         d["review"], d["fixes"] = {**v, "state": "closed", "by": "agent"}, 0
 
 
+def _danger(d: dict) -> bool:
+    return bool((d["route"] or {}).get("alert") or (d["steps"].get("intake") or {}).get("danger"))
+
+
+def _stuck(d: dict) -> bool:
+    return (d.get("review") or {}).get("state") in ("open", "trying")
+
+
 def choices(d: dict) -> list[str]:
-    """again: let the agent try once more. go_on: the recommendation is good enough. file: do nothing with it."""
+    """again: let the agent try once more. go_on: the recommendation is good enough. file: do nothing with it. seen: a person has read the alert."""
+    if not _stuck(d):
+        return ["seen"] if _danger(d) and "alertSeen" not in d else []
     step, found = d["review"]["step"], d["steps"].get("case") or {}
     if step == "mark" and (d["route"] or {}).get("endpoint") == "quarantine":
         return ["file"]  # no agent may read it, whoever asks
@@ -58,23 +69,26 @@ def choices(d: dict) -> list[str]:
 
 async def queue(db) -> list[dict]:
     """Everything that needs a person: danger first, then the oldest."""
-    out = []
-    for d in await db.find("reviews", 100, since=(await _since(db))["tick"]):
-        s = d["steps"]
-        found, doubts = s.get("case") or {}, s.get("skeptic") or {}
-        out.append({"itemId": d["id"], "caseId": d["caseId"], "receivedAt": d["receivedAt"], "channel": d["channel"], "subject": d["subject"], "text": d["text"] or d.get("draft"),
-                    "danger": bool((d["route"] or {}).get("alert") or (s.get("intake") or {}).get("danger")),
-                    **{k: d["review"][k] for k in ("step", "why", "at", "state", "tries")}, "choices": choices(d),
-                    "recommended": {k: found[k] for k in ("recommendation", "action", "confidence")} if "recommendation" in found else None,
-                    "doubts": doubts.get("objections", [])})
-    return out
+    since = (await _since(db))["tick"]
+    found = {d["id"]: d for name in ("reviews", "alerts") for d in await db.find(name, 100, since=since)}
+    return [_shown(d) for d in sorted(found.values(), key=lambda d: (not _danger(d), not _stuck(d), d["arrival"]))]
+
+
+def _shown(d: dict) -> dict:
+    s, alert = d["steps"], {"step": "intake" if (d["steps"].get("intake") or {}).get("danger") else "mark", "why": "Someone may be in danger", "at": d["receivedAt"], "state": "open", "tries": 0}
+    found, doubts = s.get("case") or {}, s.get("skeptic") or {}
+    return {"itemId": d["id"], "caseId": d["caseId"], "receivedAt": d["receivedAt"], "channel": d["channel"], "subject": d["subject"], "text": d["text"] or d.get("draft"),
+            "kind": "stuck" if _stuck(d) else "alert", "danger": _danger(d),
+            **{k: (d["review"] if _stuck(d) else alert)[k] for k in ("step", "why", "at", "state", "tries")}, "choices": choices(d),
+            "recommended": {k: found[k] for k in ("recommendation", "action", "confidence")} if "recommendation" in found else None,
+            "doubts": doubts.get("objections", [])}
 
 
 async def decide(db, item_id: str, decision: str, why: str | None, by: str, limit: int) -> str:
     """ok | missing | decided | cannot | limit. Two people at once: the first one wins."""
-    if not (d := await db.get("items", item_id, item_id)) or not d.get("review") or d["arrival"] <= (await _since(db))["tick"]:
+    if not (d := await db.get("items", item_id, item_id)) or not (d.get("review") or _danger(d)) or d["arrival"] <= (await _since(db))["tick"]:
         return "missing"
-    if d["review"]["state"] == "closed":
+    if not choices(d):
         return "decided"
     if decision not in choices(d):
         return "cannot"
@@ -83,9 +97,13 @@ async def decide(db, item_id: str, decision: str, why: str | None, by: str, limi
     before = {}
 
     def change(d: dict):
-        if d["review"]["state"] == "closed" or decision not in choices(d):
+        if decision not in choices(d):
             return False
         before.update(d)
+        if _danger(d):  # whoever decides about it has read it
+            d["alertSeen"] = {"at": now_iso(), "by": by}
+        if decision == "seen":
+            return
         step = d["review"]["step"]
         d.update(claimedBy=None, claimUntil=0, tries=0, fixes=0, asked=d.get("asked", 0) + 1)
         if decision == "again":
@@ -96,6 +114,9 @@ async def decide(db, item_id: str, decision: str, why: str | None, by: str, limi
                      review={**d["review"], "state": "closed", "by": by, "decision": decision})
     if not (d := await change_item(db, item_id, change)):
         return "decided"
+    if decision == "seen":
+        await add_hops(db, item_id, d["caseId"], "review:seen", [("officer", "vault", "ok", "A person has seen the alert")])
+        return "ok"
     hop = {"go_on": ("officer", "liaison", "ok", "A person decided: go ahead"), "file": ("officer", "vault", "result", "A person decided: file it"),
            "again": ("officer", d["next"] or "vault", "read", "A person asked for another try")}[decision]
     await add_hops(db, item_id, d["caseId"], f"review:{d['asked']}", [hop])

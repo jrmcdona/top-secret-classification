@@ -79,7 +79,7 @@ def test_solving_it_goes_on_with_the_work():
         await through(db, Fake({"Intake": READ, "Plan": ModelFailed("down")}))
         await through(db, Fake({"Intake": READ}), later=True)
         assert (await store.get_item(db, i))["review"]["by"] == "agent" and "Solved on another try. Nobody is needed" in says(db)
-        assert "Agencies that may need this: 1" in says(db)
+        assert "Agencies that may need this: 2" in says(db)
     asyncio.run(go())
 
 

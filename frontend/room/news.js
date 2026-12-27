@@ -1,6 +1,6 @@
 // The FBI arrests one of the twenty in a hotel room. The room sees it first, on the field team's camera.
 // Then the world finds out, as breaking news.
-// The FBI can only do this at home, so it always happens in a US city: the last place that person was seen here.
+// At home it is the FBI. Abroad it is the police of that country, with the FBI beside them.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), KEY = "dragnet-caught";
 export const caught = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY)) ?? []); } catch { return mem; } };
 /** The demo only: everyone is at large again */
@@ -12,15 +12,15 @@ const LAST = { 1: "He had paid for one more night.", 2: "Three laptops were stil
 
 /** tools: { speak, hush, tone, now, sound } */
 export function broadcast(p, tools) {
-  const box = document.getElementById("news"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, hotel = HOTEL[p.id % HOTEL.length], room = 200 + (p.id * 37) % 90, town = p.city.split(",")[0], set = new Set(tools.custody ?? caught()); set.add(p.id); const left = 20 - set.size, count = WORDS[left], cap = count[0].toUpperCase() + count.slice(1);
+  const box = document.getElementById("news"), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, hotel = HOTEL[p.id % HOTEL.length], room = 200 + (p.id * 37) % 90, town = p.city.split(",")[0], home = /, [A-Z]{2}$/.test(p.city), set = new Set(tools.custody ?? caught()); set.add(p.id); const left = 20 - set.size, count = WORDS[left], cap = count[0].toUpperCase() + count.slice(1);
   const shots = [
-    { img: "corridor", ms: 6400, mode: "ops", head: "Team in position", sub: `${hotel}, ${p.city}. Second floor`, say: `Flash. F B I team in position. ${town}. Second floor.`, cls: "in" },
+    { img: "corridor", ms: 6400, mode: "ops", head: home ? "Team in position" : "FBI and local police in position", sub: `${hotel}, ${p.city}. Second floor`, say: `Flash. ${home ? "F B I team" : "Local police and the F B I"} in position. ${town}. Second floor.`, cls: "in" },
     { img: "door", ms: 5000, mode: "ops", head: `Entry. Room ${room}`, sub: "Hands. Let me see your hands", say: "Entry. Entry.", cls: "hit" },
     { img: "face", ms: 7400, mode: "ops", head: "Subject in custody", sub: `${p.n}. Number ${p.id} of the twenty`, say: `Subject in custody. ${p.n}. Number ${p.id}.`, cls: "face" },
     { img: "walk", ms: 9500, mode: "tv", head: `${p.n} arrested`, sub: LAST[p.id], say: `Breaking news. ${p.n} has been arrested in a ${town} hotel. ${left ? `${cap} ${left === 1 ? "is" : "are"} still at large.` : "No one is left on the list."}`, cls: "out" },
   ];
   box.innerHTML = `<div id="reel">${shots.map((s, i) => `<div class="shot ${s.cls}" data-i="${i}"><img alt="" src="assets/${{ face: p.id, walk: `walk-${p.id}` }[s.img] ?? `news-${s.img}`}.jpg"></div>`).join("")}<i id="siren"></i><canvas id="nrain" aria-hidden="true"></canvas></div>
-    <p id="fic">Fiction</p><p id="live"><b></b> <span id="nt"></span></p><p id="cam"><span>Field team 2, helmet camera</span><span>${esc(town)}</span><span>${esc(hotel)}, room ${room}</span></p><div id="third" aria-live="assertive"><strong></strong><span></span></div>
+    <p id="fic">Fiction</p><p id="live"><b></b> <span id="nt"></span></p><p id="cam"><span>${home ? "Field team 2" : "Joint team"}, helmet camera</span><span>${esc(town)}</span><span>${esc(hotel)}, room ${room}</span></p><div id="third" aria-live="assertive"><strong></strong><span></span></div>
     <div id="tick"><b>Night Desk</b><p><span>${[`${p.n} arrested in ${town}`, `Reward of up to ${"$" + p.reward.toLocaleString("en-US")} under review`, left ? `${cap} of the twenty still at large` : "All twenty in custody", "This broadcast is part of a film simulation. No real person or event is shown"].map(esc).join(" &nbsp;•&nbsp; ")}</span></p></div><button id="nx">Close</button>`;
   box.hidden = false; box.className = calm ? "calm" : ""; const all = [...box.querySelectorAll(".shot")]; let over = false, timer, rain = 0;
   return new Promise((done) => {
