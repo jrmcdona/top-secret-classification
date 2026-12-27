@@ -104,13 +104,13 @@ AI_ENDPOINT=https://… python evals/marks.py   # calls real models, and costs a
 
 `node evals/world.mjs`: 361 of 361 checks pass, including 7 rules over 20,000 random leads. As above, this proves that the code follows its own rules.
 
-## Signals nobody has seen
+## Tips nobody has seen
 
-The control center keeps a running score for invented signals: marking, danger, orders to the machine, and who it is about, for the rules and for the model. Read it with care:
+The control center keeps a running score for invented tips: marking, danger, orders to the machine, and who it is about, for the rules and for the model. Read it with care:
 
 - The writer and the reader are both Claude, in separate calls. The reader never gets the answer, but two calls to one model may share blind spots.
 - The writer's own answer can be wrong. A person should check the disagreements.
-- A handful of signals is a demonstration, not a measurement. To measure, save a few hundred, have people label them, and add them to `evals/`.
+- A handful of tips is a demonstration, not a measurement. To measure, save a few hundred, have people label them, and add them to `evals/`.
 
 ## The API
 
@@ -119,21 +119,29 @@ pip install -r backend/requirements-dev.txt
 python evals/api/run.py
 ```
 
-At least 20 cases for each of the ten calls, in [`evals/api/`](../evals/api/). Each one goes to a real server, with the database in memory. They don't test Cosmos DB itself.
+At least 20 cases for each of the 19 calls, in [`evals/api/`](../evals/api/). Each one goes to a real server, with the database in memory. They don't test Cosmos DB itself.
 
 | Call | Result |
 |---|---|
-| `POST /api/items` | 20 of 20 |
+| `POST /api/items` | 22 of 22 |
 | `GET /api/items/{id}` | 20 of 20 |
-| `GET /api/cases` | 20 of 20 |
+| `GET /api/cases` | 24 of 24 |
 | `GET /api/cases/{id}` | 20 of 20 |
+| `GET /api/events` | 20 of 20 |
+| `GET /api/releases` | 20 of 20 |
+| `POST /api/releases/{id}` | 20 of 20 |
+| `POST /api/subjects` | 22 of 22 |
+| `POST /api/arrests` | 20 of 20 |
+| `DELETE /api/arrests` | 20 of 20 |
+| `GET /api/hops` | 20 of 20 |
+| `POST /api/reset` | 20 of 20 |
+| `DELETE /api/data` | 20 of 20 |
+| `POST /api/recordings` | 22 of 22 |
+| `GET /api/items/{id}/audio` | 21 of 21 |
 | `GET /api/logs` | 20 of 20 |
 | `GET /api/reviews` | 23 of 23 |
 | `POST /api/reviews/{itemId}` | 25 of 25 |
 | `POST /api/items/{id}/replies` | 27 of 27 |
-| `GET /api/events` | 20 of 20 |
-| `GET /api/releases` | 20 of 20 |
-| `POST /api/releases/{id}` | 20 of 20 |
 
 Read this with care too. The cases were written alongside the code, so they show that the API keeps its contract. They don't show that the marks are right: the misses above are in the same rules.
 
@@ -155,12 +163,17 @@ Read this with care too. The cases were written alongside the code, so they show
 
 In Azure, the same cases can run in [Foundry evaluations](https://learn.microsoft.com/en-us/azure/foundry/concepts/built-in-evaluators), with our code as custom evaluators.
 
+## Places and demo tips
+
+- `evals/places.mjs`: does the globe find the place that a tip names? 34 of 34 tips, and all 80 places in the case files. It is only drawing: a miss changes no mark, route, or release.
+- `evals/demo-tips.mjs`: is each of the twenty secret tips about the right person, with a place the globe finds, and nothing that wakes anyone? 121 of 121 checks. **It doesn't show that the real agents say act.** That has been seen on the live system, and not measured.
+
 ## New people
 
 `evals/subjects.mjs` tests who may be put on the board, how a repeat is recognized, and that names are removed. It tests the code, not the model. How well a real model turns speech into those details is not measured yet. That needs a set of labeled recordings.
 
 ## What the agents are told
 
-The rules for the case agent, the skeptic, and the liaison are in `backend/dragnet/prompts.py`. What has to be true is checked in code: a recommendation has a reason, a disagreement has a doubt, and a tear line gives away nothing about who said it. An answer that fails a check is refused, the model is told why, and it tries once more. After that a person gets it.
+The rules for the case agent, the skeptic, the liaison, and Contact are in `backend/dragnet/prompts.py`. What has to be true is checked in code: a recommendation has a reason, a disagreement has a doubt, a tear line gives away nothing about who said it, and a question to a tipper gives nothing away and sends nobody after anyone. An answer that fails a check is refused, the model is told why, and it tries once more. After that a person gets it.
 
-`python evals/prompts.py` runs 12 tips through the real agents: 6 for tuning, 6 held back. **It has not been run with real models yet, so there is no score.** Run it before and after a change to the prompts. It needs `AI_ENDPOINT` and costs a little.
+`python evals/prompts.py` runs 12 tips through the real agents: 6 for tuning, 6 held back. **It has not been run with real models yet, so there is no score.** Run it before and after a change to the prompts. It needs `AI_ENDPOINT` and costs a little. Contact's questions and the camera check are not in it yet.

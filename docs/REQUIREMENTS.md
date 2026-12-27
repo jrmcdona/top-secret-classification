@@ -1,6 +1,6 @@
 # Requirements
 
-Dragnet is a simulated national manhunt network. Offices across the USA look for 20 fugitives while tips pour in from systems that don't talk to each other. AI agents read, connect, and question the leads. A person makes every decision that affects someone.
+Dragnet is a simulated national manhunt network. Offices across the USA look for 20 fugitives while tips pour in from systems that don't talk to each other. AI agents read, connect, and question the tips. Rules in code decide who is told, and people step in when it matters.
 
 It is built to look like a prop from a dark thriller and to run like a production system. **Every person, case, call, and document is invented.**
 
@@ -28,6 +28,8 @@ S1 to S4, S9, S10, and S11 came from the project owner. S5 to S8 are proposed, b
 | S9 | Sharing between agencies | A lead held by the FBI or the CIA | Full report, tear line, hold, or refusal, for each agency |
 | S10 | Network defense | Every message between systems | Attacks stopped, and a person told |
 | S11 | Classification on arrival | Anything new | A suggested marking with reasons, before anything else happens |
+
+S12 to S18 are described below: cases abroad, tips nobody has seen, the arrest, a recorded voice, someone new, the live room, and one page.
 
 ### S1. Inbox summary
 
@@ -149,10 +151,10 @@ The FBI goes into a hotel room and takes one of the twenty.
 
 - The control center sees it first, as **flash traffic** from the field team's camera: team in position, entry, subject in custody.
 - The public finds out last, outside in the rain, as **breaking news**. A command center doesn't call it that. A newsroom does.
-- Abroad, the police of that country make it. The FBI works with them.
+- It works the same everywhere. Abroad, the film says that local police and the FBI are in position together.
 - The person who is led out is the person who was arrested: the same face, hair, and build as their portrait.
-- A person presses the button. No agent can start it.
-- No weapons and no violence are shown. The word "Fiction" stays on screen the whole time, so a screenshot can't pass for news.
+- Code starts it when all of this is true: the case agent says act, the skeptic agrees or a person said go ahead, and the local police have been told. A person can also press **Send in the FBI**. No model decides it.
+- No weapons and no violence are shown. The ticker of the broadcast says that it is a film simulation.
 - The person is then marked "In custody" in the control center and on the wall of faces.
 
 ### S15. A recorded voice
@@ -181,14 +183,16 @@ The control center shows what the real network does, as it happens.
 - **Reset** starts over, for everyone who has the room open. What was there becomes inactive. It is not deleted.
 - Deleting everything is a call to the back end. No page offers it.
 - Each message lights up the wall as it arrives. After a break it goes on where it was.
-- The four agents stand on the wall, also in story mode. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
+- The seven agents stand on the wall. In the Demo, the Transcriber and Contact are left out. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
 - Nobody signs in. Whoever opens the site can read items, play recordings, decide releases, open a case, make an arrest, and reset. That is the owner's choice for a demo with invented people. Only deleting everything for good needs a passcode.
 - The officer reads the exact text before it is released. What was sent at once, because a life was at risk, is reviewed afterwards.
-- **Every tip has an ending that you can see.** An arrest plays the film. A question lights up the phone. Anything else is a case folder on the wall, with a stamp: filed with whoever was told, with the duty officer, or kept on file. It shows only what the messages say happened.
+- **Every tip has an ending that you can see.** An arrest plays the film. A question lights up the phone. Anything else is a case folder on the wall, with a stamp: filed with whoever was told, waiting for Local Authorities, or kept on file. It shows only what the messages say happened.
+- **One tip at a time.** The next one waits until this one has ended. Until then the room says **Tip in progress**, and how many more wait. It moves on when a tipper doesn't answer for a minute while others wait, or when the agents are silent for about three minutes. The back end still takes every tip at once.
+- **The agent that has the tip is red** until it hands it on.
 - **Camera check.** A tip with a street address gets a simulated look at the cameras nearby. It uses only the twenty invented faces, never a real camera, photo, or person. It is one more detail for the agents, and decides nothing.
-- **Demo tips.** Each case file under Most wanted has a secret section: a tip that fits this person, and the address to text back when Contact asks. They are in `frontend/room/tips.js`, and all invented.
-- **Follow-up questions.** If the tipper leaves a number and agrees, the Contact agent may text up to three questions. It never sees the case file, never asks for anything to be done, and never writes when someone may be in danger. The phone is simulated.
-- Only a person at the screen can open a case or reset. **An arrest is made by itself** when the case agent says act, the skeptic agrees, and the local police have been told. That is a rule in code. A person can also order one.
+- **Demo tips.** Each case file under Most wanted has a secret section: a tip that fits this person, and the address to text back when Contact asks. They are in `frontend/room/tips.js`, and all invented. In Live, such a tip always comes with a made-up phone number.
+- **Follow-up questions.** If the tipper leaves a number and agrees, the Contact agent may text up to three questions. It never sees the case file, never asks for anything to be done, and never writes when someone may be in danger. The phone is simulated. When a tip names a place without a street address, it asks for that first.
+- Only a person at the screen can open a case or reset. **An arrest is made by itself** when the case agent says act, the skeptic agrees, and the local police have been told. If the skeptic disagrees, a person can say go ahead instead. That is a rule in code. A person can also order one.
 - If the back end is down, the site says so, a tip is kept so that it can be sent again, and the story still plays.
 
 ## What the system must do
@@ -244,7 +248,7 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 - **The evidence looks like itself:** a cable, an email, a scanned page, a recording. The source is blacked out as soon as a tear line leaves.
 - **A radio voice** reads the moments that matter. It can be turned off.
 - **Built for one large desktop screen.**
-- The CIA and FBI are named as characters in a story. No seals are used, nothing poses as their website, and every page says it is fiction.
+- The CIA and FBI are named as characters in a story. No seals are used, nothing poses as their website, and the first screen says that it is fiction.
 
 ## First release
 
@@ -252,7 +256,7 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 
 **Next:** S5, S7, S8, and the comparison of a team of agents with a single agent.
 
-**Out:** real people, real case data, face recognition, live phone calls, and any automatic action.
+**Out:** real people, real case data, real face recognition, real cameras, real text messages, and live phone calls. The camera check and the phone are simulated.
 
 ## Open questions
 
@@ -274,9 +278,9 @@ The control center is the whole site.
 - **Live** shows only what the back end says: tips, hops, agent answers, case files, trails, custody, and sound. The portraits, the arrest film, and the map positions are pictures that belong to the page.
 - On the map, an AI agent has a glowing **AI** marker. Agencies and people are rings. Each has a tooltip that says what it is and does.
 - Classification is an AI agent. It suggests a level with the exact words that say so. Code can raise the mark because of it, and never lowers one.
-- The map is in the order a tip travels: the agents in one column from top to bottom, and beside them the duty officer and the agencies. The router, the vault, the Exchange, and Sentinel work out of sight, and show up in the log.
-- The globe shows the red line of the tip on the screen, and no others.
+- The map is in the order a tip travels: the agents in one column from top to bottom, and beside them Local Authorities and the agencies. The router, the vault, the Exchange, and Sentinel work out of sight, and show up in the log.
+- The globe shows the red line of the tip on the screen, and no others. It starts at a star: Washington, D.C.
 - **System logs** opens a page of its own: what the API and the agents write, from Log Analytics, as it comes in. It can be searched, filtered, and paused. It is there only where there is a back end.
 - In **Live**, the map goes to the place a tip names, such as Austin, Texas. Everywhere tips say this person was is numbered in order and joined by dashes, from the last known place on. These are alleged sightings: they are drawn, and change no mark, route, or case file. When no place is clearly named, the map stays at the last known one.
-- **Duty officer** is the first button in **Live**, and red with a number when something waits. **Duty officer** on the map shows the same number and opens the same list. One list, in this order: danger that nobody has looked at yet, tips that an agent could not finish, and messages that are ready to send to another agency. Nothing opens by itself. What a person sends travels from the duty officer across the map. An agent first tries to solve a problem itself, and learns from what people decide.
-- When nothing is happening, the room says **Waiting for a new tip**, how many came in so far, and when the last one did. The tip on the left is then marked as the last one.
+- **Local Authorities** is the first button in **Live**, and red with a number when something waits. It is a person: whoever is at the screen. **Local Authorities** on the map shows the same number and opens the same list. One list, in this order: danger that nobody has looked at yet, tips that an agent could not finish, and messages that are ready to send to another agency. Nothing opens by itself. **Go ahead** says what it will do: tell the police and arrest, or share it without an arrest. Then the list shows who was told. What a person sends travels from Local Authorities across the map. An agent first tries to solve a problem itself, and learns from what people decide.
+- When nothing is happening, the room says **Waiting for a new tip**, how many came in so far, and when the last one did. The tip on the left is then marked as the last one, and a radar turns on the map.

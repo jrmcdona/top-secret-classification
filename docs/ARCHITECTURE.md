@@ -1,8 +1,8 @@
 # Architecture
 
-How Dragnet turns a flood of emails, documents, web tips, and calls into a few decisions for a person. The scenarios (S1 to S11) and requirements (F1 to F14) are in [REQUIREMENTS.md](REQUIREMENTS.md).
+How Dragnet turns a flood of emails, documents, web tips, and calls into a few decisions for a person. The scenarios (S1 to S18) and requirements (F1 to F14) are in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and seven agents (contact, transcriber, classify, intake, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center can run on it, or play its own story. The other agents and the readers are a design and haven't been built.
+**Status:** the website, the control center, and the rules for classification, routing, sharing, and Sentinel exist in this repo, with their first evals. The API and seven agents (contact, transcriber, classify, intake, case, skeptic, liaison) exist in [`backend/`](../backend/), each in its own container, on Cosmos DB. The control center runs on it in **Live**, and plays its own story in **Demo**. The inbox, identity, and coordinator agents, and the readers for forms and documents, are a design and haven't been built.
 
 - [The whole system](#the-whole-system)
 - [Life of one item](#life-of-one-item)
@@ -18,9 +18,19 @@ How Dragnet turns a flood of emails, documents, web tips, and calls into a few d
 
 ## What happens to an incoming tip
 
-![A tip goes from arrival through the rules and the AI agents to the agencies. A duty officer steps in when someone is in danger, an agent gives no answer, the case agent is too unsure, the skeptic disagrees, or a release needs approval.](tip-workflow.png)
+![A tip goes from arrival through the rules and the AI agents to the agencies, and ends in an arrest or a case folder. Contact texts the tipper when something is missing. A simulated camera check runs when there is a street address. Local Authorities, a person, step in when someone is in danger, an agent gives no answer, the case agent is too unsure, the skeptic disagrees, or a report needs approval.](tip-workflow.png)
 
 This is the usual path. It leaves out quarantine, items that need no agent, tips that the case agent discards, and the daily limit.
+
+1. **Rules and Classification** mark it. The rules look for danger too, and choose a route.
+2. **The Fact Finder** takes out the facts and the case.
+3. **The address.** If a tip names a place but no street address, and the tipper agreed to texts, Contact asks for it first. Without an answer it goes on after three minutes.
+4. **The camera check.** With a street address, code makes up what cameras nearby would show. It is one detail for the agents, and decides nothing.
+5. **The case agent** recommends, and **the skeptic** looks for what is wrong. If they disagree, the case agent thinks again once.
+6. **The liaison** picks the agencies. The sharing rules decide what each may read. When the recommendation is to act, code always adds the local police.
+7. **The ending.** If the case agent says act, the skeptic agrees or a person says go ahead, and the local police have been told, code makes the arrest, anywhere in the world. Otherwise the page shows a case folder: filed, waiting for Local Authorities, or kept on file.
+
+If a tip is stuck, it goes to **Local Authorities**, which is what people see for the officer in this document. Contact may ask the tipper at the same time. Whichever comes first settles it. An answer becomes part of the tip, and every step runs again.
 
 ## The whole system
 
@@ -64,7 +74,7 @@ sequenceDiagram
   participant R as Router
   participant T as Transcriber
   participant M as Model
-  participant H as Duty officer
+  participant H as Local Authorities
   S->>I: 40-second recording
   I->>DB: envelope, status "received"
   I-->>S: tip number
@@ -116,13 +126,13 @@ flowchart TD
 
 | Endpoint | What's behind it | Used for | If it fails |
 |---|---|---|---|
-| `human-now` | Alert to the duty officer | S6, any channel | Second officer after 60 seconds |
+| `human-now` | Alert to Local Authorities | S6, any channel | Second officer after 60 seconds. A design |
 | `quarantine` | Holding area, read by a model with no tools | Suspected planted instructions | A person reads it |
 | `rules` | Code only | Copies, empty items, spam | `fast` |
 | `form` | Document Intelligence | Booking sheets and other known forms | `document` |
 | `document` | Content Understanding | Scans, mixed files, photos of paper | A person reads it |
 | `speech` | The transcriber, with a speech model in Foundry | S4 | A person listens |
-| `fast` | Small model in Foundry | Short leads, email facts, single-thread summaries | `reason` |
+| `fast` | Small model in Foundry | Short tips, email facts, single-thread summaries | `reason` |
 | `reason` | Larger model in Foundry | S1 briefs for a whole inbox, S5, S7, conflicts | A person decides |
 
 **Three rules on top**
@@ -171,7 +181,7 @@ This is a simplified model for a story, not a real rulebook. The main line is re
 
 ## Sentinel
 
-Sentinel is the cyber security agent. Code makes the first check on each message, so it is fast and works in an outage. A model then explains the alarm to a person and looks for slower patterns.
+Sentinel is the cyber security watch. Code makes the first check on each message, so it is fast and works in an outage. Later, a model explains the alarm to a person and looks for slower patterns.
 
 | It catches | How | It does |
 |---|---|---|
@@ -186,18 +196,32 @@ It has no access to case files and can't open a line again by itself. In Azure, 
 
 ## Agents
 
+**Built**, each in its own container:
+
+| Agent | Reads | May write | Model | If it fails |
+|---|---|---|---|---|
+| Transcriber | The recording | A transcript | `speech` | A person listens |
+| Classification | That tip | A mark, with quotes. Code can raise the mark because of it, never lower it | `fast-luna`, then `fast-oss` | The rules' mark stands |
+| Fact Finder (`intake`) | That tip, and the list of names | Facts with quotes, the case, danger | `fast-luna`, then `fast-oss` | A person reads it now |
+| Case agent | Its case, the facts, the camera check, earlier decisions by people | Act, watch, or discard, and how sure | `reason-sol` | A person decides |
+| Skeptic | The same, and the recommendation without its reasons | Doubts, and whether it agrees | `fast-oss`, then `fast-luna` | A person decides |
+| Liaison | The case, the facts, the recommendation | Which agencies, a report, and a tear line | `reason-sol` | A person writes it |
+| Contact | Only what the tipper wrote. Never the case file | One question at a time, three at most | `fast-luna`, then `fast-oss` | Nothing is asked |
+
+Names like `fast-luna` are deployments in [`infra/models.bicep`](../infra/models.bicep). `reason-grok` and `embed-small` are deployed as well, and not used yet.
+
+**Code, not agents:** the Router, the sharing rules, Sentinel, the camera check, and the automatic arrest. Contact's questions about an address, a link, or a name that was heard wrong are written by code too.
+
+**A design, not built:**
+
 | Agent | How many | Reads | May write | Endpoint |
 |---|---|---|---|---|
-| Intake | One per item | That item | Facts | `fast` |
 | Inbox | One per office | The office's mail facts | A brief | `reason` |
-| Case | One per fugitive, asleep until there's news | Its case and matching facts | Timeline, recommendations | `fast`, then `reason` |
 | Identity | One per possible match | Two sets of facts | A verdict with reasons | `reason` |
-| Skeptic | One per match or recommendation | The same evidence, but not the first agent's reasoning | Objections | `reason`, a different model |
 | Coordinator | One | Summaries only | Links between offices | `reason` |
-| Liaison | One per agency | Its own agency's lead | Who needs it, and a draft tear line | `reason` |
-| Sentinel | One | Message metadata, never case files | Alarms, cut lines | Code, then `fast` |
+| Sentinel's second look | One | Message metadata, never case files | Slower patterns | `fast` |
 
-The case agent is an actor, like the stars and planes in the [actors](https://github.com/jrmcdona/actors) projects: private state, a mailbox, and one message at a time. The other ideas carry over too. A busy endpoint pushes back, as in Manhattan at Night. A restarted agent rebuilds itself from the database, as a plane asks `who_am_i`.
+In the full design, the case agent is an actor, like the stars and planes in the [actors](https://github.com/jrmcdona/actors) projects: private state, a mailbox, and one message at a time. The other ideas carry over too. A busy endpoint pushes back, as in Manhattan at Night. A restarted agent rebuilds itself from the database, as a plane asks `who_am_i`.
 
 ## Data in Cosmos DB
 
@@ -205,11 +229,12 @@ The case agent is an actor, like the stars and planes in the [actors](https://gi
 |---|---|---|---|
 | `items` | `/id` | Envelope, mark, route, status, what each agent answered, and whose turn is `next` | 90 days |
 | `hops` | `/stream` | Every message that crossed the network, numbered, and the counters. In the partition `people`: new people and arrests | 90 days. People and arrests for good |
-| `releases` | `/itemId` | What may be sent, with its exact text, and who approved it | For good |
+| `releases` | `/itemId` | What may be sent, with its exact text, who approved it, and what people decided about stuck tips, for the agents to learn from | For good |
 
 The cases are in `hops` too, in the partition `people`. Later: `facts` and `inbox`.
 
 - **All hops share one partition**, so the counter and the hops can be written together and no number is skipped. That limits how many can be added in a second. Split the stream before a real load.
+- **Reset** hides everything so far and deletes nothing: a marker in `hops` says from when on things count. **`DELETE /api/data`** deletes.
 - **A release and its decision share a partition**, so two officers can't both decide.
 - **Nothing in the database stops someone with write access from changing a decision.** Only the code never does.
 
@@ -232,6 +257,9 @@ A fact, later:
 
 | What happens | What the system does | Proved by |
 |---|---|---|
+| An agent gets no answer | It tries again after 20, 60, and 180 seconds. A person can decide meanwhile | `test_review.py` |
+| The tipper never answers | The case agent starts after three minutes without the address | `test_address.py` |
+| The camera check fails | The tip goes on without it | `test_cameras.py` |
 | A worker dies in the middle of an item | Another one continues from the last finished step | Kill test |
 | A model hangs | Timeout, one retry, then one endpoint up | Freeze test |
 | Foundry is down | `human-now` and `rules` still work. The rest waits in Cosmos DB | Outage test |
@@ -245,6 +273,7 @@ A model call can be paid for twice if a worker dies between the answer and the s
 
 - **Items are evidence, not instructions.** Agents that read raw items have no tools and can only return fields from a fixed schema.
 - **Access is enforced by a data service**, which adds the office filter to every query. Agents don't hold database credentials.
+- **Nobody opens a link** from a tipper, and no model sees one.
 - **No keys in code.** Services sign in with managed identities.
 - **Only the approval service can record a decision**, and only a person at the screen makes one. In this demo nobody signs in, so that can be anyone with the link. Only deleting everything needs a passcode. Before real use, sign-in has to come back.
 - **Before this ever touched real data** it would need legal review, call recording consent, privacy and bias reviews, and an owner accountable for errors. None of that is in scope.
@@ -265,11 +294,11 @@ A model call can be paid for twice if a worker dies between the answer and the s
 
 1. **The world:** 2,000 invented items with an answer key.
 2. **Intake and the database:** envelope, storage, queue. *Done, for text and recordings.*
-3. **S3 online leads, end to end.** The simplest channel, with the router and one model.
-4. **S4 calls and S2 documents.**
+3. **S3 online tips, end to end.** *Done.*
+4. **S4 calls.** *Done.* **S2 documents:** only their text, so far.
 5. **S1 inbox briefs.**
 6. **Kill, freeze, outage, and load tests on Azure.**
-7. **S5, S7, S8:** the case agents, the skeptic, and approvals.
+7. **S8:** the case agent, the skeptic, and approvals. *Done.* **S5 and S7** are next.
 
 ## Sources
 

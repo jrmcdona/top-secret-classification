@@ -74,7 +74,7 @@ curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-
 The back end makes an arrest by itself when all of this is true. It is a rule in code, in `people.close_in`. No model decides it.
 
 1. The case agent recommends `act`, and the skeptic agrees. Or a person said go ahead.
-2. The local police have been told: at once, or when the duty officer sends it. When the case agent recommends `act`, code always puts the local police on the list. The sharing rules decide what they may read.
+2. The local police have been told: at once, or when Local Authorities send it. When the case agent recommends `act`, code always puts the local police on the list. The sharing rules decide what they may read.
 3. The person isn't in custody yet.
 
 The FBI runs the case, so it knows already. The hop is `local` → `fbi`, `act`, `Arrest made. Local police and the FBI moved in`. Play the arrest when it comes in live, and not when it is read from the history.
@@ -165,8 +165,8 @@ With `"human": "before"`, nothing is sent until someone approves. With `"after"`
 | Earlier | `says` | `before` in `steps.liaison.decided` |
 |---|---|---|
 | It was sent, or a person approved it | `Local police: already told. Nothing new was sent` | `told` |
-| It still waits for the duty officer | `Local police: still waiting for Local Authorities. Nothing new was sent` | `waiting` |
-| The duty officer said no | `Local police: Local Authorities said no earlier. Nothing new was sent` | `refused` |
+| It still waits for Local Authorities | `Local police: still waiting for Local Authorities. Nothing new was sent` | `waiting` |
+| Local Authorities said no | `Local police: Local Authorities said no earlier. Nothing new was sent` | `refused` |
 
 The hop is `exchange` → `vault`, `result`. It is not a new share: don't count it, and don't add it to the list of who was told. `before` is only there in these three cases. A refusal by the rules is said again in each round, because the rules looked again.
 
@@ -261,7 +261,7 @@ People see the officer's queue as **Local Authorities**. The name in hops stays 
 
 A tip with `followUp` may be answered with a question. The **Contact** agent (`contact` in hops and `steps`) writes it. Code decides whether it goes out.
 
-**When it asks:** the Fact Finder finds no case or no fact, the case agent is too unsure, the skeptic still disagrees, or the recommendation is only to `watch`. In the second and third case the item is in the duty officer's queue as well, and whichever comes first settles it.
+**When it asks:** the Fact Finder finds no case or no fact, the case agent is too unsure, the skeptic still disagrees, or the recommendation is only to `watch`. In the second and third case the item is in the queue of Local Authorities as well, and whichever comes first settles it.
 
 **A name that was heard wrong.** Speech models mishear names. When a recording has only part of the name of the person it was matched to, code asks first, in fixed words: `What is the person's full name? Please spell it.` It never says who we are looking for. `steps.contact` has `model: null` and `about: "who"`. `steps.intake.nameUnclear` is `true` until the whole name is there. It is asked once for a tip.
 
@@ -275,7 +275,7 @@ A tip with `followUp` may be answered with a question. The **Contact** agent (`c
 
 **Nobody opens a link.** Code finds them. The original stays in `text` and `thread`, and every agent gets `[link removed]` instead.
 - An answer that is only a link tells us nothing, so the agents don't look at the tip again, and a place still counts as missing. If questions are left, Contact asks for the street address or a landmark nearby, in words. Code writes that question, not a model: `steps.contact.model` is `null`, without an `error`. It counts toward the three.
-- On the third question there is nothing left to ask. What the agents and the duty officer had before still stands.
+- On the third question there is nothing left to ask. What the agents and Local Authorities had before still stands.
 - A link with other words is an answer. The words are used, and the link isn't.
 
 **An answer becomes part of the tip**, and the tip goes through every step again, from the rules on. The mark can go up, and never down. `steps` holds the latest answers. An agency that was told already isn't told twice.
