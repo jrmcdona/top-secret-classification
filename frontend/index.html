@@ -138,8 +138,12 @@ const labels=()=>{const used=new Map(),[sx,sy]=globe.at(...scene),west=Object.ke
 const curve=(a,b)=>{const p=at(a),q=at(b),d=Math.hypot(q[0]-p[0],q[1]-p[1]);return[p,[(p[0]+q[0])/2,(p[1]+q[1])/2-Math.min(150,d*.24)],q]};
 const pt=([p,c,q],t)=>{const u=1-t;return[u*u*p[0]+2*u*t*c[0]+t*t*q[0],u*u*p[1]+2*u*t*c[1]+t*t*q[1]]};
 const LINKS=[["classify","officer"],["liaison","officer"],["liaison","fbi"],["liaison","cia"],...AGENT_LINKS];
+// The radar: it turns only while the room really waits for a new tip
+let radar=false;const sweep=(now)=>{const x=W*.33,y=H*.5,r=Math.min(W*.31,H*.44),a=calm?-1:now/4200*Math.PI*2%(Math.PI*2);g.save();g.lineWidth=1;g.strokeStyle="#7ee6f238";for(const k of [.33,.66,1]){g.beginPath();g.arc(x,y,r*k,0,7);g.stroke()}
+  g.beginPath();g.moveTo(x-r,y);g.lineTo(x+r,y);g.moveTo(x,y-r);g.lineTo(x,y+r);g.stroke();const c=g.createConicGradient(a,x,y);c.addColorStop(0,"#7ee6f200");c.addColorStop(.78,"#7ee6f200");c.addColorStop(1,"#7ee6f266");g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  g.strokeStyle="#c8fbff";g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x+r*Math.cos(a),y+r*Math.sin(a));g.stroke();g.restore()};
 function draw(now){
-  globe.step(now,calm||globe.zoom>1.4?0:.012);g.clearRect(0,0,W,H);globe.draw(g);if(steps.length)globe.trail(g,steps,W*.66);globe.drawArcs(g,now);globe.capital(g,W*.6);
+  globe.step(now,calm||globe.zoom>1.4?0:.012);g.clearRect(0,0,W,H);globe.draw(g);if(radar)sweep(now);if(steps.length)globe.trail(g,steps,W*.66);globe.drawArcs(g,now);globe.capital(g,W*.6);
   const sh=g.createLinearGradient(W*.5,0,W*.68,0);sh.addColorStop(0,"#02040400");sh.addColorStop(1,"#020404e8");g.fillStyle=sh;g.fillRect(W*.5,0,W*.5,H);
   g.lineCap="round";const all=new Map(LINKS.map((l)=>[l.join(">"),l]));for(const [k,t] of heat){if(t<now)heat.delete(k);else all.set(k,k.split(">"))}
   const on=document.body.classList.contains("live");for(const [k,[a,b]] of all){if(b==="contact"&&!on)continue;const c=curve(a,b),h=Math.max(0,(heat.get(k)??0)-now)/6000;g.beginPath();g.moveTo(...c[0]);g.quadraticCurveTo(...c[1],...c[2]);if(cut===k){g.setLineDash([5,9]);g.strokeStyle="#fff";g.lineWidth=1.8}else{g.strokeStyle=h>0?`rgba(${70+185*h},${100-45*h},${100-52*h},${.45+.5*h})`:AGENTS[a]&&AGENTS[b]||a==="transcriber"?"#3f98a6":"#1b3439";g.lineWidth=(AGENTS[a]&&AGENTS[b]?1.8:1)+1.5*h}g.stroke();g.setLineDash([])}
@@ -325,7 +329,7 @@ const sentinelSays=(t)=>{$("sen").classList.add("bad");$("senS").textContent="St
 function goLive(){
   document.body.classList.add("live");$("net").hidden=false;$("net").textContent="Connecting";$("via").querySelector("[value=stations]").remove();$("cop").textContent="Say it or write it. It goes to the real network, and the agents read it. Invented people only.";$("play").textContent="Live";setInterval(()=>{const d=new Date();clock=d.getHours()*3600+d.getMinutes()*60;$("clock").textContent=hhmm();zones()},1000);
   LINKS.push(["transcriber","classify"]);
-  net=startLive({$,hush,esc,say,idle,quiet:()=>Date.now()-lastSaid,log,send,tone,voice,evidence,type,wave,KIND,WORD,nameOf,verdict,stamp,answered:()=>{if(!opened||$("agent").hidden)return;if(net.agent(opened.k).about===opened.about)showAgent(opened.k)},restamp:()=>stamp(onCase),sum,total,tick,hhmm,stage,goTo,trace,film,ending,beacon,calm,empty:()=>{globe.arcs=[];stamp(null);stage(null);spot("No tips yet")},sentinel:sentinelSays,known:(k)=>!!(HQ[k]||BEHIND[k]||FIELD[k]||SRC.includes(k)),hurry:(v)=>{skip=v}})}
+  net=startLive({$,hush,esc,say,idle,quiet:()=>Date.now()-lastSaid,log,send,tone,voice,evidence,type,wave,KIND,WORD,nameOf,verdict,stamp,answered:()=>{if(!opened||$("agent").hidden)return;if(net.agent(opened.k).about===opened.about)showAgent(opened.k)},restamp:()=>stamp(onCase),sum,total,tick,hhmm,stage,goTo,trace,film,ending,radar:(v)=>{radar=v},beacon,calm,empty:()=>{globe.arcs=[];stamp(null);stage(null);spot("No tips yet")},sentinel:sentinelSays,known:(k)=>!!(HQ[k]||BEHIND[k]||FIELD[k]||SRC.includes(k)),hurry:(v)=>{skip=v}})}
 if(api.on)$("logs").hidden=false;
 // Two ways in. The demo always works. Live needs the back end, so a copy without one sends you to the site that has it
 const enter=()=>{$("gate").classList.add("off");setTimeout(()=>$("gate").hidden=true,1700);sound(true);$("net").hidden=false};

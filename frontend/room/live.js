@@ -73,12 +73,18 @@ export function startLive(x) {
     x.log(done); queue(); faces(); $("qux").focus({ preventScroll: true }); if (!due()) shutQueue(); await review();
   });
 
+  // ---- One tip at a time. The next one waits until this one is filed, with the duty officer, or ends in an arrest ----
+  let run = null;   // { id, at }: the tip in progress, and when something last happened to it
+  const mine = (id) => q.some((h) => h.itemId === id), others = () => new Set(q.filter((h) => h.itemId !== run?.id).map((h) => h.itemId)).size;
+  /** It can't block the room for good: not when the agents are silent for three minutes, nor when the tipper doesn't answer for one while others wait */
+  const holding = () => { if (!run) return false; const t = Date.now() - run.at, asked = item?.id === run.id && item.texting === "asked"; if (asked ? t > 60000 && others() : t > 200000) run = null; return !!run; };
   // ---- Waiting. It has to be plain that nothing is wrong, and that the room is ready ----
   const WORKING = ["received", "routed", "read", "transcribing"];
   function rest() {
-    if (busy || q.length || x.quiet() < 3500) return; const n = past.size, l = [...past.values()].at(-1)?.[0], at = l && new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const on = holding(); x.radar(!on && !busy && !q.length); if (busy || !$("filed").hidden || (q.length && !on) || x.quiet() < 3500) return;
+    if (on) { const k = others(), asked = item?.id === run.id && item.texting === "asked"; return x.idle("Tip in progress", `${asked ? "Waiting for the tipper to answer on the phone" : "The agents are working on it"}${k ? `. ${k} more ${k === 1 ? "tip waits" : "tips wait"}` : ""}`); }
+    const n = past.size, l = [...past.values()].at(-1)?.[0], at = l && new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (item && WORKING.includes(item.status) && !["rules", "quarantine"].includes(item.route?.endpoint) && Date.now() - new Date(item.receivedAt) < 180000) return x.idle("The agents are working on it", "The next answer shows here by itself");
-    if (item?.texting === "asked") return x.idle("Waiting for the tipper to answer", "Text back on the phone, or send a new tip");
     x.idle("Waiting for a new tip", n ? `${n} so far. The last one came in at ${at}` : "Press New tip to send one"); if (cur && !$("kind").textContent.startsWith("Last tip")) $("kind").textContent = `Last tip: ${$("kind").textContent.toLowerCase()}`;
   }
   setInterval(() => { if (up) rest(); }, 700);
@@ -154,14 +160,14 @@ export function startLive(x) {
   const acted = new Set(), closed = new Set(), moved = new Set();   // moved: something happened to it while this page was open. Older tips have had their ending
   /** Looks whether the agents are done with the tip on the screen, and plays its ending once */
   async function finish() {
-    const me = cur; if (!me || !moved.has(me.itemId) || acted.has(me.itemId)) return;
+    const me = cur, over = () => { if (run?.id === me.itemId) run = null; }; if (!me || !moved.has(me.itemId)) return; if (acted.has(me.itemId)) return over();
     for (let i = 0; i < 9; i++) {
-      const it = await api.getItem(me.itemId).catch(() => null), l = past.get(me.itemId) ?? [], last = l.at(-1); if (cur !== me || q.length || !it || it.texting === "asked") return;
+      const it = await api.getItem(me.itemId).catch(() => null), l = past.get(me.itemId) ?? [], last = l.at(-1); if (cur !== me || mine(me.itemId)) return; if (!it) continue; if (it.texting === "asked") { item = it; return; }
       const waits = (it.review && it.review.state !== "closed") || ["waiting", "needs_listener", "failed"].includes(it.status), plain = it.status === "routed" && it.route?.endpoint === "rules", asking = last?.to === "contact" && last.kind === "ask";
       if (!asking && (waits || plain || it.status === "done")) {
-        const told = [...new Set(l.filter((h) => h.from === "exchange" && ["full", "tearline"].includes(h.kind)).map((h) => h.to))], e = outcome({ told, waits, copy: plain && it.route.why.some((w) => w.includes("copy")) }, x.nameOf), key = [it.id, e.kind, told.length, it.thread?.length ?? 0].join(); if (closed.has(key)) return; closed.add(key);
+        const told = [...new Set(l.filter((h) => h.from === "exchange" && ["full", "tearline"].includes(h.kind)).map((h) => h.to))], e = outcome({ told, waits, copy: plain && it.route.why.some((w) => w.includes("copy")) }, x.nameOf), key = [it.id, e.kind, told.length, it.thread?.length ?? 0].join(); if (closed.has(key)) return over(); closed.add(key);
         item = it; answers(); const c = byCode(it.caseId), advice = it.steps?.case?.recommendation;
-        return x.ending(e, { name: c?.n, picture: c && `assets/${c.id}.jpg`, place: claim(it)?.name }, told.map(x.nameOf), waits ? (it.review?.state === "trying" ? "The agent tries again, or a person decides" : "A person decides") : { act: "Officers go and check", watch: "Watch, and wait for more" }[advice] ?? "Kept, in case more comes in");
+        await x.ending(e, { name: c?.n, picture: c && `assets/${c.id}.jpg`, place: claim(it)?.name }, told.map(x.nameOf), waits ? (it.review?.state === "trying" ? "The agent tries again, or a person decides" : "A person decides") : { act: "Officers go and check", watch: "Watch, and wait for more" }[advice] ?? "Kept, in case more comes in"); return over();
       }
       await sleep(800);
     }
@@ -169,7 +175,7 @@ export function startLive(x) {
 
   // ---- One message ----
   async function show(h) {
-    moved.add(h.itemId);
+    moved.add(h.itemId); run = { id: h.itemId, at: Date.now() };
     const fresh = h.kind === "arrive"; if (fresh) heading(h, h.at); if (cur?.itemId !== h.itemId) await focus(h, fresh); keep(h); count(h);
     if (h.caseId && h.caseId !== cur.caseId) { cur.caseId = h.caseId; name(h.itemId, h.caseId); person(); if (item && claim(item)) shownAt = ""; else x.stage(byCode(h.caseId)); await whereabouts(false); await x.tick(1500); }
     const bad = h.kind === "alert"; x.say(h.says); if (!fresh) x.log(h.says, bad ? "bad" : "", h.at); x.tone(bad ? 660 : h.kind === "deny" ? 110 : 320, .16, .1);
@@ -182,20 +188,20 @@ export function startLive(x) {
     if (h.from === "officer" || h.to === "officer" || h.from === "exchange") await review(true);
     if (h.from === "contact" && h.kind === "ask") await ring(h.itemId);
     if (h.kind === "act") acted.add(h.itemId);
-    if (h.kind === "act" && byCode(h.caseId)) { const p = byCode(h.caseId); $("queue").hidden = true; x.voice(`${p.n}. Move in`); await x.tick(1800); await x.film(p, (item && claim(item)?.name) || p.city); }
+    if (h.kind === "act" && byCode(h.caseId)) { const p = byCode(h.caseId); $("queue").hidden = true; x.voice(`${p.n}. Move in`); await x.tick(1800); await x.film(p, (item && claim(item)?.name) || p.city); run = null; }
     x.total(); faces(); await x.tick(h.kind === "result" ? 1500 : 450);
   }
-  (async () => { for (;;) { if (!q.length) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!q.length && await read()) { answers(); faces(); await finish().catch(console.error); } } await sleep(120); continue; } busy = true; let i = cur ? q.findIndex((h) => h.itemId === cur.itemId) : -1; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
+  (async () => { for (;;) { const on = holding(), id = on ? run.id : cur?.itemId, wiped = q.findIndex((h) => h.kind === "reset"); let i = wiped >= 0 ? wiped : q.findIndex((h) => h.itemId === id); if (!q.length || (i < 0 && on)) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!mine(cur?.itemId) && await read()) { answers(); faces(); await finish().catch(console.error); } } await sleep(120); continue; } busy = true; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
   /** Empties the room, after a reset. The database keeps what was here */
-  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); acted.clear(); closed.clear(); moved.clear(); $("filed").hidden = true; phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New tip to send one"); }
+  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); run = null; acted.clear(); closed.clear(); moved.clear(); $("filed").hidden = true; phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New tip to send one"); }
   /** Puts back what happened before this page was opened */
   async function restore() {
     let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.idle("Waiting for a new tip", "Press New tip to send one"); x.voice("Waiting for a new tip"); return h.last; }
     const cut = h.hops.findIndex((m) => m.kind === "arrive"); for (const m of cut > 0 ? h.hops.slice(cut) : h.hops) { keep(m); count(m); if (m.caseId) name(m.itemId, m.caseId); if (m.kind === "arrive") heading(m, m.at); else x.log(m.says, m.kind === "alert" ? "bad" : "", m.at); }
     x.total(); const all = [...past.values()], l = all.findLast((v) => byCode(v.at(-1).caseId)) ?? all.at(-1), n = past.size;   // the latest that is about someone we know
-     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (!q.length) { const all = `${n} ${n === 1 ? "tip" : "tips"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(all); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}Waiting for a new tip`); } faces(); return h.last;
+     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (item && (item.texting === "asked" || (WORKING.includes(item.status) && item.route?.endpoint !== "rules" && Date.now() - new Date(l.at(-1).at) < 180000))) { run = { id: item.id, at: Date.now() }; moved.add(item.id); } if (!q.length) { const all = `${n} ${n === 1 ? "tip" : "tips"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(all); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}Waiting for a new tip`); } faces(); return h.last;
   }
-  roster().catch(() => x.log("The case files can’t be read from the back end", "bad")).then(restore).then((from) => api.events((h) => { if (h?.kind === "reset") q.length = 0; if (h?.itemId && typeof h.says === "string") q.push(h); }, (ok) => { if (ok === up) return; if (!ok && up !== null) { x.log("The line to the network is down. Trying again", "bad"); x.say("The line is down"); } if (ok && up === false) x.log("The line is back. Nothing was missed", "new"); up = ok; $("net").textContent = ok ? "Live" : "No line"; $("net").className = ok ? "" : "bad"; }, from));
+  roster().catch(() => x.log("The case files can’t be read from the back end", "bad")).then(restore).then((from) => api.events((h) => { if (h?.kind === "reset") q.length = 0; if (h?.itemId && typeof h.says === "string") { q.push(h); if (h.to === "officer" && h.itemId !== run?.id) review(true); } }, (ok) => { if (ok === up) return; if (!ok && up !== null) { x.log("The line to the network is down. Trying again", "bad"); x.say("The line is down"); } if (ok && up === false) x.log("The line is back. Nothing was missed", "new"); up = ok; $("net").textContent = ok ? "Live" : "No line"; $("net").className = ok ? "" : "bad"; }, from));
 
   // ---- Someone new ----
   const LABEL = { sex: "Sex", build: "Build", height: "Height", skin: "Skin", hair: "Hair", style: "Hair style", beard: "Beard", eyes: "Eyes" }, WORDS = { f: "Woman", m: "Man" }, cap = (s) => s[0].toUpperCase() + s.slice(1);
