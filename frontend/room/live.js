@@ -6,6 +6,7 @@ import { LOOK, describe, unknown } from "../rules/subject.js";
 import { record, peaksOf, heard } from "./evidence.js";
 import { placeIn } from "./sightings.js";
 import { outcome } from "./filed.js";
+import { BUSY } from "./agents.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NAMED = { Classification: "classify", "Fact Finder": "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison", Contact: "contact" };
 
@@ -97,7 +98,7 @@ export function startLive(x) {
   const WORKING = ["received", "routed", "read", "transcribing"];
   function rest() {
     const on = holding(); x.radar(!on && !busy && !q.length); if (busy || !$("filed").hidden || (q.length && !on) || x.quiet() < 3500) return;
-    if (on) { const k = others(), asked = item?.id === run.id && item.texting === "asked"; return x.idle("Tip in progress", `${asked ? "Waiting for the tipper to answer on the phone" : "The agents are working on it"}${k ? `. ${k} more ${k === 1 ? "tip waits" : "tips wait"}` : ""}`); }
+    if (on) { const k = others(), asked = item?.id === run.id && item.texting === "asked"; return x.idle("Tip in progress", `${asked ? "Waiting for the tipper to answer on the phone" : BUSY[past.get(run.id)?.at(-1)?.to] ?? "The agents are working on it"}${k ? `. ${k} more ${k === 1 ? "tip waits" : "tips wait"}` : ""}`); }
     const n = past.size, l = [...past.values()].at(-1)?.[0], at = l && new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (item && WORKING.includes(item.status) && !["rules", "quarantine"].includes(item.route?.endpoint) && Date.now() - new Date(item.receivedAt) < 180000) return x.idle("The agents are working on it", "The next answer shows here by itself");
     x.idle("Waiting for a new tip", n ? `${n} so far. The last one came in at ${at}` : "Press New tip to send one"); if (cur && !$("kind").textContent.startsWith("Last tip")) $("kind").textContent = `Last tip: ${$("kind").textContent.toLowerCase()}`;
