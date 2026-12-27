@@ -16,6 +16,12 @@ How Dragnet turns a flood of emails, documents, web leads, and calls into a few 
 - [Decisions](#decisions)
 - [Build order](#build-order)
 
+## What happens to an incoming tip
+
+![A tip goes from arrival through the rules and the AI agents to the agencies. A duty officer steps in when someone is in danger, an agent gives no answer, the case agent is too unsure, the skeptic disagrees, or a release needs approval.](tip-workflow.png)
+
+This is the usual path. It leaves out quarantine, items that need no agent, tips that the case agent discards, and the daily limit.
+
 ## The whole system
 
 ```mermaid
