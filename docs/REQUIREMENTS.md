@@ -274,7 +274,7 @@ The control center is the whole site.
 - **Most wanted** opens the board over the room: the twenty, everyone found since, who is in custody, a search, and each person's file. The story waits while it is open.
 - **New tip** holds every way to send one: a recording, free text (as a web tip, text message, email, document, or, in the story, a cable), and a tip form.
 - A sighting can be reported from someone's file. It starts with their name filled in.
-- The first screen says in the middle what this is, and what each of the seven agents does.
+- The first screen says in the middle what this is, and what each of the eight agents does.
 - It starts with two buttons, always both: **Demo** and **Live**. **Live** first shows a fingerprint reader. One click on the print opens the room: it is only for show, reads nothing, and lets everyone in. The network wakes up meanwhile. A copy without a back end opens the live site instead.
 - **Live** shows only what the back end says: tips, hops, agent answers, case files, trails, custody, and sound. The portraits, the arrest film, and the map positions are pictures that belong to the page.
 - On the map, an AI agent has a glowing **AI** marker. Agencies and people are rings. Each has a tooltip that says what it is and does.
