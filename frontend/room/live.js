@@ -1,5 +1,5 @@
 // The control center on the real back end. It plays what the network really does, one message at a time.
-// It decides nothing: marks, routes and shares arrive as they were decided. An officer who has signed in can read items,
+// It decides nothing: marks, routes and shares arrive as they were decided. Nobody signs in: whoever is at the screen can read items,
 // approve releases, open a case and make an arrest.
 import * as api from "./api.js";
 import { LOOK, describe, unknown } from "../rules/subject.js";
@@ -12,25 +12,20 @@ export function startLive(x) {
   const { $, esc } = x, PEOPLE = window.PEOPLE, byCode = (c) => PEOPLE.find((p) => p.code === c) ?? null, q = [], custody = new Set(), later = new Set();
   const heads = new Map(), past = new Map();   // the messages about each item, since the last reset
   let cur = null, item = null, busy = false, waiting = [], shown = null;
-  const fail = (e) => { if (e?.status === 401) { faces(); login("Sign in to do that"); } else { x.say(e.message); x.log(e.message, "bad"); } };
+  const fail = (e) => { x.say(e.message); x.log(e.message, "bad"); };
 
-  // ---- Who is asking ----
-  function faces() { const s = api.signedIn(); $("signin").textContent = s ? "Sign out" : "Sign in"; for (const i of ["rels", "loose"]) $(i).hidden = !s; $("rels").innerHTML = `Releases${waiting.length ? `<b>${waiting.length}</b>` : ""}`; $("newp").hidden = !(s && cur && item && !item.caseId && ["done", "failed", "waiting"].includes(item.status)); }
-  function login(why = "") { $("login").hidden = false; $("lerr").textContent = why; $("pass").value = ""; $("pass").focus({ preventScroll: true }); }
-  $("signin").onclick = () => { if (!api.signedIn()) return login(); api.signOut(); waiting = []; $("ask").hidden = true; shown = null; item = null; if (cur) { sealed(); $("cmp").hidden = true; } faces(); x.log("The officer signed out"); };
-  $("lno").onclick = () => { $("login").hidden = true; $("pass").value = ""; };
-  $("login").onsubmit = async (e) => { e.preventDefault(); const typed = $("pass").value; $("pass").value = ""; if (!typed.trim()) return; $("lerr").textContent = "Checking"; try { waiting = await api.signIn(typed); $("login").hidden = true; x.log("The release officer has signed in", "new"); x.voice("Officer on deck"); if (cur && await read()) { if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } faces(); next(); } catch (err) { $("lerr").textContent = err.message; } };
+  function faces() { $("rels").innerHTML = `Releases${waiting.length ? `<b>${waiting.length}</b>` : ""}`; $("newp").hidden = !(cur && item && !item.caseId && ["done", "failed", "waiting"].includes(item.status)); }
 
   // ---- The item on the left ----
-  const sealed = () => { $("item").className = ""; $("item").innerHTML = `<div class="lead"><p>${esc(cur.itemId)}</p><p class="type">Sealed. Sign in to read it.</p></div>`; };
+  const unread = () => { $("item").className = ""; $("item").innerHTML = `<div class="lead"><p>${esc(cur.itemId)}</p><p class="type">This signal can’t be read right now.</p></div>`; };
   /** Gets the item again. False if someone else's item is on the screen by now. */
   async function read(play) {
-    const me = cur; if (!api.signedIn()) { sealed(); return false; }
-    try { const got = await api.getItem(me.itemId); if (cur !== me) return false; item = got; } catch (e) { if (cur === me) { item = null; sealed(); } if (e.status !== 404) fail(e); return false; }
+    const me = cur;
+    try { const got = await api.getItem(me.itemId); if (cur !== me) return false; item = got; } catch (e) { if (cur === me) { item = null; unread(); } if (e.status !== 404) fail(e); return false; }
     const c = byCode(item.caseId), now = `${item.id} ${item.transcript?.status ?? ""}`; $("kind").textContent = item.seconds != null ? "Recording" : { web: "Web lead", text: "Text message", phone: "Phone call", email: "Email", document: "Document", social: "Social media" }[item.channel] ?? "Item";
     if (!play && $("item").dataset.id === now) return true; stopTape(); $("item").className = ""; $("item").dataset.id = now; $("item").innerHTML = record(item, c?.n); if (item.seconds != null) listen(me); if (play) x.type($("item"), Math.min(4000, 40 * (item.text?.length ?? 0)), x.calm); return true;
   }
-  // ---- The sound, from the back end. It is private, so it is fetched with the passcode ----
+  // ---- The sound, from the back end ----
   let tape = null; const stopTape = () => { if (!tape) return; tape.pause(); URL.revokeObjectURL(tape.src); tape = null; };
   async function listen(me) {
     heard([], 0); let blob; try { blob = await api.getAudio(me.itemId); } catch { if (cur === me && $("hear")) $("hear").textContent = "No sound"; return; } if (cur !== me || !$("hear")) return;
@@ -98,9 +93,9 @@ export function startLive(x) {
   let up = null; roster().catch(() => x.log("The case files can’t be read from the back end", "bad")).then(restore).then((from) => api.events((h) => { if (h?.kind === "reset") q.length = 0; if (h?.itemId && typeof h.says === "string") q.push(h); }, (ok) => { if (ok === up) return; if (!ok && up !== null) { x.log("The line to the network is down. Trying again", "bad"); x.say("The line is down"); } if (ok && up === false) x.log("The line is back. Nothing was missed", "new"); up = ok; $("net").textContent = ok ? "Live" : "No line"; $("net").className = ok ? "" : "bad"; }, from));
 
   // ---- Releases: a person reads the exact text first ----
-  async function refresh() { if (!api.signedIn()) return; try { waiting = await api.releases(); } catch (e) { return fail(e); } faces(); next(); }
+  async function refresh() { try { waiting = await api.releases(); } catch (e) { return fail(e); } faces(); next(); }
   function next(all) {
-    if (all) later.clear(); if (!$("ask").hidden || !api.signedIn()) return; const r = shown = waiting.find((w) => !later.has(w.id)); if (!r) { if (all) x.say("Nothing is waiting for you"); return; } const after = r.human === "after", name = x.nameOf(r.to);
+    if (all) later.clear(); if (!$("ask").hidden) return; const r = shown = waiting.find((w) => !later.has(w.id)); if (!r) { if (all) x.say("Nothing is waiting for you"); return; } const after = r.human === "after", name = x.nameOf(r.to);
     $("askt").textContent = after ? `Already sent to ${name}` : `Release to ${name}?`; $("askp").textContent = `${r.level}. ${r.rule}. ${after ? "A life was at risk, so it didn’t wait. This is what they read:" : "This is all they would read:"}`; $("askq").textContent = r.text; $("yes").textContent = after ? "I agree" : "Release it"; $("noo").textContent = after ? "I don’t agree" : "Refuse"; $("later").hidden = false; $("ask").hidden = false; $("yes").focus({ preventScroll: true });
   }
   const answer = (ok) => async () => { const r = shown; if (!r) return; $("yes").disabled = $("noo").disabled = true; try { await api.decide(r.id, ok); x.log(`${x.nameOf(r.to)}: you ${r.human === "after" ? (ok ? "agreed" : "did not agree") : ok ? "approved" : "refused"}`); } catch (e) { if (e.status !== 409) { later.add(r.id); fail(e); } else x.log("Someone else had already decided"); } $("yes").disabled = $("noo").disabled = false; $("ask").hidden = true; shown = null; await refresh(); };
@@ -113,7 +108,7 @@ export function startLive(x) {
   $("look").onsubmit = async (e) => {
     e.preventDefault(); const look = { age: $("l-age").value ? +$("l-age").value : null }; for (const k in LOOK) look[k] = $(`l-${k}`).value || null; if (Object.entries(look).filter(([k, v]) => v && k !== "sex" && v !== "none" && v !== "average").length < 2) { $("lkerr").textContent = "Two details are needed, besides the sex. One fits too many people."; return; }
     try { const s = await api.openSubject(about, look); $("look").hidden = true; x.log(`${s.n} is on the board`, "bad"); x.say(`${s.n} is on the board`); x.voice(`${s.n} is on the board`); if (cur?.itemId === about) { $("newp").hidden = true; $("img").hidden = false; $("img").src = `assets/unknown-${look.style === "hood" ? "x" : look.sex ?? "x"}.jpg`; $("img").alt = `${s.n}. No face has been drawn yet`; $("img").style.opacity = 1; $("name").textContent = s.n; $("crime").textContent = `${describe(s)}. Not known: ${unknown(s).join(", ") || "nothing"}.`; } }
-    catch (err) { if (err.status === 401) { $("look").hidden = true; fail(err); } else $("lkerr").textContent = err.status === 409 ? "This item already has a case." : err.message; }
+    catch (err) { $("lkerr").textContent = err.status === 409 ? "This item already has a case." : err.message; }
   };
 
   // ---- Custody ----
@@ -123,10 +118,11 @@ export function startLive(x) {
   $("loose").onclick = async () => { if (!sure) { $("loose").textContent = "Clear the room? Press again"; $("loose").classList.add("go"); sure = setTimeout(calm, 5000); return; } calm(); try { await api.reset(); x.say("Resetting"); }   // the message about it clears this screen, and every other one that is open
      catch (e) { fail(e); } };
   /** True if the arrest is on record, so the broadcast may start */
-  async function arrest(p) { if (!api.signedIn()) { login("Sign in to order an arrest"); return false; } try { await api.arrest(p.code); } catch (e) { if (e.status === 409) { custody.add(p.id); x.restamp(); x.say(`${p.n} is already in custody`); } else fail(e); return false; } return true; }
-  faces();
+  async function arrest(p) { try { await api.arrest(p.code); } catch (e) { if (e.status === 409) { custody.add(p.id); x.restamp(); x.say(`${p.n} is already in custody`); } else fail(e); return false; } return true; }
+  // What was already waiting is counted on the button. Only a new one asks by itself
+  $("rels").hidden = $("loose").hidden = false; faces(); api.releases().then((all) => { waiting = all; for (const w of all) later.add(w.id); faces(); }, () => {});
   /** What one agent answered about the item on the screen */
-  const agent = (k) => cur ? { mode: "live", signed: api.signedIn(), step: item?.steps?.[k], waiting: item?.status === "routed", about: cur.itemId } : { mode: "idle" };
+  const agent = (k) => cur ? { mode: "live", step: item?.steps?.[k], waiting: item?.status === "routed", about: cur.itemId } : { mode: "idle" };
   /** The people found since. Their pictures only once they are ready, and only from a safe address */
   const added = async () => (await roster()).filter((c) => c.id > 20 && c.look).map((c) => ({ ...c, trail: [{ at: c.seen, place: c.city, why: "First seen in a signal" }], picture: c.images?.status === "ready" && /^https:\/\//.test(c.images.face ?? "") ? c.images.face : null }));
   const trailOf = async (p) => (await api.getCase(p.code)).trail ?? [];

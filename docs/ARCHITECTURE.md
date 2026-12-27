@@ -246,7 +246,7 @@ A model call can be paid for twice if a worker dies between the answer and the s
 - **Items are evidence, not instructions.** Agents that read raw items have no tools and can only return fields from a fixed schema.
 - **Access is enforced by a data service**, which adds the office filter to every query. Agents don't hold database credentials.
 - **No keys in code.** Services sign in with managed identities.
-- **Only the approval service can record a decision**, and it needs a signed-in person.
+- **Only the approval service can record a decision**, and only a person at the screen makes one. In this demo nobody signs in, so that can be anyone with the link. Only deleting everything needs a passcode. Before real use, sign-in has to come back.
 - **Before this ever touched real data** it would need legal review, call recording consent, privacy and bias reviews, and an owner accountable for errors. None of that is in scope.
 
 ## Decisions

@@ -11,24 +11,24 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | **Demo** | `frontend/people.js` and the story in the browser | Not used |
 | **Live** | `GET /api/cases` and `GET /api/cases/{id}`, so from Cosmos DB. **Never from `people.js`** | Needed. If it is down, say so. Don't fill in with the demo's people |
 
-**Signing in** means `Authorization: Bearer <token>`, where the token is the release officer's passcode. Without it the answer is `401`.
+**Nobody signs in.** The project's owner chose this for the demo: anyone who has the address can read items, play recordings, decide releases, open cases, make arrests, and reset. So only send invented people, and nothing private. **One call still needs the passcode:** `DELETE /api/data`, with `Authorization: Bearer <passcode>`. Without it the answer is `401`.
 
 | Call | Does | Answers |
 |---|---|---|
 | `POST /api/items` | Takes a tip, email, or document, as text. Stores it, then returns. Calls no model | `202` with `{ "id": "itm_…" }`, `422` if something is wrong with it, `413` over 300 KB |
-| `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered. Needs a signed-in person, because it shows the words and the contact | The [envelope](envelope.schema.json), or `404` |
+| `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered| The [envelope](envelope.schema.json), or `404` |
 | `POST /api/recordings` | Takes a voice. Stores it, then returns. Calls no model. See [voice](#voice) | `202` with `{ "id": "itm_…" }`, `413`, `415`, `422`, `429`, or `503` while it is switched off |
-| `GET /api/items/{id}/audio` | The recording itself. Needs a signed-in person | The whole file, or `404` |
+| `GET /api/items/{id}/audio` | The recording itself | The whole file, or `404` |
 | `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. All of it comes from Cosmos DB. A change made there shows within half a minute | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
-| `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }`. Needs a signed-in person | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
-| `POST /api/arrests` | `{ "caseId": "DN-541" }`. Needs a signed-in person. No agent may call it | `201` with `id caseId at by`, `404`, or `409` if already in custody |
-| `DELETE /api/arrests` | Sets everyone loose, for the next demo. Needs a signed-in person | `204` |
+| `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }` | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
+| `POST /api/arrests` | `{ "caseId": "DN-541" }`. No agent may call it | `201` with `id caseId at by`, `404`, or `409` if already in custody |
+| `DELETE /api/arrests` | Sets everyone loose, for the next demo | `204` |
 | `GET /api/hops` | What has happened since the last reset, so that a page doesn't open empty: the latest 400 messages. Anyone may read it, as with `events` | `{ "last": 123, "hops": [ … ] }`. Send `last` as `Last-Event-ID` to go on from there |
-| `POST /api/reset` | Starts over. Everything so far becomes inactive: kept, but not shown and not worked on. Needs a signed-in person | `204` |
-| `DELETE /api/data` | Deletes everything for good. **No page calls it.** Needs a signed-in person and `{ "confirm": "delete everything" }` | `200` with how many were `deleted`, `422` without the words |
+| `POST /api/reset` | Starts over. Everything so far becomes inactive: kept, but not shown and not worked on | `204` |
+| `DELETE /api/data` | Deletes everything for good. **No page calls it.** Needs the passcode and `{ "confirm": "delete everything" }` | `200` with how many were `deleted`, `422` without the words |
 | `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
-| `GET /api/releases` | What is waiting for a release officer. Needs a signed-in person, because it shows the text | Decisions with the exact text to be sent |
-| `POST /api/releases/{id}` | `{ "approve": true }`. Needs a signed-in person | `204`, `409` if already decided, or `404` |
+| `GET /api/releases` | What is waiting for a release officer| Decisions with the exact text to be sent |
+| `POST /api/releases/{id}` | `{ "approve": true }` | `204`, `409` if already decided, or `404` |
 
 ## When something is wrong
 
@@ -37,7 +37,7 @@ Every error is JSON with a `detail`. It never repeats what was sent.
 | Status | Means | `detail` |
 |---|---|---|
 | `400` | A form that can't be read, or with more than one file. Only for `POST /api/recordings` | A sentence |
-| `401` | Not signed in, or the wrong passcode. Checked before anything else about the call | A sentence |
+| `401` | No passcode, or the wrong one. Only for `DELETE /api/data`. Checked before anything else about the call | A sentence |
 | `404` | No such item, case, release, recording, or route. Also for an id that couldn't exist | A sentence |
 | `405` | The route is there, but not for this method | A sentence |
 | `409` | Already done: arrested, decided, or opened | A sentence |
@@ -171,7 +171,7 @@ Items that go to `quarantine` or `rules`, or are over the day's limit, go to no 
 - `level` is what the agent said, and `ruled` what the rules said. The mark itself is in `mark`, and is never lower than `ruled`.
 - `dropped` counts reasons whose quote isn't in the text. They are not kept.
 - Without an answer: `{ "at", "model": null, "error", "ruled", "raised": false }`.
-- After a raise, `mark.why` is always `["The classification agent found more to protect"]`. The agent's own words are only in `steps`, which needs a signed-in person.
+- After a raise, `mark.why` is always `["The classification agent found more to protect"]`. The agent's own words are only in `steps`.
 
 ## Cases abroad
 
@@ -242,15 +242,15 @@ The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. T
 | `transcriber` → `router` | `result` | The transcript is ready. Then `classify` → `router`, `mark`, and on as for any tip |
 | `transcriber` → `officer` | `alert` | Instead, if a person has to listen |
 
-**Playing it.** The passcode goes in a header, so an `<audio src>` can't fetch it. Use `fetch`, then `URL.createObjectURL(await r.blob())`. To jump to a line, set `currentTime` to its `from`.
+**Playing it.** Use `fetch`, then `URL.createObjectURL(await r.blob())`. To jump to a line, set `currentTime` to its `from`.
 
 ## Answers from the front end
 
 1. **No words from the browser:** leave `draft` out.
 2. **Transcript:** good, with the wrapper above. Yes, a click on a line will jump to that second.
 3. **The hop:** right. Please add the one for a failure.
-4. **Passcode:** on the control center's first screen, or its **Sign in** button. It is kept in memory only, so a reload forgets it, and a `401` asks again. The public page never asks.
-5. **`marks`, `clothes`, `vehicle`, `why`:** yes, for signed-in people only. The public list keeps `look` and nothing that was written.
+4. **Passcode:** the pages no longer ask for one, and never send one.
+5. **`marks`, `clothes`, `vehicle`, `why`:** yes, but not in the list. It keeps `look` and nothing that was written.
 6. **`decideSubject`:** yes, check it on the server too, and answer `422` when it fails. An officer still has to confirm. When the details match someone already added, answer `200` with that case. Golden answers will follow from the front end.
 7. **`POST /api/read`:** no longer needed.
 8. **What doesn't match:**

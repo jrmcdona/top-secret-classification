@@ -31,7 +31,7 @@ Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sou
 1. In live mode, send the recording from room/recorder.js to POST /api/recordings, with the corrected words as `draft`. Send no other field than `file`, `caseHint`, `contact` and `draft`.
 2. If it answers 415, 429 or 503, send the words to POST /api/items instead, with the channel `phone`, and say that the sound was not sent. With no words, ask for them. Never drop a tip silently.
 3. Add `transcriber` to the operations room, between the router and intake. The hops are listed in the contract.
-4. For a signed-in person, show the transcript with its speakers and times, play the sound from GET /api/items/{id}/audio, and jump to a line when it is clicked.
+4. Show the transcript with its speakers and times, play the sound from GET /api/items/{id}/audio, and jump to a line when it is clicked.
 5. While `held` is true, show the item as Secret and say that it is being transcribed. For `needs_listener`, show the draft, the player, and that a person has to listen.
 6. Story mode stays as it is.
 
@@ -44,7 +44,7 @@ Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sou
 
 ## Please do
 
-1. Test each page live: send a tip, watch the hops, sign in, read a release, open a subject, arrest, and set everyone loose.
+1. Test each page live: send a tip, watch the hops, read a release, open a subject, arrest, and set everyone loose.
 2. Done: live mode uses the back end for subjects, arrests, case files and recordings. `room/incoming.js` is gone.
 3. New people have null in most fields and stay a silhouette until images.status is "ready". Make sure no page breaks on that.
 4. If the API is down, Demo must still work, and Live must say that it is down.
@@ -52,7 +52,7 @@ Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sou
 
 ## Rules
 
-- The project's owner will give you the officer's passcode. Never put it in code, a URL, a commit or a log.
+- Nobody signs in. The passcode is only for deleting everything. Never put it in code, a URL, a commit or a log.
 - Everything is fiction. No real people, voices or cases, even in tests.
 - Subjects and arrests you create are real records, and subjects can't be deleted through the API. Create one or two, and list their codes in your report, so that the back end can remove them.
 - Cables are not built yet. Leave them out of live mode.

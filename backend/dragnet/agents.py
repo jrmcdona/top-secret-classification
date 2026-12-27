@@ -1,7 +1,7 @@
 """The six agents. Each runs in a container of its own: python -m dragnet intake
 
 A model suggests here, and code decides: which case it is, whether a quote is real, what happens next, and who is told.
-What a model wrote is kept in the item's `steps`, for a signed-in person. It is never put in a hop.
+What a model wrote is kept in the item's `steps`. It is never put in a hop.
 """
 from typing import Annotated, Literal
 

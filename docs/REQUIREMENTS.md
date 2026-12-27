@@ -182,9 +182,9 @@ The control center shows what the real network does, as it happens.
 - Deleting everything is a call to the back end. No page offers it.
 - Each message lights up the wall as it arrives. After a break it goes on where it was.
 - The four agents stand on the wall, also in story mode. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
-- Without the passcode, an item stays sealed. The passcode is kept in memory only.
+- Nobody signs in. Whoever opens the site can read items, play recordings, decide releases, open a case, make an arrest, and reset. That is the owner's choice for a demo with invented people. Only deleting everything for good needs a passcode.
 - The officer reads the exact text before it is released. What was sent at once, because a life was at risk, is reviewed afterwards.
-- Only a signed-in officer can open a case, make an arrest, or reset.
+- Only a person at the screen can open a case, make an arrest, or reset. No agent does.
 - If the back end is down, the site says so, a tip is kept so that it can be sent again, and the story still plays.
 
 ## What the system must do
@@ -266,7 +266,6 @@ The control center is the whole site.
 - **Most wanted** opens the board over the room: the twenty, everyone found since, who is in custody, a search, and each person's file. The story waits while it is open.
 - **New signal** holds every way to send one: a recording, free text (as a web lead, text message, email, document, or, in the story, a cable), and a tip form.
 - A sighting can be reported from someone's file. It starts with their name filled in.
-- Nobody has to sign in to send a signal or to look at the board.
 - It starts with two buttons, always both: **Demo** and **Live**. A copy without a back end opens the live site instead.
 - **Live** shows only what the back end says: signals, hops, agent answers, case files, trails, custody, and sound. The portraits, the arrest film, and the map positions are pictures that belong to the page.
 - On the map, an AI agent has a glowing **AI** marker. Agencies and people are rings. Each has a tooltip that says what it is and does.

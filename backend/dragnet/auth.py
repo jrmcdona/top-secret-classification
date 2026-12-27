@@ -1,4 +1,5 @@
-"""Who is asking. One release officer, with a passcode that is kept in Key Vault. Enough for a demo, not for real people."""
+"""Nobody signs in: this is an open demo, and the project's owner chose that. Only deleting everything for good needs the passcode, from Key Vault.
+Enough for invented people, not for real ones."""
 import secrets
 
 from fastapi import HTTPException, Request
@@ -11,4 +12,4 @@ async def officer(request: Request) -> str:
     wanted = request.app.state.passcode
     if wanted and scheme.lower() == "bearer" and secrets.compare_digest(given.strip().encode(), wanted.encode()):
         return NAME
-    raise HTTPException(401, "Sign in first", headers={"WWW-Authenticate": "Bearer"})
+    raise HTTPException(401, "This needs the passcode", headers={"WWW-Authenticate": "Bearer"})

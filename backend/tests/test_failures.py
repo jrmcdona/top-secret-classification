@@ -402,10 +402,21 @@ def test_drawing_failed():
 
 
 # ---- Settings and sign-in ----
-def test_nobody_is_an_officer_without_a_passcode():
+def test_only_the_wipe_needs_the_passcode():
+    wipe = {"method": "DELETE", "url": "/api/data", "json": {"confirm": "delete everything"}}
+    with Server(Memory(), passcode=TOKEN, run_worker=False) as s, httpx.Client(base_url=s.url) as http:
+        i = http.post("/api/items", json={"channel": "web", "text": "Seen by the river today."}).json()["id"]
+        assert http.get(f"/api/items/{i}").status_code == http.get("/api/releases").status_code == 200
+        for h in ({}, {"authorization": "Bearer"}, {"authorization": "Bearer wrong"}):
+            assert http.request(**wipe, headers=h).status_code == 401
+        assert http.get(f"/api/items/{i}").status_code == 200  # still there
+        assert http.request(**wipe, headers={"authorization": f"Bearer {TOKEN}"}).status_code == 200
+
+
+def test_nobody_can_wipe_when_no_passcode_is_set():
     with Server(Memory(), run_worker=False) as s, httpx.Client(base_url=s.url) as http:
         for h in ({}, {"authorization": "Bearer"}, {"authorization": "Bearer None"}):
-            assert http.get("/api/releases", headers=h).status_code == 401
+            assert http.request("DELETE", "/api/data", json={"confirm": "delete everything"}, headers=h).status_code == 401
 
 
 def test_settings(monkeypatch):
