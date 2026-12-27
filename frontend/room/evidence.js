@@ -1,6 +1,6 @@
-// Shows the item itself: a cable, an email, a scanned page, a recording, or a web lead.
+// Shows the item itself: a cable, an email, a scanned page, a recording, or a web tip.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const KIND = { stations: "Cable", inbox: "Email", docs: "Scanned document", calls: "Recording", tips: "Web lead" };
+export const KIND = { stations: "Cable", inbox: "Email", docs: "Scanned document", calls: "Recording", tips: "Web tip" };
 const SENDER = { 10: ["Teller 4", "First Omaha branch", "The note he left"], 13: ["Weigh station 12", "Eastbound I-70", "Same truck, twice"], 16: ["Compliance desk", "Las Vegas", "Ledger question"], 18: ["Unknown sender", "No return address", "she has a new name"] };
 const PAPER = { 3: "Charter agreement", 7: "Pharmacy record", 9: "Invoice 20417", 15: "Letter, postmarked Boise", 19: "Customs declaration" };
 /** Marks the secret parts, so they can be blacked out later. */

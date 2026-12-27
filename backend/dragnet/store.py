@@ -18,7 +18,7 @@ SEED = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf
 PEOPLE = "people"  # the partition of the cases, new people, and arrests
 CASES_FRESH = 30  # seconds. Every tip needs the cases, and they hardly ever change
 SOURCE = {"email": "inbox", "document": "docs", "phone": "calls", "web": "tips", "text": "tips", "social": "tips"}
-ARRIVED = {"inbox": "New email", "docs": "New document", "calls": "New recording", "tips": "New lead", "stations": "A cable from overseas"}
+ARRIVED = {"inbox": "New email", "docs": "New document", "calls": "New recording", "tips": "New tip", "stations": "A cable from overseas"}
 FIRST = 10**16  # taken from the rank of anything urgent, so that it sorts before the rest
 _SHOWN = ("id", "channel", "from", "office", "receivedAt", "mime", "subject", "text", "language", "form", "messages", "contentHash",
           "caseHint", "contact", "mark", "route", "caseId", "steps", "status")

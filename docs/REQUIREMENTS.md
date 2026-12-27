@@ -1,6 +1,6 @@
 # Requirements
 
-Dragnet is a simulated national manhunt network. Offices across the USA look for 20 fugitives while leads pour in from systems that don't talk to each other. AI agents read, connect, and question the leads. A person makes every decision that affects someone.
+Dragnet is a simulated national manhunt network. Offices across the USA look for 20 fugitives while tips pour in from systems that don't talk to each other. AI agents read, connect, and question the leads. A person makes every decision that affects someone.
 
 It is built to look like a prop from a dark thriller and to run like a production system. **Every person, case, call, and document is invented.**
 
@@ -19,7 +19,7 @@ S1 to S4, S9, S10, and S11 came from the project owner. S5 to S8 are proposed, b
 |---|---|---|---|
 | S1 | Inbox summary | Email threads and attachments | A short brief, tasks, and links to cases |
 | S2 | Document intake | PDFs, scans, forms, photos of paper | Facts, each linked to its page |
-| S3 | Online leads | Web form, text chat, social posts | A scored lead, matched to a case or parked |
+| S3 | Online tips | Web form, text chat, social posts | A scored tip, matched to a case or parked |
 | S4 | Phone recordings | Audio from the tip line | Transcript with speakers, facts, and urgency |
 | S5 | Identity match | Facts from any two sources | Same person, different person, or unsure, with reasons |
 | S6 | Danger right now | Any channel | A person is alerted at once |
@@ -46,7 +46,7 @@ A county jail faxes a booking sheet, crooked and half legible. The system pulls 
 - A field the reader isn't sure of is marked unsure. It is never filled with a guess.
 - Pages in a language other than English keep the original text beside the translation.
 
-### S3. Online leads
+### S3. Online tips
 
 A reward is announced, and 3,000 web tips arrive in an hour. Most are noise, some are copies, and one is real.
 
@@ -132,16 +132,16 @@ A fugitive turns up in Lisbon. The FBI can't arrest him there. The police in Por
 - A Secret report goes to an ally in full only when it is marked for release. Otherwise, a tear line.
 - On the map, every agency stands where it really is: Interpol in Lyon, the state police in the state capital, the border at the nearest port of entry.
 
-### S13. Signals nobody has seen
+### S13. Tips nobody has seen
 
-Sample data proves the plumbing, not the intelligence. So anyone can put a new signal on the wire.
+Sample data proves the plumbing, not the intelligence. So anyone can put a new tip on the wire.
 
 - A person writes one, or a model invents one with a sealed answer. The model that reads it never sees the answer.
 - The rules go first, then the model. The screen shows both, side by side, with a running score.
 - The model can raise a mark or an alarm. It can never lower one.
 - What the model returns is checked in code. A tear line that names its source is thrown away.
 - If the model is busy, slow, or missing, the rules carry on alone and the screen says so.
-- A signal that matches no one shows no face.
+- A tip that matches no one shows no face.
 
 ### S14. The arrest
 
@@ -166,18 +166,18 @@ Someone presses Record on the website or in the control center and speaks for up
 
 ### S16. Someone new
 
-A signal describes a person who isn't one of the twenty.
+A tip describes a person who isn't one of the twenty.
 
 - The model turns loose speech into set values ("salt and pepper" is gray). What nobody said stays unknown.
 - Code decides if a new subject opens. It takes an adult suspect, a reason, and two lasting details. Victims, witnesses and children are never put on the board.
-- A second signal joins an earlier subject only when code finds two details that agree and none that rule it out.
+- A second tip joins an earlier subject only when code finds two details that agree and none that rule it out.
 - They are "Subject 21", never a name. Until a face is drawn from the description, they are a shadow.
 
 ### S17. The live room
 
 The control center shows what the real network does, as it happens.
 
-- It opens with what has happened since the last reset: the log, the counts, and the latest signal about someone known. Any earlier signal can be opened again.
+- It opens with what has happened since the last reset: the log, the counts, and the latest tip about someone known. Any earlier tip can be opened again.
 - **Reset** starts over, for everyone who has the room open. What was there becomes inactive. It is not deleted.
 - Deleting everything is a call to the back end. No page offers it.
 - Each message lights up the wall as it arrives. After a break it goes on where it was.
@@ -265,14 +265,14 @@ These are proposed targets. They are what the [evals](EVALS.md) measure.
 The control center is the whole site.
 
 - **Most wanted** opens the board over the room: the twenty, everyone found since, who is in custody, a search, and each person's file. The story waits while it is open.
-- **New signal** holds every way to send one: a recording, free text (as a web lead, text message, email, document, or, in the story, a cable), and a tip form.
+- **New tip** holds every way to send one: a recording, free text (as a web tip, text message, email, document, or, in the story, a cable), and a tip form.
 - A sighting can be reported from someone's file. It starts with their name filled in.
 - It starts with two buttons, always both: **Demo** and **Live**. A copy without a back end opens the live site instead.
-- **Live** shows only what the back end says: signals, hops, agent answers, case files, trails, custody, and sound. The portraits, the arrest film, and the map positions are pictures that belong to the page.
+- **Live** shows only what the back end says: tips, hops, agent answers, case files, trails, custody, and sound. The portraits, the arrest film, and the map positions are pictures that belong to the page.
 - On the map, an AI agent has a glowing **AI** marker. Agencies and people are rings. Each has a tooltip that says what it is and does.
 - Classification is an AI agent. It suggests a level with the exact words that say so. Code can raise the mark because of it, and never lowers one.
 - The map is in the order a tip travels: the agents in one column from top to bottom, and beside them the duty officer and the agencies. The router, the vault, the Exchange, and Sentinel work out of sight, and show up in the log.
-- The globe shows the red line of the signal on the screen, and no others.
+- The globe shows the red line of the tip on the screen, and no others.
 - **System logs** opens a page of its own: what the API and the agents write, from Log Analytics, as it comes in. It can be searched, filtered, and paused. It is there only where there is a back end.
 - In **Live**, the map goes to the place a tip names, such as Austin, Texas. Everywhere tips say this person was is numbered in order and joined by dashes, from the last known place on. These are alleged sightings: they are drawn, and change no mark, route, or case file. When no place is clearly named, the map stays at the last known one.
 - **Duty officer** is the first button in **Live**, and red with a number when something waits. **Duty officer** on the map shows the same number and opens the same list. One list, in this order: danger that nobody has looked at yet, tips that an agent could not finish, and messages that are ready to send to another agency. Nothing opens by itself. What a person sends travels from the duty officer across the map. An agent first tries to solve a problem itself, and learns from what people decide.

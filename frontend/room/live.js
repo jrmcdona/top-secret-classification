@@ -19,12 +19,12 @@ export function startLive(x) {
   function faces() { const n = due(), o = $("n-officer"); $("revs").hidden = false; $("revs").className = n ? "due" : ""; $("revs").innerHTML = `Duty officer${n ? `<b>${n}</b>` : ""}`; o.classList.toggle("due", n > 0); o.firstChild.textContent = n || ""; $("newp").hidden = !(cur && item && !item.caseId && ["done", "failed", "waiting"].includes(item.status)); }
 
   // ---- The item on the left ----
-  const unread = () => { $("item").className = ""; $("item").innerHTML = `<div class="lead"><p>${esc(cur.itemId)}</p><p class="type">This signal can’t be read right now.</p></div>`; };
+  const unread = () => { $("item").className = ""; $("item").innerHTML = `<div class="lead"><p>${esc(cur.itemId)}</p><p class="type">This tip can’t be read right now.</p></div>`; };
   /** Gets the item again. False if someone else's item is on the screen by now. */
   async function read(play) {
     const me = cur;
     try { const got = await api.getItem(me.itemId); if (cur !== me) return false; item = got; } catch (e) { if (cur === me) { item = null; unread(); } if (e.status !== 404) fail(e); return false; }
-    const c = byCode(item.caseId), now = `${item.id} ${item.transcript?.status ?? ""}`; $("kind").textContent = item.seconds != null ? "Recording" : { web: "Web lead", text: "Text message", phone: "Phone call", email: "Email", document: "Document", social: "Social media" }[item.channel] ?? "Item";
+    const c = byCode(item.caseId), now = `${item.id} ${item.transcript?.status ?? ""}`; $("kind").textContent = item.seconds != null ? "Recording" : { web: "Web tip", text: "Text message", phone: "Phone call", email: "Email", document: "Document", social: "Social media" }[item.channel] ?? "Item";
     if (!play && $("item").dataset.id === now) return true; stopTape(); $("item").className = ""; $("item").dataset.id = now; $("item").innerHTML = record(item, c?.n); if (item.seconds != null) listen(me); if (play) x.type($("item"), Math.min(4000, 40 * (item.text?.length ?? 0)), x.calm); return true;
   }
   // ---- The sound, from the back end ----
@@ -78,7 +78,7 @@ export function startLive(x) {
     if (busy || q.length || x.quiet() < 3500) return; const n = past.size, l = [...past.values()].at(-1)?.[0], at = l && new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (item && WORKING.includes(item.status) && !["rules", "quarantine"].includes(item.route?.endpoint) && Date.now() - new Date(item.receivedAt) < 180000) return x.idle("The agents are working on it", "The next answer shows here by itself");
     if (item?.texting === "asked") return x.idle("Waiting for the tipper to answer", "Text back on the phone, or send a new tip");
-    x.idle("Waiting for a new tip", n ? `${n} so far. The last one came in at ${at}` : "Press New signal to send one"); if (cur && !$("kind").textContent.startsWith("Last tip")) $("kind").textContent = `Last tip: ${$("kind").textContent.toLowerCase()}`;
+    x.idle("Waiting for a new tip", n ? `${n} so far. The last one came in at ${at}` : "Press New tip to send one"); if (cur && !$("kind").textContent.startsWith("Last tip")) $("kind").textContent = `Last tip: ${$("kind").textContent.toLowerCase()}`;
   }
   setInterval(() => { if (up) rest(); }, 700);
   function answers() {
@@ -167,13 +167,13 @@ export function startLive(x) {
   }
   (async () => { for (;;) { if (!q.length) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!q.length && await read()) { answers(); faces(); } } await sleep(120); continue; } busy = true; let i = cur ? q.findIndex((h) => h.itemId === cur.itemId) : -1; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
   /** Empties the room, after a reset. The database keeps what was here */
-  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New signal to send one"); }
+  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New tip to send one"); }
   /** Puts back what happened before this page was opened */
   async function restore() {
-    let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.idle("Waiting for a new tip", "Press New signal to send one"); x.voice("Waiting for a new tip"); return h.last; }
+    let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.idle("Waiting for a new tip", "Press New tip to send one"); x.voice("Waiting for a new tip"); return h.last; }
     const cut = h.hops.findIndex((m) => m.kind === "arrive"); for (const m of cut > 0 ? h.hops.slice(cut) : h.hops) { keep(m); count(m); if (m.caseId) name(m.itemId, m.caseId); if (m.kind === "arrive") heading(m, m.at); else x.log(m.says, m.kind === "alert" ? "bad" : "", m.at); }
     x.total(); const all = [...past.values()], l = all.findLast((v) => byCode(v.at(-1).caseId)) ?? all.at(-1), n = past.size;   // the latest that is about someone we know
-     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (!q.length) { const all = `${n} ${n === 1 ? "signal" : "signals"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(all); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}Waiting for a new tip`); } faces(); return h.last;
+     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (!q.length) { const all = `${n} ${n === 1 ? "tip" : "tips"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(all); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}Waiting for a new tip`); } faces(); return h.last;
   }
   roster().catch(() => x.log("The case files can’t be read from the back end", "bad")).then(restore).then((from) => api.events((h) => { if (h?.kind === "reset") q.length = 0; if (h?.itemId && typeof h.says === "string") q.push(h); }, (ok) => { if (ok === up) return; if (!ok && up !== null) { x.log("The line to the network is down. Trying again", "bad"); x.say("The line is down"); } if (ok && up === false) x.log("The line is back. Nothing was missed", "new"); up = ok; $("net").textContent = ok ? "Live" : "No line"; $("net").className = ok ? "" : "bad"; }, from));
 
@@ -199,7 +199,7 @@ export function startLive(x) {
   /** What one agent answered about the item on the screen */
   const agent = (k) => cur ? { mode: "live", step: item?.steps?.[k], thread: item?.thread, waiting: item?.status === "routed", about: cur.itemId } : { mode: "idle" };
   /** The people found since. Their pictures only once they are ready, and only from a safe address */
-  const added = async () => (await roster()).filter((c) => c.id > 20 && c.look).map((c) => ({ ...c, trail: [{ at: c.seen, place: c.city, why: "First seen in a signal" }], picture: c.images?.status === "ready" && /^https:\/\//.test(c.images.face ?? "") ? c.images.face : null }));
+  const added = async () => (await roster()).filter((c) => c.id > 20 && c.look).map((c) => ({ ...c, trail: [{ at: c.seen, place: c.city, why: "First seen in a tip" }], picture: c.images?.status === "ready" && /^https:\/\//.test(c.images.face ?? "") ? c.images.face : null }));
   const trailOf = async (p) => (await api.getCase(p.code)).trail ?? [];
   /** Sends a signal. A voice goes as sound. If the server can't take it, the words go instead, and the sender is told */
   async function send(t) {
