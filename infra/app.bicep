@@ -14,6 +14,7 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' existing = { name: 'dragnet-${suffix}' }
 resource images 'Microsoft.Storage/storageAccounts@2023-05-01' existing = { name: 'dragnet${suffix}' }
 resource insights 'Microsoft.Insights/components@2020-02-02' existing = { name: 'dragnet-insights' }
+resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = { name: 'dragnet-logs' }
 resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' existing = { name: 'dragnet-${suffix}' }
 
 var registries = [ { server: registry.properties.loginServer, identity: identity.id } ]
@@ -45,6 +46,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           env: concat(shared, [
             { name: 'OFFICER_PASSCODE', secretRef: 'officer-passcode' }
             { name: 'CORS_ORIGINS', value: corsOrigins }
+            { name: 'LOGS_WORKSPACE', value: logs.properties.customerId } // for the System logs page. Reading them needs the role in infra/main.bicep
             { name: 'IMAGES_URL', value: '${images.properties.primaryEndpoints.blob}subjects' }
           ])
           probes: [

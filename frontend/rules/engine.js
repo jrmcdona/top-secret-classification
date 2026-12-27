@@ -32,7 +32,7 @@ export function planLead(base, { n = 0, r = Math.random, attacks = false, readin
   if (agents) {
     hop("router", "classify", "read", `Routed to ${routed.endpoint}. Classification checks the mark`, { endpoint: routed.endpoint });
     hop("classify", "router", "mark", `${mark.level}. The agent agrees`, { agent: true });
-    hop("router", "intake", "read", "Intake reads it");
+    hop("router", "intake", "read", "Fact Finder reads it");
   } else hop("router", desk, "read", `Routed to ${routed.endpoint}. ${deskName} reads it`, { endpoint: routed.endpoint });
   if (p.danger && !agents) hop("router", "officer", "alert", "Danger now. The duty officer is awake");
   const asked = [...new Set([...p.needs, ...p.wants])];

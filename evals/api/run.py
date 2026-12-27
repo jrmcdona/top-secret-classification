@@ -24,6 +24,7 @@ from dragnet.agents import AGENTS
 from dragnet.app import create_app
 from dragnet.db import Memory
 from dragnet.llm import Fake, ModelFailed
+from dragnet.logs import Here, NoLogs
 from dragnet.settings import Settings
 from sound import tone
 
@@ -31,7 +32,7 @@ ROUTES = {"post-items": "POST /api/items", "get-item": "GET /api/items/{id}", "g
           "get-events": "GET /api/events", "get-releases": "GET /api/releases", "post-release": "POST /api/releases/{id}",
           "post-subjects": "POST /api/subjects", "post-arrests": "POST /api/arrests", "delete-arrests": "DELETE /api/arrests",
           "get-hops": "GET /api/hops", "post-reset": "POST /api/reset", "delete-data": "DELETE /api/data",
-          "post-recordings": "POST /api/recordings", "get-audio": "GET /api/items/{id}/audio"}
+          "post-recordings": "POST /api/recordings", "get-audio": "GET /api/items/{id}/audio", "get-logs": "GET /api/logs"}
 TOKEN = "for-tests-only"
 PACKET = {"name": "NAME-7", "headline": "NAME-7 seen by SRC-9", "source": "SRC-9", "tearline": "NAME-7 may be in Tulsa", "level": "Sensitive", "origin": "fbi",
           "foreign": False, "danger": False, "usPerson": True, "originatorControl": False, "consent": False, "sourced": True, "needs": [], "needsName": []}
@@ -39,8 +40,8 @@ ENVELOPE = Draft202012Validator(json.loads((ROOT / "contracts/envelope.schema.js
 
 
 class Server:
-    def __init__(self, db, **settings):
-        self.s = uvicorn.Server(uvicorn.Config(create_app(Settings(**settings), db), host="127.0.0.1", port=0, log_level="warning", timeout_graceful_shutdown=1))
+    def __init__(self, db, logs=None, **settings):
+        self.s = uvicorn.Server(uvicorn.Config(create_app(Settings(**settings), db, logs), host="127.0.0.1", port=0, log_level="warning", timeout_graceful_shutdown=1))
         self.t = threading.Thread(target=self.s.run, daemon=True)
 
     def __enter__(self):
@@ -71,6 +72,22 @@ def differs(want, got, at="answer") -> str | None:
     return None if type(want) is type(got) and want == got else f"{at}: wanted {want!r}, got {got!r}"
 
 
+class Logs(Here):
+    """The page's logs, filled by the evals and by nothing else."""
+    down = None
+
+    async def open(self): ...
+    async def close(self): ...
+
+    async def latest(self):
+        if self.down:
+            raise NoLogs(self.down)
+        return await super().latest()
+
+
+LOGS = Logs()
+
+
 class Case:
     def __init__(self, case: dict, db, http: httpx.AsyncClient):
         self.c, self.db, self.http, self.ids, self.last = case, db, http, {}, None
@@ -87,6 +104,13 @@ class Case:
         if "item" in s:
             self.last = await store.add_item(self.db, s["item"], s.get("source"))
             self.ids[f"item{sum(k.startswith('item') for k in self.ids) + 1}"] = self.last
+        elif "log" in s:
+            LOGS.add(**{"app": "api", **s["log"]})
+        elif "lines" in s:
+            for n in range(s["lines"]):
+                LOGS.add("api", f"INFO: line {n}", at=f"2026-12-26T10:{n // 60:02}:{n % 60:02}Z")
+        elif "logs_down" in s:
+            LOGS.down = s["logs_down"]
         elif "recording" in s:
             v = s["recording"]
             self.last = await store.add_recording(self.db, tone(v.get("kind", "webm")), f"audio/{v.get('kind', 'webm')}", 2.0, v.get("kind", "webm"), v.get("about", {}))
@@ -173,6 +197,8 @@ class Case:
 
     async def run(self) -> str | None:
         self.db.audio.files.clear()
+        LOGS.raw.clear()
+        LOGS.down = None
         for kind in self.db.docs.values():  # all but the counter: numbers are never used twice
             for id in [i for i in kind if i != "counter"]:
                 del kind[id]
@@ -197,6 +223,9 @@ class Case:
         for word in e.get("lacks", []):
             if word in r.text:
                 return f"the answer contains {word!r}"
+        for word in e.get("has", []):
+            if word not in r.text:
+                return f"the answer lacks {word!r}"
         if "sound" in e:
             if r.content != tone(e["sound"]) or r.headers["content-type"] != f"audio/{e['sound']}" or "no-store" not in r.headers["cache-control"]:
                 return f"not the recording that was sent: {r.headers['content-type']}, {len(r.content)} bytes"
@@ -208,6 +237,16 @@ class Case:
             if set(b) != {"id"} or not b["id"].startswith(e["new"]):
                 return f"wanted only an id, got {b}"
             self.ids["new"] = b["id"]
+        if "logs" in e:
+            if set(b) != {"asOf", "logs"} or any(set(x) != {"id", "at", "app", "source", "level", "text"} for x in b["logs"]):
+                return "wrong fields"
+            if len(e["logs"]) != len(b["logs"]):
+                return f"wanted {len(e['logs'])} lines, got {len(b['logs'])}"
+            for want, got in zip(e["logs"], b["logs"]):
+                if d := differs(want, got, "line"):
+                    return d
+        if "lines" in e and len(b["logs"]) != e["lines"]:
+            return f"wanted {e['lines']} lines, got {len(b['logs'])}"
         if "count" in e and len(b) != e["count"]:
             return f"wanted {e['count']}, got {len(b)}"
         if "unique" in e and len({x[e["unique"]] for x in b}) != len(b):
@@ -273,7 +312,7 @@ def load(name: str) -> list[dict]:
 async def main(names: list[str]) -> int:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     db, misses = Memory(), 0
-    with Server(db, passcode=TOKEN, run_worker=False) as server:
+    with Server(db, LOGS, passcode=TOKEN, run_worker=False) as server:
         async with httpx.AsyncClient(base_url=server.url, timeout=10) as http:
             for name in names:
                 cases, bad = load(name), []

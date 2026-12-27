@@ -114,6 +114,7 @@ At least 20 cases for each of the ten calls, in [`evals/api/`](../evals/api/). E
 | `GET /api/items/{id}` | 20 of 20 |
 | `GET /api/cases` | 20 of 20 |
 | `GET /api/cases/{id}` | 20 of 20 |
+| `GET /api/logs` | 20 of 20 |
 | `GET /api/events` | 20 of 20 |
 | `GET /api/releases` | 20 of 20 |
 | `POST /api/releases/{id}` | 20 of 20 |

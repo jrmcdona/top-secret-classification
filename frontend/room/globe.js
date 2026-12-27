@@ -26,6 +26,18 @@ export class Globe {
       if (k < 1 && tip) { const gl = g.createRadialGradient(...tip, 0, ...tip, 30); gl.addColorStop(0, "#fff"); gl.addColorStop(.15, "#ff3b30cc"); gl.addColorStop(1, "#ff3b3000"); g.fillStyle = gl; g.fillRect(tip[0] - 30, tip[1] - 30, 60, 60); }
       if (k === 1) { const [x, y, z] = this.at(...a.end); if (z > 0) { g.fillStyle = "#ff3b30"; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); } } }
   }
+  /** Dashes over the ground from place to place, in order, with a number on each. places: { at, name, note, known } */
+  trail(g, places, right) {
+    const on = places.map((p) => this.at(...p.at)); g.save(); g.lineWidth = 1.6; g.strokeStyle = "#f1dfb0cc"; g.setLineDash([3, 6]);
+    for (let i = 1; i < places.length; i++) { const p = vec(...places[i - 1].at), q = vec(...places[i].at), w = Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) || 1e-4; let pen = false; g.beginPath(); for (let n = 0; n <= 32; n++) { const u = Math.sin((1 - n / 32) * w) / Math.sin(w), v = Math.sin(n / 32 * w) / Math.sin(w), [x, y, z] = this.put(p[0] * u + q[0] * v, p[1] * u + q[1] * v, p[2] * u + q[2] * v); if (z < 0) { pen = false; continue; } pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; } g.stroke(); }
+    g.setLineDash([]); g.textBaseline = "middle"; const seen = places.map((p, i) => ({ p, x: on[i][0], y: on[i][1], z: on[i][2] })).filter((q) => q.z > .05 && q.x > 0 && q.x < right);
+    const taken = seen.map((q) => q.p.here ? [q.x - 30, q.y - 30, 60, 60] : [q.x - 12, q.y - 12, 24, 24]), hits = (a, own) => taken.reduce((n, b, i) => n + (i !== own && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]), 0);
+    for (const { p, x, y } of seen) { g.beginPath(); g.arc(x, y, p.known ? 5 : 10, 0, 7); g.fillStyle = "#0a0a08"; g.fill(); g.strokeStyle = p.known ? "#7fbcc7" : "#f1dfb0"; g.lineWidth = 1.8; g.stroke(); if (!p.known) { g.font = '600 13px "Barlow Condensed","Arial Narrow",sans-serif'; g.textAlign = "center"; g.fillStyle = "#f1dfb0"; g.fillText(String(p.n), x, y + .5); } }
+    seen.forEach(({ p, x, y }, i) => {   // the name goes where it covers nothing: right, left, below, or above
+      if (p.here) return; g.font = '500 17px "Barlow Condensed","Arial Narrow",sans-serif'; const w = Math.max(g.measureText(p.name).width, 40), spots = [[x + 16, y - 18], [x - 16 - w, y - 18], [x - w / 2, y + 14], [x - w / 2, y - 50], [x + 16, y + 8], [x - 16 - w, y + 8]].map(([a, b]) => [a, b, w, 36]), box = spots.reduce((a, b) => hits(b, i) < hits(a, i) ? b : a); taken.push(box);
+      g.textAlign = "left"; g.shadowColor = "#000"; g.shadowBlur = 6; g.fillStyle = p.known ? "#a9ccd3" : "#f1dfb0"; g.fillText(p.name, box[0], box[1] + 10); g.font = "400 13px Barlow,sans-serif"; g.fillStyle = "#b9b39f"; g.fillText(p.note, box[0], box[1] + 27); g.shadowBlur = 0; });
+    g.restore();
+  }
   at(lon, lat) { return this.put(...vec(lon, lat)); }
   draw(g) {
     const { cx, cy, r, w, h, zoom } = this;

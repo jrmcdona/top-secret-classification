@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from .db import Cosmos, Memory
 from .llm import Fake, Foundry
+from .logs import Analytics, Here
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,7 @@ class Settings:
     passcode: str | None = field(default=None, repr=False)
     images_url: str | None = None
     recordings_url: str | None = None
+    logs_workspace: str | None = None
     cors_origins: tuple[str, ...] = ()
     run_worker: bool = True
 
@@ -25,6 +27,7 @@ class Settings:
             passcode=e.get("OFFICER_PASSCODE") or None,
             images_url=(e.get("IMAGES_URL") or "").rstrip("/") or None,
             recordings_url=(e.get("RECORDINGS_URL") or "").rstrip("/") or None,
+            logs_workspace=e.get("LOGS_WORKSPACE") or None,
             cors_origins=tuple(o.strip() for o in e.get("CORS_ORIGINS", "").split(",") if o.strip()),
             run_worker=e.get("RUN_WORKER", "true").lower() == "true",
         )
@@ -38,6 +41,10 @@ class Settings:
 
     def database(self):
         return Cosmos(self.cosmos_url, recordings_url=self.recordings_url) if self.cosmos_url else Memory()
+
+    def logs(self):
+        """Where the System logs page reads. None: switched off."""
+        return Analytics(self.logs_workspace) if self.logs_workspace else None if self.cosmos_url else Here()
 
     def models(self):
         return Foundry(self.ai_endpoint) if self.ai_endpoint else Fake()

@@ -5,7 +5,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "python3 -m http.server 8000 --directory frontend",
-    "evals": "node evals/routing.mjs && node evals/sharing.mjs && node evals/golden.mjs && node evals/world.mjs && node evals/subjects.mjs",
+    "evals": "node evals/routing.mjs && node evals/sharing.mjs && node evals/golden.mjs && node evals/world.mjs && node evals/subjects.mjs && node evals/places.mjs",
     "golden:write": "node evals/golden.mjs --write && node evals/world.mjs --write"
   }
 }

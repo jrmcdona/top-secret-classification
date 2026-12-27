@@ -4,8 +4,9 @@
 import * as api from "./api.js";
 import { LOOK, describe, unknown } from "../rules/subject.js";
 import { record, peaksOf, heard } from "./evidence.js";
+import { placeIn } from "./sightings.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const NAMED = { Classification: "classify", Intake: "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison" };
+const NAMED = { Classification: "classify", "Fact Finder": "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison" };
 
 /** x: the tools of index.html */
 export function startLive(x) {
@@ -37,7 +38,7 @@ export function startLive(x) {
     if (!item) return; const s = item.steps ?? {}, yes = (v) => v ? "Yes" : "No", pc = (n) => `${Math.round(n * 100)}% sure`, off = (r) => r.error ? "No answer. A person decides" : null, rows = [["Rules", item.held ? `Held as Secret until it is words.${item.route?.alert ? " Danger now" : ""}` : item.mark ? `${s.classify?.ruled ?? item.mark.level}. ${item.route?.alert ? "Danger now" : "No danger found"}` : "Not marked yet"]];
     if (item.seconds != null) rows.push(["Transcriber", item.status === "needs_listener" ? "It couldn’t make out the words. A person has to listen" : item.transcript ? `Done. ${item.transcript.segments?.length ?? 0} lines` : "Working on it, or switched off while nobody uses the agents"]);
     if (s.classify) { rows.push(["Classification", s.classify.error ? "No answer. The mark from the rules stands" : s.classify.raised ? `Raised it from ${s.classify.ruled} to ${s.classify.level}` : s.classify.level === s.classify.ruled ? `Agrees: ${s.classify.level}` : `Suggested ${s.classify.level}. The mark from the rules stands`]); }
-    if (s.intake) rows.push(["Intake", off(s.intake) ?? `Danger: ${yes(s.intake.danger)}. ${s.intake.facts.length} ${s.intake.facts.length === 1 ? "fact" : "facts"} with a quote${s.intake.dropped ? `, ${s.intake.dropped} thrown out` : ""}`]);
+    if (s.intake) rows.push(["Fact Finder", off(s.intake) ?? `Danger: ${yes(s.intake.danger)}. ${s.intake.facts.length} ${s.intake.facts.length === 1 ? "fact" : "facts"} with a quote${s.intake.dropped ? `, ${s.intake.dropped} thrown out` : ""}`]);
     if (s.case) rows.push(["Case agent", off(s.case) ?? `${{ act: "Act", watch: "Watch", discard: "Discard" }[s.case.recommendation]}, ${pc(s.case.confidence)}. ${s.case.action}`]);
     if (s.skeptic) rows.push(["Skeptic", off(s.skeptic) ?? `${s.skeptic.agrees ? "No strong objection" : "Disagrees"}${s.skeptic.objections[0] ? `. ${s.skeptic.objections[0]}` : ""}`]);
     if (s.liaison) rows.push(["Liaison", off(s.liaison) ?? `Asked for ${s.liaison.needs.map(x.nameOf).join(", ") || "no one"}`]);
@@ -50,9 +51,26 @@ export function startLive(x) {
   }
   async function focus(h, fresh) {
     cur = { itemId: h.itemId, caseId: h.caseId }; item = null; const me = cur; $("item").dataset.id = ""; $("item").innerHTML = ""; $("cmp").hidden = true; $("lvl").hidden = true; $("who").innerHTML = ""; $("newp").hidden = true; $("kind").textContent = "Incoming";
-    x.stage(byCode(h.caseId)); person(); await x.tick(fresh ? 1500 : 500); if (fresh) x.beacon(h.says);
+    shownAt = ""; x.stage(byCode(h.caseId)); person(); await x.tick(fresh ? 1500 : 500); if (fresh) x.beacon(h.says);
     const before = fresh ? [] : past.get(h.itemId) ?? []; for (const p of before) { if (p.kind === "mark") level(levelOf(p)); shared(p); }
-    if (await read(fresh) && !fresh) { if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700);
+    if (await read(fresh) && !fresh) { if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700); await whereabouts(fresh);
+  }
+  // ---- Alleged sightings: where the tips say someone was. Found in the words of each item, in the page, and only drawn ----
+  const said = new Map(), day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  function claim(it) { const words = [it.subject, it.text || it.draft].filter(Boolean).join(". "), place = placeIn(words); if (it.text) said.set(it.id, place && { ...place, day: it.receivedAt }); return place; }
+  /** Where the tips about one person place them, oldest first. One entry for each stay: tips in a row from the same place count as one */
+  async function claims(code) {
+    if (!code) return []; const ids = [...past].filter(([, l]) => l.at(-1).caseId === code || l.some((h) => h.caseId === code)).map(([i]) => i).slice(-40), ask = ids.filter((i) => !said.has(i));
+    await Promise.all(Array.from({ length: 5 }, async () => { for (let i; (i = ask.shift());) try { claim(await api.getItem(i)); } catch { /* one that can't be read is left out */ } }));
+    const out = []; for (const s of ids.map((i) => said.get(i)).filter(Boolean).sort((a, b) => a.day < b.day ? -1 : 1)) { const l = out.at(-1); if (l?.name === s.name) { l.tips++; l.last = s.day; } else out.push({ name: s.name, at: s.at, tips: 1, first: s.day, last: s.day }); }
+    return out.map((s, i) => ({ ...s, n: i + 1, note: `${day(s.last)}${s.tips > 1 ? `. ${s.tips} tips` : ""}` }));
+  }
+  let shownAt = "";
+  /** Moves the map to the place this tip names, and draws the others. Without a place, the map stays at the last known one */
+  async function whereabouts(loud) {
+    const me = cur; if (!me || !item) return; const here = claim(item), p = byCode(me.caseId), list = await claims(p?.code); if (cur !== me) return;
+    const key = `${me.itemId} ${here?.name} ${p?.code}`, home = p && placeIn(p.city), steps = [...(home ? [{ ...home, known: true, note: "Last known" }] : []), ...list], mark = steps.map((s) => ({ ...s, here: s.name === (here ?? home)?.name }));
+    if (here && key !== shownAt) { x.goTo(here, mark); if (loud) { x.say(`Alleged sighting: ${here.name}`); x.voice(`Alleged sighting. ${here.name.split(",")[0]}`); } } shownAt = key; x.trace(list.length ? mark : []); if (here && loud) await x.tick(2600);
   }
   const levelOf = (h) => LEVELS.find((v) => h.says.startsWith(v)), nameIn = (h) => { const [who, ...rest] = h.says.split(": "); return [who, rest.join(": ").replace(/^(full report|tear line only|held\. |refused\. )(, )?/, "").replace(/^./, (c) => c.toUpperCase())]; };
   /** Adds one line to the list of who was told. Nothing for any other message */
@@ -63,32 +81,32 @@ export function startLive(x) {
   /** The line in the log that starts an item. Press it to look at that item again */
   function heading(h, at) {
     const li = x.log(h.says, "new", at), b = document.createElement("button"); b.type = "button"; b.className = "again"; heads.set(h.itemId, [b, h.says]); name(h.itemId, h.caseId); li.lastChild.replaceChildren(b);
-    b.onclick = async () => { if (busy || q.length) return x.say("Wait until this one is finished"); busy = true; try { const l = past.get(h.itemId) ?? [h]; await focus({ itemId: h.itemId, caseId: l.at(-1).caseId }, false); x.say(l.at(-1).says); faces(); } finally { busy = false; } };
+    b.onclick = async () => { if (busy || q.length) return x.say("Wait until this one is finished"); busy = true; try { const l = past.get(h.itemId) ?? [h]; await focus({ itemId: h.itemId, caseId: l.at(-1).caseId }, false); x.say(l.at(-1).says); const who = byCode(l.at(-1).caseId)?.n; if (who) x.beacon([who, $("lvl").hidden ? "" : $("lvl").textContent].filter(Boolean).join(". ")); faces(); } finally { busy = false; } };
   }
   const level = (l, hit) => { $("lvl").hidden = false; $("lvl").textContent = l; $("lvl").className = hit ? "hit" : ""; };
 
   // ---- One message ----
   async function show(h) {
     const fresh = h.kind === "arrive"; if (fresh) heading(h, h.at); if (cur?.itemId !== h.itemId) await focus(h, fresh); keep(h); count(h);
-    if (h.caseId && h.caseId !== cur.caseId) { cur.caseId = h.caseId; name(h.itemId, h.caseId); x.stage(byCode(h.caseId)); person(); await x.tick(1500); }
+    if (h.caseId && h.caseId !== cur.caseId) { cur.caseId = h.caseId; name(h.itemId, h.caseId); person(); if (item && claim(item)) shownAt = ""; else x.stage(byCode(h.caseId)); await whereabouts(false); await x.tick(1500); }
     const bad = h.kind === "alert"; x.say(h.says); if (!fresh) x.log(h.says, bad ? "bad" : "", h.at); x.tone(bad ? 660 : h.kind === "deny" ? 110 : 320, .16, .1);
     if (h.kind === "mark") { const l = levelOf(h); if (l) { const same = $("lvl").textContent === l && !$("lvl").hidden; level(l, true); if (!same) { x.tone(150, .3, .3, "square"); x.voice(l); } } }
     if (bad) { x.voice(h.from === "sentinel" ? "Sentinel has stopped a message" : "Wake the duty officer"); if (h.from === "sentinel") x.sentinel(h.says); }
     if (h.kind === "tearline") $("item").classList.add("cut");
     if (x.known(h.from) && x.known(h.to)) await x.send(h); else await x.tick(400);
     shared(h); if (h.from === "exchange" && h.kind !== "deny") await refresh();   // also after one that went out at once: it needs a review
-    if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) answers(); } 
+    if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) { answers(); if (h.from === "transcriber" && item.text) await whereabouts(true); } } 
     x.total(); faces(); await x.tick(h.kind === "result" ? 1500 : 450);
   }
   (async () => { for (;;) { if (!q.length) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!q.length && await read()) { answers(); faces(); } } await sleep(120); continue; } busy = true; let i = cur ? q.findIndex((h) => h.itemId === cur.itemId) : -1; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
   /** Empties the room, after a reset. The database keeps what was here */
-  function clear() { stopTape(); cur = item = shown = null; busy = false; q.length = 0; waiting = []; past.clear(); heads.clear(); later.clear(); custody.clear(); $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("ask").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.say("The room is listening"); }
+  function clear() { stopTape(); cur = item = shown = null; busy = false; q.length = 0; waiting = []; past.clear(); heads.clear(); said.clear(); shownAt = ""; later.clear(); custody.clear(); $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("ask").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.say("The room is listening"); }
   /** Puts back what happened before this page was opened */
   async function restore() {
-    let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.say("The room is listening"); return h.last; }
+    let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.say("The room is listening"); x.voice("The room is listening"); return h.last; }
     const cut = h.hops.findIndex((m) => m.kind === "arrive"); for (const m of cut > 0 ? h.hops.slice(cut) : h.hops) { keep(m); count(m); if (m.caseId) name(m.itemId, m.caseId); if (m.kind === "arrive") heading(m, m.at); else x.log(m.says, m.kind === "alert" ? "bad" : "", m.at); }
-    x.total(); x.arcs([...past.values()].map((l) => byCode(l.at(-1).caseId)?.id).filter(Boolean)); const all = [...past.values()], l = all.findLast((v) => byCode(v.at(-1).caseId)) ?? all.at(-1), n = past.size;   // the latest that is about someone we know
-     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (!q.length) x.say(`${n} ${n === 1 ? "signal" : "signals"} so far. The room is listening`); faces(); return h.last;
+    x.total(); const all = [...past.values()], l = all.findLast((v) => byCode(v.at(-1).caseId)) ?? all.at(-1), n = past.size;   // the latest that is about someone we know
+     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (!q.length) { const all = `${n} ${n === 1 ? "signal" : "signals"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(`${all}. The room is listening`); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}The room is listening`); } faces(); return h.last;
   }
   let up = null; roster().catch(() => x.log("The case files can’t be read from the back end", "bad")).then(restore).then((from) => api.events((h) => { if (h?.kind === "reset") q.length = 0; if (h?.itemId && typeof h.says === "string") q.push(h); }, (ok) => { if (ok === up) return; if (!ok && up !== null) { x.log("The line to the network is down. Trying again", "bad"); x.say("The line is down"); } if (ok && up === false) x.log("The line is back. Nothing was missed", "new"); up = ok; $("net").textContent = ok ? "Live" : "No line"; $("net").className = ok ? "" : "bad"; }, from));
 
@@ -132,5 +150,6 @@ export function startLive(x) {
     try { await api.addRecording({ audio, draft: t.plain, caseHint: t.code, contact: t.contact }); return null; }
     catch (e) { if (![415, 429, 503].includes(e.status)) throw e; if (!t.plain) throw new api.ApiError(e.status, "The server can’t take the sound right now. Type what was said, and send that"); await api.addItem(item); return "The words were sent, but not the sound. The server can’t take recordings right now"; }
   }
-  return { custody, added, trailOf, arrest, agent, send };
+  const sightings = (p) => claims(p.code);
+  return { custody, added, trailOf, sightings, arrest, agent, send };
 }

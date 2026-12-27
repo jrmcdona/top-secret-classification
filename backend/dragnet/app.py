@@ -15,6 +15,7 @@ from starlette.datastructures import UploadFile
 from . import audio, people, store, tracing, worker
 from .auth import NAME, officer
 from .db import Unavailable
+from .logs import NoLogs
 from .models import Decision, NewArrest, NewItem, NewRecording, NewSubject, Wipe
 from .settings import Settings
 
@@ -67,8 +68,8 @@ class BodyLimit:
         return await self.app(scope, receive, send)
 
 
-def create_app(settings: Settings | None = None, db=None) -> FastAPI:
-    """db: one that is already open, to share it with the agents or a test."""
+def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
+    """db: one that is already open, to share it with the agents or a test. logs: where to read them, for a test."""
     s = settings or Settings.from_env()
     if not settings:  # started on its own, as in Azure
         tracing.start("api")
@@ -80,11 +81,16 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
         app.state.db = db or s.database()
         if not db:
             await app.state.db.open()
+        app.state.logs = logs or s.logs()
+        if app.state.logs:
+            await app.state.logs.open()
         jobs = [asyncio.create_task(worker.run(app.state.db, n, step)) for n, step in (("mark", worker.mark), ("hear", worker.hear))] if s.run_worker else []
         yield
         for job in jobs:
             job.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)
+        if app.state.logs:
+            await app.state.logs.close()
         if not db:
             await app.state.db.close()
 
@@ -202,6 +208,17 @@ def create_app(settings: Settings | None = None, db=None) -> FastAPI:
     @app.get("/api/hops")
     async def hops(request: Request):
         return await store.history(request.app.state.db)
+
+    @app.get("/api/logs")
+    async def system_logs(request: Request, response: Response):
+        if not request.app.state.logs:
+            raise HTTPException(503, "The logs are switched off here")
+        try:
+            lines = await request.app.state.logs.latest()
+        except NoLogs as e:
+            raise HTTPException(503, str(e), headers={"Retry-After": "10"})
+        response.headers["Cache-Control"] = "no-store"
+        return {"asOf": store.now_iso(), "logs": lines}
 
     # No agent may call these either.
     @app.post("/api/reset", status_code=204)
