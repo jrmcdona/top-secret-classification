@@ -41,7 +41,7 @@ export function startLive(x) {
   function answers() {
     if (!item) return; const s = item.steps ?? {}, yes = (v) => v ? "Yes" : "No", pc = (n) => `${Math.round(n * 100)}% sure`, off = (r) => r.error ? "No answer. A person decides" : null, rows = [["Rules", item.held ? `Held as Secret until it is words.${item.route?.alert ? " Danger now" : ""}` : item.mark ? `${s.classify?.ruled ?? item.mark.level}. ${item.route?.alert ? "Danger now" : "No danger found"}` : "Not marked yet"]];
     if (item.seconds != null) rows.push(["Transcriber", item.status === "needs_listener" ? "It couldn’t make out the words. A person has to listen" : item.transcript ? `Done. ${item.transcript.segments?.length ?? 0} lines` : "Working on it, or switched off while nobody uses the agents"]);
-    if (s.classify) { x.judge(); rows.push(["Classification", s.classify.error ? "No answer. The mark from the rules stands" : s.classify.raised ? `Raised it from ${s.classify.ruled} to ${s.classify.level}` : s.classify.level === s.classify.ruled ? `Agrees: ${s.classify.level}` : `Suggested ${s.classify.level}. The mark from the rules stands`]); }
+    if (s.classify) { rows.push(["Classification", s.classify.error ? "No answer. The mark from the rules stands" : s.classify.raised ? `Raised it from ${s.classify.ruled} to ${s.classify.level}` : s.classify.level === s.classify.ruled ? `Agrees: ${s.classify.level}` : `Suggested ${s.classify.level}. The mark from the rules stands`]); }
     if (s.intake) rows.push(["Intake", off(s.intake) ?? `Danger: ${yes(s.intake.danger)}. ${s.intake.facts.length} ${s.intake.facts.length === 1 ? "fact" : "facts"} with a quote${s.intake.dropped ? `, ${s.intake.dropped} thrown out` : ""}`]);
     if (s.case) rows.push(["Case agent", off(s.case) ?? `${{ act: "Act", watch: "Watch", discard: "Discard" }[s.case.recommendation]}, ${pc(s.case.confidence)}. ${s.case.action}`]);
     if (s.skeptic) rows.push(["Skeptic", off(s.skeptic) ?? `${s.skeptic.agrees ? "No strong objection" : "Disagrees"}${s.skeptic.objections[0] ? `. ${s.skeptic.objections[0]}` : ""}`]);
@@ -63,7 +63,7 @@ export function startLive(x) {
   /** Adds one line to the list of who was told. Nothing for any other message */
   function shared(h) { if (h.kind === "approve") x.verdict(h.says.replace(/^Release to (.*?)\?.*$/, "$1"), "wait", "The officer decides"); else if (x.WORD[h.kind] && h.from === "exchange" && h.says.includes(": ")) x.verdict(...((a) => [a[0], h.kind, a[1]])(nameIn(h))); }
   function count(h) { if (h.kind === "arrive") x.sum.cases++; if (h.kind === "alert") x.sum[h.from === "sentinel" ? "stopped" : "alerts"]++; if (h.from === "exchange" && x.WORD[h.kind] && h.says.includes(": ")) x.sum[{ full: "full", tearline: "tear", deny: "refused", hold: "refused" }[h.kind]]++; }
-  const keep = (h) => { if (!past.has(h.itemId)) past.set(h.itemId, []); past.get(h.itemId).push(h); if (h.to === "classify" && h.from === "router") x.judge(); };
+  const keep = (h) => { if (!past.has(h.itemId)) past.set(h.itemId, []); past.get(h.itemId).push(h); };
   const name = (id, code) => { const c = byCode(code), [b, says] = heads.get(id) ?? []; if (b) b.textContent = c ? `${says}: ${c.n}` : says; };
   /** The line in the log that starts an item. Press it to look at that item again */
   function heading(h, at) {

@@ -1,20 +1,14 @@
 // The AI agents: where they stand on the wall, and what each one answered, in full.
 // What a model wrote is shown here only, as text, and only to a signed-in person in live mode.
-export const AGENTS = { classify: ["Classification", 65, 15], intake: ["Intake", 66, 28.5], case: ["Case agent", 75.5, 28.5], skeptic: ["Skeptic", 85, 28.5], liaison: ["Liaison", 94, 28.5] };
-export const AGENT_LINKS = [["router", "intake"], ["intake", "case"], ["case", "skeptic"], ["skeptic", "liaison"], ["liaison", "exchange"]];
+export const AGENTS = { classify: ["Classification", 76, 23], intake: ["Intake", 76, 34.5], case: ["Case agent", 76, 46], skeptic: ["Skeptic", 76, 57.5], liaison: ["Liaison", 76, 69] };
+export const AGENT_LINKS = [["classify", "intake"], ["intake", "case"], ["case", "skeptic"], ["skeptic", "liaison"]];
 /** What each stop is, for its tooltip. Only AGENTS are AI */
-const CODE = "Rules in code", AGENCY = "Agency";
+const AGENCY = "Agency";
 export const ABOUT = {
-  router: [CODE, "Sends each signal to whoever should get it next. If someone is in danger, it wakes the duty officer at once."],
-  vault: ["Storage", "Keeps a sealed copy of everything that arrives."],
-  exchange: [CODE, "Decides who may see what: the full report, a safe short version, or nothing."],
-  sentinel: [CODE, "Watches every message for forgeries, copies, leaks and hidden orders. It never sees the case files."],
   cia: [AGENCY, "Gets foreign matters only."], fbi: [AGENCY, "Runs the manhunt."],
   officer: ["A person", "Decides what the machines may not: alerts, doubts and releases."],
 };
-/** Classification before its agent exists, or while it isn't in use */
-const RULED = [CODE, "Marks how secret each signal is."];
-export const about = (k, ai) => ai && AGENTS[k] ? ["AI agent", JOB[k]] : k === "classify" ? RULED : ABOUT[k] ?? [AGENCY, "Is told only what the rules allow."];
+export const about = (k) => AGENTS[k] ? ["AI agent", JOB[k]] : ABOUT[k] ?? [AGENCY, "Is told only what the rules allow."];
 const JOB = {
   classify: "Judges how secret each signal is, and quotes the words that say so. It can raise the mark that the rules gave, and never lower it.",
   intake: "Takes out the facts, each with the exact words that say so, and says who it is about.",
