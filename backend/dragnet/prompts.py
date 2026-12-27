@@ -90,11 +90,9 @@ def _list(text: str) -> list[str]:
 
 
 def case_ok(a) -> str | None:
-    """What is wrong with the answer, for the model to mend. None: nothing."""
+    """What is wrong with the answer, for the model to mend. None: nothing. Being unsure is not wrong: agents.py takes that to a person."""
     if a.recommendation != "discard" and not a.reasons:
         return "You gave no reasons. Give at least one, from the evidence"
-    if a.recommendation == "act" and a.confidence < 0.3:
-        return "You recommend to act, and are hardly sure at all. Choose watch or discard, or say why you are surer"
     return None
 
 

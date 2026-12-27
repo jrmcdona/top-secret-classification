@@ -28,7 +28,7 @@ def test_someone_who_shares_a_name_with_the_fugitive():
 
 
 @pytest.mark.parametrize("a, fine", [(A(recommendation="act", confidence=.8, reasons=["x"]), True), (A(recommendation="act", confidence=.8, reasons=[]), False),
-                                     (A(recommendation="act", confidence=.1, reasons=["x"]), False), (A(recommendation="discard", confidence=.1, reasons=[]), True)])
+                                     (A(recommendation="act", confidence=.1, reasons=["x"]), True), (A(recommendation="discard", confidence=.1, reasons=[]), True)])
 def test_a_recommendation_needs_a_reason(a, fine):
     assert (prompts.case_ok(a) is None) == fine
 
