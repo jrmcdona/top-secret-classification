@@ -5,7 +5,7 @@ const HERE = ["local", "host"];
 /** told: the ids of who was sent something.   waits: a person has to decide first.   copy: the same tip was here before
  *  Returns { kind, title, stamp, to }.   to: the place on the wall that the folder goes to */
 export function outcome({ told, waits, copy }, nameOf) {
-  if (waits) return { kind: "desk", title: "With the duty officer", stamp: "Waiting", to: "officer" };
+  if (waits) return { kind: "desk", title: "Waiting for Local Authorities", stamp: "Waiting", to: "officer" };
   if (!told.length) return { kind: "kept", title: copy ? "Kept on file. It came in before" : "Kept on file", stamp: "On file", to: null };
   const near = told.find((k) => HERE.includes(k));
   return { kind: "filed", title: near ? "Filed with local authorities" : `Filed with ${told.map(nameOf).join(" and ").replace(/ and (?=.* and )/g, ", ")}`, stamp: "Filed", to: near ?? told[0] };

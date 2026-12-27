@@ -19,7 +19,7 @@ export function startLive(x) {
   const fail = (e) => { x.say(e.message); x.log(e.message, "bad"); };
 
   const due = () => stuck.length + waiting.length;
-  function faces() { const n = due(), o = $("n-officer"); $("revs").hidden = false; $("revs").className = n ? "due" : ""; $("revs").innerHTML = `Duty officer${n ? `<b>${n}</b>` : ""}`; o.classList.toggle("due", n > 0); o.firstChild.textContent = n || ""; $("newp").hidden = !(cur && item && !item.caseId && ["done", "failed", "waiting"].includes(item.status)); }
+  function faces() { const n = due(), o = $("n-officer"); $("revs").hidden = false; $("revs").className = n ? "due" : ""; $("revs").innerHTML = `Local Authorities${n ? `<b>${n}</b>` : ""}`; o.classList.toggle("due", n > 0); o.firstChild.textContent = n || ""; $("newp").hidden = !(cur && item && !item.caseId && ["done", "failed", "waiting"].includes(item.status)); }
 
   // ---- The item on the left ----
   const unread = () => { $("item").className = ""; $("item").innerHTML = `<div class="lead"><p>${esc(cur.itemId)}</p><p class="type">This tip can’t be read right now.</p></div>`; };
@@ -62,7 +62,7 @@ export function startLive(x) {
   const letter = ([id, rs]) => `<li data-rel="${esc(id)}"><h4>${who(rs[0].caseId)}</h4>${Object.values(Object.groupBy(rs, (r) => r.text)).map((g) => `<section><blockquote>${esc(g[0].text)}</blockquote><div class="to">${g.map((r) => `<label title="${esc(r.rule)}"><input type="checkbox" value="${esc(r.id)}" checked>${esc(x.nameOf(r.to))}</label>`).join("")}</div><div class="row"><button type="button" class="go" data-ok="1">${g[0].human === "after" ? "I agree" : "Send it"}</button><button type="button" data-ok="">${g[0].human === "after" ? "I don’t agree" : "Don’t send"}</button></div></section>`).join("")}<p class="err" role="alert"></p></li>`;
   function queue() {
     const n = due(), danger = stuck.filter((q) => q.danger), rest = stuck.filter((q) => !q.danger), mail = (after) => Object.entries(Object.groupBy(waiting.filter((r) => (r.human === "after") === after), (r) => r.itemId)).map(letter), part = (t, l) => l.length ? `<li class="part"><h3>${t}</h3></li>${l.join("")}` : "";
-    $("quh").textContent = n ? `Duty officer: ${n} waiting` : "Duty officer: nothing is waiting"; $("qup").hidden = !n; const top = $("queue").scrollTop;
+    $("quh").textContent = n ? `Local Authorities: ${n} waiting` : "Local Authorities: nothing is waiting"; $("qup").hidden = !n; const top = $("queue").scrollTop;
     $("qul").innerHTML = part("You said go ahead", [...went].map(news)) + part("Danger", danger.map(tip)) + part("The agents are stuck", rest.map(tip)) + part("Ready to send", mail(false)) + part("Already sent, because a life was at risk. Was that right?", mail(true)); $("queue").scrollTop = top;
   }
   const typing = () => ($("qul").contains(document.activeElement) && document.activeElement.matches("input")) || !!$("qul").querySelector("input[type=checkbox]:not(:checked)");
@@ -71,7 +71,7 @@ export function startLive(x) {
     const [a, b] = await Promise.allSettled([api.reviews(), api.releases()]), had = new Set([...stuck.map((q) => q.itemId), ...waiting.map((r) => r.id)]), was = had.size;
     if (a.status === "fulfilled") stuck = a.value; if (b.status === "fulfilled") waiting = b.value; faces();
     const more = [...stuck.map((q) => q.itemId), ...waiting.map((r) => r.id)].some((k) => !had.has(k)); if (!$("queue").hidden && !typing()) queue();
-    if (loud && more && $("queue").hidden) { x.tone(520, .5, .2, "square"); if (!was) x.voice("Duty officer, you are needed"); }
+    if (loud && more && $("queue").hidden) { x.tone(520, .5, .2, "square"); if (!was) x.voice("Local Authorities, you are needed"); }
   }
   const openQueue = async () => { queue(); $("queue").hidden = false; $("qux").focus({ preventScroll: true }); await review(); }, shutQueue = () => { $("queue").hidden = true; went.clear(); $("revs").focus({ preventScroll: true }); };
   $("revs").onclick = openQueue; $("qux").onclick = shutQueue; addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("queue").hidden) { e.preventDefault(); shutQueue(); } });
@@ -98,7 +98,7 @@ export function startLive(x) {
   // ---- Waiting. It has to be plain that nothing is wrong, and that the room is ready ----
   const WORKING = ["received", "routed", "read", "transcribing"];
   function rest() {
-    const on = holding(); x.radar(!on && !busy && !q.length); if (busy || !$("filed").hidden || (q.length && !on) || x.quiet() < 3500) return;
+    const on = holding(); if (!on || (item?.id === run?.id && item.texting === "asked")) x.work(null); x.radar(!on && !busy && !q.length); if (busy || !$("filed").hidden || (q.length && !on) || x.quiet() < 3500) return;
     if (on) { const k = others(), asked = item?.id === run.id && item.texting === "asked"; return x.idle("Tip in progress", `${asked ? "Waiting for the tipper to answer on the phone" : BUSY[past.get(run.id)?.at(-1)?.to] ?? "The agents are working on it"}${k ? `. ${k} more ${k === 1 ? "tip waits" : "tips wait"}` : ""}`); }
     const n = past.size, l = [...past.values()].at(-1)?.[0], at = l && new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (item && WORKING.includes(item.status) && !["rules", "quarantine"].includes(item.route?.endpoint) && Date.now() - new Date(item.receivedAt) < 180000) return x.idle("The agents are working on it", "The next answer shows here by itself");
@@ -109,7 +109,7 @@ export function startLive(x) {
     if (!item) return; const s = item.steps ?? {}, yes = (v) => v ? "Yes" : "No", pc = (n) => `${Math.round(n * 100)}% sure`, off = (r) => r.error ? "No answer. A person decides" : null, rows = [["Rules", item.held ? `Held as Secret until it is words.${item.route?.alert ? " Danger now" : ""}` : item.mark ? `${s.classify?.ruled ?? item.mark.level}. ${item.route?.alert ? "Danger now" : "No danger found"}` : "Not marked yet"]];
     if (item.seconds != null) rows.push(["Transcriber", item.status === "needs_listener" ? "It couldn’t make out the words. A person has to listen" : item.transcript ? `Done. ${item.transcript.segments?.length ?? 0} lines` : "Working on it, or switched off while nobody uses the agents"]);
     if (s.classify) { rows.push(["Classification", s.classify.error ? "No answer. The mark from the rules stands" : s.classify.raised ? `Raised it from ${s.classify.ruled} to ${s.classify.level}` : s.classify.level === s.classify.ruled ? `Agrees: ${s.classify.level}` : `Suggested ${s.classify.level}. The mark from the rules stands`]); }
-    if (item.review && item.review.state !== "closed") rows.unshift(["Duty officer", `${item.review.why}. ${item.review.state === "trying" ? "It is trying again by itself" : "Waiting for you"}`]); else if (item.review) rows.push(["A person", item.review.by === "agent" ? "Not needed. It was solved on another try" : item.review.by === "tipper" ? "Not needed. The tipper answered" : { go_on: "Said go ahead", file: "Filed it" }[item.review.decision] ?? "Asked for another try"]);
+    if (item.review && item.review.state !== "closed") rows.unshift(["Local Authorities", `${item.review.why}. ${item.review.state === "trying" ? "It is trying again by itself" : "Waiting for you"}`]); else if (item.review) rows.push(["A person", item.review.by === "agent" ? "Not needed. It was solved on another try" : item.review.by === "tipper" ? "Not needed. The tipper answered" : { go_on: "Said go ahead", file: "Filed it" }[item.review.decision] ?? "Asked for another try"]);
     if (s.intake) rows.push(["Fact Finder", off(s.intake) ?? `Danger: ${yes(s.intake.danger)}. ${s.intake.facts.length} ${s.intake.facts.length === 1 ? "fact" : "facts"} with a quote${s.intake.dropped ? `, ${s.intake.dropped} thrown out` : ""}`]);
     if (item.cameras) rows.push(["Cameras", item.cameras.score === null ? `No match on ${item.cameras.count}` : `${item.cameras.score}% match on camera ${item.cameras.camera}${item.cameras.score < 80 ? ". Too weak to count" : ""}`]);
     if (s.case) rows.push(["Case agent", off(s.case) ?? `${{ act: "Act", watch: "Watch", discard: "Discard" }[s.case.recommendation]}, ${pc(s.case.confidence)}. ${s.case.action}`]);
@@ -135,7 +135,7 @@ export function startLive(x) {
   function texts(it) {
     const ask = it.texting === "asked"; phone.id = it.id; phone.open = ask; $("phone").hidden = false; $("phone").className = ask ? "ask" : ""; $("phn").textContent = it.contact ?? "The tipper";
     $("phl").innerHTML = it.thread.map((m) => `<li class="${m.from === "contact" ? "contact" : "tipper"}">${esc(m.text)}</li>`).join(""); $("phl").scrollTop = 1e6;
-    $("phs").textContent = ask ? "Text STOP to end it" : { stopped: "No more texts", closed: "Closed. The duty officer has decided" }[it.texting] ?? (["done", "waiting", "failed"].includes(it.status) ? "Thanks. Nothing else to ask for now" : "The agents are reading the answer");
+    $("phs").textContent = ask ? "Text STOP to end it" : { stopped: "No more texts", closed: "Closed. Local Authorities have decided" }[it.texting] ?? (["done", "waiting", "failed"].includes(it.status) ? "Thanks. Nothing else to ask for now" : "The agents are reading the answer");
   }
   /** The message about a question can be faster than the question itself */
   async function ring(id) { for (let i = 0; i < 8; i++) { const it = await api.getItem(id).catch(() => null); if (it?.texting === "asked") { $("pht").value = ""; texts(it); if (cur?.itemId === id) { item = it; answers(); } x.tone(880, .12, .2); setTimeout(() => x.tone(1175, .2, .2), 160); x.voice("Contact has a question for the tipper"); return; } await sleep(400); } }
@@ -199,9 +199,10 @@ export function startLive(x) {
     if (h.from === "cameras") { const it = await api.getItem(h.itemId).catch(() => null), p = byCode(it?.caseId); for (let i = 0; it && !it.cameras && i < 6; i++) { await sleep(400); it.cameras = (await api.getItem(h.itemId).catch(() => null))?.cameras; } if (it?.cameras && p) await cctv(it.cameras, p, { ...x, ids: PEOPLE.map((q) => q.id).filter((i) => i <= 20) }).catch(console.error); }
     const bad = h.kind === "alert"; x.say(h.says); if (!fresh) x.log(h.says, bad ? "bad" : "", h.at); x.tone(bad ? 660 : h.kind === "deny" ? 110 : 320, .16, .1);
     if (h.kind === "mark") { const l = levelOf(h); if (l) { const same = $("lvl").textContent === l && !$("lvl").hidden; level(l, true); if (!same) { x.tone(150, .3, .3, "square"); x.voice(l); } } }
-    if (bad) { x.voice(h.from === "sentinel" ? "Sentinel has stopped a message" : "Wake the duty officer"); if (h.from === "sentinel") x.sentinel(h.says); }
+    if (bad) { x.voice(h.from === "sentinel" ? "Sentinel has stopped a message" : "Local Authorities are alerted"); if (h.from === "sentinel") x.sentinel(h.says); }
     if (h.kind === "tearline") $("item").classList.add("cut");
     if (x.known(h.from) && x.known(h.to)) await x.send(h.from === "exchange" && sentBy.delete(`${h.itemId}|${h.to}`) ? { ...h, from: "officer" } : h); else await x.tick(400);
+    x.work(h.to);
     shared(h); if (BUSY[h.to]) { x.say(BUSY[h.to]); await x.tick(1600); }
     if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) { answers(); if ((h.from === "transcriber" || h.to === "contact") && item.text) await whereabouts(true); } } 
     if (h.from === "officer" || h.to === "officer" || h.from === "exchange") await review(true);
@@ -218,7 +219,7 @@ export function startLive(x) {
     let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.idle("Waiting for a new tip", "Press New tip to send one"); x.voice("Waiting for a new tip"); return h.last; }
     const cut = h.hops.findIndex((m) => m.kind === "arrive"); for (const m of cut > 0 ? h.hops.slice(cut) : h.hops) { keep(m); count(m); if (m.caseId) name(m.itemId, m.caseId); if (m.kind === "arrive") heading(m, m.at); else x.log(m.says, m.kind === "alert" ? "bad" : "", m.at); }
     x.total(); const all = [...past.values()], l = all.findLast((v) => byCode(v.at(-1).caseId)) ?? all.at(-1), n = past.size;   // the latest that is about someone we know
-     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (item && (item.texting === "asked" || (WORKING.includes(item.status) && item.route?.endpoint !== "rules" && Date.now() - new Date(l.at(-1).at) < 180000))) { run = { id: item.id, at: Date.now() }; moved.add(item.id); } if (!q.length) { const all = `${n} ${n === 1 ? "tip" : "tips"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(all); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}Waiting for a new tip`); } faces(); return h.last;
+     busy = true; await focus({ itemId: l[0].itemId, caseId: l.at(-1).caseId }, false); busy = false; if (item && (item.texting === "asked" || (WORKING.includes(item.status) && item.route?.endpoint !== "rules" && Date.now() - new Date(l.at(-1).at) < 180000))) { run = { id: item.id, at: Date.now() }; moved.add(item.id); x.work(l.at(-1).to); } if (!q.length) { const all = `${n} ${n === 1 ? "tip" : "tips"} so far`, who = byCode(l.at(-1).caseId)?.n; x.say(all); (who ? x.beacon : x.voice)(`${all}. ${who ? `The latest is about ${who}. ` : ""}Waiting for a new tip`); } faces(); return h.last;
   }
   roster().catch(() => x.log("The case files can’t be read from the back end", "bad")).then(restore).then((from) => api.events((h) => { if (h?.kind === "reset") q.length = 0; if (h?.itemId && typeof h.says === "string") { q.push(h); follow(h); if (h.to === "officer" && h.itemId !== run?.id) review(true); } }, (ok) => { if (ok === up) return; if (!ok && up !== null) { x.log("The line to the network is down. Trying again", "bad"); x.say("The line is down"); } if (ok && up === false) x.log("The line is back. Nothing was missed", "new"); up = ok; $("net").textContent = ok ? "Live" : "No line"; $("net").className = ok ? "" : "bad"; }, from));
 
