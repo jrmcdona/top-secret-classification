@@ -160,6 +160,16 @@ One partition, so that a number is never given twice and nobody is arrested twic
 
 With `"human": "before"`, nothing is sent until someone approves. With `"after"`, a life was at risk, so it has already been sent and the answer is a review.
 
+**An agency isn't told twice about one tip.** After a tipper's answer the agents go through the tip again, and may pick an agency that was picked before. Then nothing is sent, and one message for that round says why. The words are fixed, and start with the agency's name:
+
+| Earlier | `says` | `before` in `steps.liaison.decided` |
+|---|---|---|
+| It was sent, or a person approved it | `Local police: already told. Nothing new was sent` | `told` |
+| It still waits for the duty officer | `Local police: still waiting for the duty officer. Nothing new was sent` | `waiting` |
+| The duty officer said no | `Local police: the duty officer said no earlier. Nothing new was sent` | `refused` |
+
+The hop is `exchange` → `vault`, `result`. It is not a new share: don't count it, and don't add it to the list of who was told. `before` is only there in these three cases. A refusal by the rules is said again in each round, because the rules looked again.
+
 ## A hop
 
 One message crossing the network. The operations room already plays these, from `frontend/rules/engine.js`.
@@ -254,6 +264,11 @@ A tip with `followUp` may be answered with a question. The **Contact** agent (`c
 
 **What it knows:** only what the tipper wrote. It never sees the case file. Code refuses a question that asks for anything to be done, names something the tipper never wrote, says what we know, asks who they are, or was asked before.
 
+**Nobody opens a link.** Code finds them. The original stays in `text` and `thread`, and every agent gets `[link removed]` instead.
+- An answer that is only a link tells us nothing, so the agents don't look at the tip again, and a place still counts as missing. If questions are left, Contact asks for the street address or a landmark nearby, in words. Code writes that question, not a model: `steps.contact.model` is `null`, without an `error`. It counts toward the three.
+- On the third question there is nothing left to ask. What the agents and the duty officer had before still stands.
+- A link with other words is an answer. The words are used, and the link isn't.
+
 **An answer becomes part of the tip**, and the tip goes through every step again, from the rules on. The mark can go up, and never down. `steps` holds the latest answers. An agency that was told already isn't told twice.
 
 An item that may be texted has three more fields:
@@ -273,7 +288,8 @@ An item that may be texted has three more fields:
 | `case`, `skeptic` or `liaison` → `contact` | `ask` | `The tipper may know more` |
 | `contact` → where the item came from | `ask` | `Question 1 of 3, by text` |
 | `contact` → `vault` | `result` | `No question was sent` |
-| where it came from → `contact` | `result` | `The tipper answered`, or `The tipper wants no more texts` |
+| where it came from → `contact` | `result` | `The tipper answered`, `The tipper wants no more texts`, or `The tipper sent only a link. Nobody opens it` |
+| `contact` → `vault` | `result` | `A link can't be used, and no questions are left`, after a link on the third question |
 
 ## Cases abroad
 
@@ -281,6 +297,36 @@ Only the browser's story mode uses these today. The back end doesn't know them y
 
 - New recipients: `host`, `interpol`, `ally`. New fields on a lead: `abroad`, `releasable`.
 - Golden answers: `golden/sharing-world.jsonl`. The older files are unchanged, so the Python rules still match them.
+
+### Proposal: cases abroad in Live. Not built, and not decided
+
+**The problem.** A tip placed Maren Ostlund in Amsterdam, and `local`, a US police force, got the full report. Live has nobody else to tell.
+
+**What to do.** Use the rules that the browser's story mode has already. `frontend/rules/policy.js` stays as it is, and `backend/dragnet/rules/policy.py` catches up with it. So the two become more alike, and no new rule is invented.
+
+| Agency | What it may read | When a person approves |
+|---|---|---|
+| `host`, the police of that country | Up to Sensitive in full. Above that a tear line | Before anything is sent. Only when a life is at risk does a tear line go at once, with a review after |
+| `interpol` | The same. It passes word on, and arrests no one | Before anything is sent, always |
+| `ally`, an allied service | Up to Secret, but Secret in full only when `releasable`. Otherwise a tear line | Before anything is sent, always |
+
+- A US person's name is hidden from all three, unless they are in `needsName`. Today the liaison puts everyone that it asks for in there. For these three that should be a decision of code: `host` and `interpol` get the name of a fugitive with an open case, and `ally` doesn't.
+- `releasable` is `false` in Live until a person can set it.
+
+**`local` when the place is abroad: refused**, with the rule `Beyond its reach`. The same for `state` and `fusion`. Marshals, Border, and the CIA stay possible. Code puts `host` on the list instead of `local` when the case agent says `act`.
+
+**Who decides that it is abroad.** Code, from the tipper's words. `backend/dragnet/abroad.py` does that for the CIA today. It knows countries and large cities, and it can miss one. A tip that names a place abroad and one at home, such as a flight from Seattle to Amsterdam, needs a rule too. Suggested: when both are named, a person picks.
+
+**What changes with it**
+1. **The automatic arrest.** It needs `local` to have been told. Abroad it would need `host`, and `host` always waits for a person. So abroad, an arrest would follow the duty officer's approval, and no longer come by itself.
+2. The liaison's prompt and its list of agencies. Its evals have to be run again.
+3. `from` and `to` of a hop get the three names in Live as well. The page knows them from the story mode.
+
+**Golden answers.** `golden/sharing-world.jsonl` has 300 already, made by the JavaScript. The Python rules would have to match all of them, and still match the 400 in `golden/sharing.jsonl`. To add, by hand: `local`, `state`, and `fusion` abroad; `host` for each of the four levels, with and without a tear line, with and without danger; `interpol` in danger, which still waits; `ally` with and without `releasable`; and a name hidden and shown for each of the three.
+
+**To decide**
+- Should an arrest abroad wait for the duty officer's approval, or should the demo keep making it by itself?
+- Should `interpol` be told each time `host` is, or only when the liaison asks for it?
 
 ## Voice
 

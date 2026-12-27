@@ -135,4 +135,4 @@ async def decide(db, item_id: str, decision: str, why: str | None, by: str, limi
 
 async def lessons(db) -> list[dict]:
     """What people decided lately, for the agents to learn from. A reset keeps them. A wipe doesn't."""
-    return [{k: r[k] for k in ("facts", "recommended", "doubts", "decided", "why")} for r in await db.find("lessons", LESSONS)]
+    return [{**{k: r[k] for k in ("facts", "recommended", "doubts", "decided")}, "why": texting.without_links(r["why"])} for r in await db.find("lessons", LESSONS)]

@@ -115,6 +115,7 @@ MEANS = {
 
 async def classify(db, item: dict, llm) -> Result:
     """Judges how secret the item is. Code decides: the mark can go up because of real words in the item, and never down."""
+    item = texting.for_agents(item)
     ruled, text = item["mark"]["level"], texting.words(item)  # of a recording, the transcript. Never the draft
     record = item["steps"].get("classify")
     if not record:
@@ -150,6 +151,7 @@ async def classify(db, item: dict, llm) -> Result:
 
 
 async def intake(db, item: dict, llm) -> Result:
+    item = texting.for_agents(item)
     text = texting.words(item)
     try:
         if len(text) > MAX_TEXT:
@@ -243,13 +245,13 @@ async def liaison(db, item: dict, llm) -> Result:
               "foreign": item["from"] == "stations" or abroad(texting.words(item)), "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
               "originatorControl": False, "consent": False, "sourced": bool(facts), "needs": needs, "needsName": needs}
     await add_hops(db, item["id"], item["caseId"], "liaison:ask" + review.turn(item), [("liaison", "exchange", "ask", f"Agencies that may need this: {len(needs)}")])
-    decided = [await exchange.share(db, item["id"], item["caseId"], packet, to) for to in needs]
+    decided = [await exchange.share(db, item["id"], item["caseId"], packet, to, review.turn(item)) for to in needs]
     await people.close_in(db, item["id"])
-    record = {"model": model, **a.model_dump(), "decided": [{k: d[k] for k in ("to", "verdict", "rule", "human")} for d in decided]}
+    record = {"model": model, **a.model_dump(), "decided": [{k: d[k] for k in ("to", "verdict", "rule", "human", "before") if k in d} for d in decided]}
     # A release that waits has set the status already, and the officer may even have answered.
     held, asked = any(d["verdict"] == "hold" for d in decided), any(d["human"] != "none" for d in decided)
     status = "waiting" if held else None if asked else "done"
-    if item.get("replies") and status is None:  # an earlier round may have left some of them waiting, or all of them decided
+    if status is None and (item.get("replies") or any("before" in d for d in decided)):  # an earlier round may have left some of them waiting, or all of them decided
         status = "waiting" if await db.find("waiting", 1, partition=item["id"]) else "done"
     hop, following = _or_ask(item, "liaison") if found["recommendation"] == "watch" else ([], None)
     return Result(hop, following, status, record)
@@ -264,15 +266,21 @@ async def contact(db, item: dict, llm) -> Result:
     """Asks the tipper one thing. It sees only what the tipper said, and never the case file. Code checks the question before it goes out."""
     if not texting.may_ask(item) or not await active(db, item["id"]):
         return Result()
-    said, thread = texting.words(item), item["thread"]
+    n = 1 + sum(m["from"] == "contact" for m in item["thread"])
+
+    def send(question: str, record: dict) -> Result:
+        return Result([("contact", item["from"], "ask", f"Question {n} of {texting.QUESTIONS}, by text")], record=record,
+                      changes={"thread": [*item["thread"], {"from": "contact", "text": question, "at": now_iso()}], "texting": "asked"})
+    if place := texting.place_question(item):
+        return send(place, {"model": None, "question": place, "about": "where"})
+    seen = texting.for_agents(item)
+    said, thread = texting.words(seen), seen["thread"]
     try:
-        a, model = await llm.ask(FAST, prompts.CONTACT + prompts.HOUSE, {"tip": texting.words({**item, "thread": []})[:MAX_TEXT], "conversation": thread, "missing": texting.missing(item)}, Question,
+        a, model = await llm.ask(FAST, prompts.CONTACT + prompts.HOUSE, {"tip": texting.words({**seen, "thread": []})[:MAX_TEXT], "conversation": thread, "missing": texting.missing(item)}, Question,
                                  check=prompts.question_ok(said, [m["text"] for m in thread if m["from"] == "contact"]))
     except ModelFailed as e:  # nobody waits for this. What was stuck is with the duty officer already
         return Result([("contact", "vault", "result", "No question was sent")], record={"model": None, "error": str(e)})
-    n = 1 + sum(m["from"] == "contact" for m in thread)
-    return Result([("contact", item["from"], "ask", f"Question {n} of {texting.QUESTIONS}, by text")], record={"model": model, **a.model_dump()},
-                  changes={"thread": [*thread, {"from": "contact", "text": a.question, "at": now_iso()}], "texting": "asked"})
+    return send(a.question, {"model": model, **a.model_dump()})
 
 
 AGENTS: dict[str, Step] = {"transcriber": transcriber, "classify": classify, "intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison, "contact": contact}
