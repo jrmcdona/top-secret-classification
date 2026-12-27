@@ -150,6 +150,7 @@ class Fake:
         self.answers = {"Marking": {"level": "Sensitive", "reasons": []}, "Intake": {"danger": False, "caseCode": None, "facts": []}, "Finding": {"recommendation": "act", "action": "Send a car.", "confidence": 0.8, "reasons": ["The truck fits."]},
                         "Objections": {"agrees": True, "objections": []},
                         "Plan": {"needs": ["marshals"], "headline": "He may be at the motel.", "tearline": "He may be nearby."},
+                        "Question": {"question": "Which way did they go when they left?", "about": "direction"},
                         "Heard": {"text": "I saw Ray Colter at the truck stop. He is in a white pickup.", "segments": [
                             {"speaker": "A", "start": 0.4, "end": 2.2, "text": "I saw Ray Colter at the truck stop."}, {"speaker": "A", "start": 2.5, "end": 4.0, "text": "He is in a white pickup."}]},
                         **(answers or {})}

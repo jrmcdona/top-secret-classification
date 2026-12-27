@@ -22,7 +22,7 @@ ARRIVED = {"inbox": "New email", "docs": "New document", "calls": "New recording
 FIRST = 10**16  # taken from the rank of anything urgent, so that it sorts before the rest
 _SHOWN = ("id", "channel", "from", "office", "receivedAt", "mime", "subject", "text", "language", "form", "messages", "contentHash",
           "caseHint", "contact", "mark", "route", "caseId", "steps", "status")
-_VOICE = ("seconds", "held", "draft", "transcript", "review")  # only a recording has the first four, and only what needed a person the last
+_VOICE = ("seconds", "held", "draft", "transcript", "review", "followUp", "texting", "thread")  # only a recording has the first four, only what needed a person the fifth, and only a tip that may be texted the rest
 _RELEASE = ("id", "itemId", "caseId", "to", "verdict", "rule", "human", "level", "text", "masked", "createdAt")
 _last = 0
 
@@ -236,6 +236,7 @@ async def _arrive(db, item_id: str, item: dict, source: str, urgent: bool, **mor
     await db.write("items", item_id, create=[{
         **{k: item.get(k) for k in ("office", "language", "form", "messages", "caseHint", "contact")},
         "id": item_id, "channel": item["channel"], "from": source, "receivedAt": now_iso(), "subject": item.get("subject"), "text": item.get("text"), "mark": None, "route": None, "caseId": case_id, "steps": {},
+        **({"followUp": True, "texting": "idle", "thread": []} if item.get("followUp") else {}),
         **more, "claimedBy": None, "claimUntil": 0, "tries": 0, "arrival": arrival, "rank": arrival - (FIRST if urgent else 0)}])
     await add_hops(db, item_id, case_id, "arrive", [(source, "classify", "arrive", ARRIVED[source])])
     return item_id

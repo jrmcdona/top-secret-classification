@@ -14,10 +14,12 @@ const id = encodeURIComponent;
 export const awake = (ms = 30000) => call("/healthz", { ms }).then(() => true, () => false);   // it may be asleep, and take a while
 export const addItem = (item) => call("/api/items", { method: "POST", body: item, ms: 30000 }).then((r) => r.id);
 export const getItem = (i) => call(`/api/items/${id(i)}`);
+/** What the tipper texts back */
+export const reply = (i, text) => call(`/api/items/${id(i)}/replies`, { method: "POST", body: { text } });
 /** A voice: the sound itself, and the words the browser heard, if any. The server makes its own transcript */
-export function addRecording({ audio, draft, caseHint, contact }) {
+export function addRecording({ audio, draft, caseHint, contact, followUp }) {
   const form = new FormData(), type = audio.type || "audio/webm"; form.append("file", audio, `tip.${type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm"}`);
-  for (const [k, v] of Object.entries({ draft: draft?.slice(0, 600), caseHint, contact })) if (v) form.append(k, v); return call("/api/recordings", { method: "POST", form, ms: 60000 }).then((r) => r.id);
+  for (const [k, v] of Object.entries({ draft: draft?.slice(0, 600), caseHint, contact, followUp })) if (v) form.append(k, v); return call("/api/recordings", { method: "POST", form, ms: 60000 }).then((r) => r.id);
 }
 export const getAudio = (i) => call(`/api/items/${id(i)}/audio`, { blob: true, ms: 60000 });
 export const getCase = (code) => call(`/api/cases/${id(code)}`);

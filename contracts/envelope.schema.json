@@ -74,7 +74,7 @@
     "steps": {
       "type": "object",
       "description": "What each agent answered, by agent. Suggestions, never decisions.",
-      "propertyNames": { "enum": ["transcriber", "classify", "intake", "case", "skeptic", "liaison"] },
+      "propertyNames": { "enum": ["transcriber", "classify", "intake", "case", "skeptic", "liaison", "contact"] },
       "additionalProperties": {
         "type": "object",
         "required": ["at", "model"],
@@ -87,13 +87,25 @@
       "required": ["step", "why", "at", "state", "tries"],
       "additionalProperties": false,
       "properties": {
-        "step": { "enum": ["mark", "hear", "transcriber", "intake", "case", "skeptic", "liaison"] },
+        "step": { "enum": ["mark", "hear", "transcriber", "intake", "case", "skeptic", "liaison", "contact"] },
         "why": { "type": "string" },
         "at": { "type": "string", "format": "date-time" },
         "state": { "enum": ["trying", "open", "closed"] },
         "tries": { "type": "integer", "minimum": 0 },
         "by": { "type": "string" },
         "decision": { "enum": ["go_on", "file"] }
+      }
+    },
+    "followUp": { "type": "boolean", "description": "Only on an item whose sender may be texted. The next two come with it." },
+    "texting": { "enum": ["idle", "asked", "stopped", "closed"] },
+    "thread": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["from", "text", "at"],
+        "additionalProperties": false,
+        "properties": { "from": { "enum": ["contact", "tipper"] }, "text": { "type": "string" }, "at": { "type": "string", "format": "date-time" } }
       }
     },
     "status": { "enum": ["received", "marked", "routed", "read", "waiting", "done", "failed", "transcribing", "needs_listener"] }

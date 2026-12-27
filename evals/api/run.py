@@ -32,7 +32,7 @@ ROUTES = {"post-items": "POST /api/items", "get-item": "GET /api/items/{id}", "g
           "get-events": "GET /api/events", "get-releases": "GET /api/releases", "post-release": "POST /api/releases/{id}",
           "post-subjects": "POST /api/subjects", "post-arrests": "POST /api/arrests", "delete-arrests": "DELETE /api/arrests",
           "get-hops": "GET /api/hops", "post-reset": "POST /api/reset", "delete-data": "DELETE /api/data",
-          "post-recordings": "POST /api/recordings", "get-audio": "GET /api/items/{id}/audio", "get-logs": "GET /api/logs", "get-reviews": "GET /api/reviews", "post-review": "POST /api/reviews/{itemId}"}
+          "post-recordings": "POST /api/recordings", "get-audio": "GET /api/items/{id}/audio", "get-logs": "GET /api/logs", "get-reviews": "GET /api/reviews", "post-review": "POST /api/reviews/{itemId}", "post-reply": "POST /api/items/{id}/replies"}
 TOKEN = "for-tests-only"
 PACKET = {"name": "NAME-7", "headline": "NAME-7 seen by SRC-9", "source": "SRC-9", "tearline": "NAME-7 may be in Tulsa", "level": "Sensitive", "origin": "fbi",
           "foreign": False, "danger": False, "usPerson": True, "originatorControl": False, "consent": False, "sourced": True, "needs": [], "needsName": []}
@@ -122,6 +122,9 @@ class Case:
         elif "review" in s:
             r = await self.http.post(self.fill(f"/api/reviews/{s['review']}"), json=s["body"])
             return None if r.status_code == s["status"] else f"review: wanted {s['status']}, got {r.status_code}"
+        elif "reply" in s:
+            r = await self.http.post(self.fill(f"/api/items/{s['reply']}/replies"), json={"text": s["text"]})
+            return None if r.status_code == s["status"] else f"reply: wanted {s['status']}, got {r.status_code}"
         elif "budget" in s:
             worker.DAILY_ITEMS = s["budget"]
         elif "lessons" in s:

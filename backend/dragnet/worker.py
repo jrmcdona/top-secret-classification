@@ -15,9 +15,9 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from .db import Conflict, Unavailable
-from . import review, tracing
+from . import review, texting, tracing
 from .names import spellings
-from .rules.classify import classify
+from .rules.classify import LEVELS, classify
 from .rules.router import full_text, is_danger, route
 from .store import _since, add_hops, cases, change_item, new_id, now_iso, within_budget
 
@@ -63,17 +63,19 @@ async def hear(db, item: dict, llm=None) -> Result:
 
 async def mark(db, item: dict, llm=None) -> Result:
     """The first step for text, and for a recording once it is text. Plain code, inside the API: it works when every model is down."""
-    voice = bool(item.get("transcript"))
-    warned = voice and item["route"]["alert"]
-    seen = bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"], since=(await _since(db))["tick"]))
-    text = full_text(item["subject"], item["text"])
+    voice, answered = bool(item.get("transcript")), bool(texting.replies(item))
+    warned = voice and not answered and item["route"]["alert"]
+    seen = not answered and bool(await db.find("same", 1, hash=item["contentHash"], arrival=item["arrival"], since=(await _since(db))["tick"]))
+    text = texting.words(item)
     # The mark covers the whole record, so it counts what is in a draft too.
     names, words = [c["n"] for c in await cases(db)], full_text(text, item.get("draft"))
     names += [w for written in spellings(words, names).values() for w in written]  # "Ray Coulter" is a name too
-    level, routed = classify(words, names, item["from"]), route({**item, "mime": "text/plain"} if voice else item, seen=seen)
+    level, routed = classify(words, names, item["from"]), route({**item, "subject": None, "text": text} | ({"mime": "text/plain"} if voice else {}), seen=seen)
     if level["level"] == "Unclassified" and item["caseId"]:
         level = {"level": "Sensitive", "why": ["It is about a person in an open case"], "confirm": False}
-    hops = [] if voice else [("classify", "vault", "store", "Sealed copy stored")]
+    if answered and LEVELS.index(level["level"]) < LEVELS.index(item["mark"]["level"]):
+        level = {k: item["mark"][k] for k in ("level", "why", "confirm")}  # an answer can raise the mark, and never lower it
+    hops = [] if voice or answered else [("classify", "vault", "store", "Sealed copy stored")]
     hops.append(("classify", "router", "mark", f"{level['level']}. {level['why'][0]}"))
     if routed["alert"] and not warned:
         hops.append(DANGER)
