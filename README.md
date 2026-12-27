@@ -58,3 +58,5 @@ In the repo's settings, under Pages, set the source to **GitHub Actions**. Each 
 ## Credits
 
 Made with AI (Claude). The faces are 3D renders of people who don't exist, built from the public domain [MakeHuman](https://github.com/makehumancommunity/makehuman) base model.
+
+Cities on the map come from [GeoNames](https://www.geonames.org/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

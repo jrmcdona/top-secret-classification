@@ -3,7 +3,7 @@ import { describe, unknown } from "../rules/subject.js";
 const NUM = "None One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty".split(" ");
 const usd = (n) => "$" + n.toLocaleString("en-US"), day = (d) => new Date(String(d).length > 10 ? d : d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }), sentence = (a) => a.filter(Boolean).join(". ").replace(/\.*$/, ".");
 
-/** x: { $, esc, face, custody(), added(), trailOf(p), report(id, how), free(), shut() }. added: the people found since, each with n, id, look, and what else is known */
+/** x: { $, esc, face, custody(), added(), trailOf(p), sightings(p), report(id, how), free(), shut() }. added: the people found since, each with n, id, look, and what else is known */
 export function wanted(x) {
   const { $, esc } = x, P = window.PEOPLE; let on = 1, extra = [];
   const all = () => [...P, ...extra], got = (id) => x.custody().has(id), pic = (p) => p.look ? (p.picture ?? x.face(p)) : `assets/${p.id}.jpg`, words = (p) => p.look ? [p.n, describe(p), p.marks, p.vehicle, p.why] : [p.n, ...p.aka, p.for, p.city, p.car, p.marks, p.code];
@@ -21,7 +21,7 @@ export function wanted(x) {
     $("wd").innerHTML = `<div id="wp"><img src="${esc(pic(p))}" alt="${p.look ? "A dark outline. No face has been drawn yet" : `${esc(p.n)}, a 3D render`}"><div><h3>${esc(p.n)}</h3><p>${esc(p.look ? sentence([p.why, describe(p)]) : `${p.for}. Also known as ${p.aka.join(", ").replace(/\.$/, "")}.`)}</p>${p.story ? `<p>${esc(p.story)}</p>` : ""}${got(p.id) ? '<p class="got">In custody</p>' : ""}</div></div>
       <dl>${rows.filter(([, v]) => v).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>${trail.length ? `<h4>The trail</h4><ol>${trail.map(([d, c, t]) => `<li>${esc(c ?? "Place unknown")}, ${esc(day(d))}<small>${esc(t ?? "")}</small></li>`).join("")}</ol>` : ""}
       <div class="row"><button type="button" class="go" data-how="say">Record a sighting</button><button type="button" data-how="form">Fill in a tip</button></div><p class="foot">${p.code ? `Case ${esc(p.code)}. ` : ""}Do not approach. Do not follow.</p>`;
-    $("wd").scrollTop = 0;
+    $("wd").scrollTop = 0; const who = p.id; x.sightings(p).then((l) => { if (on !== who || !l.length) return; $("wd").querySelector("#ws")?.remove(); const b = document.createElement("div"); b.id = "ws"; b.innerHTML = `<h4>Alleged sightings</h4><ol>${l.map((s) => `<li>${esc(s.name)}, ${esc(day(s.last))}<small>${s.tips} ${s.tips === 1 ? "tip" : "tips"}. Not confirmed</small></li>`).join("")}</ol>`; $("wd").querySelector(".row").before(b); }).catch(() => {});
   }
   $("wq").oninput = grid; $("wx").onclick = x.shut; $("wf").onclick = () => { x.free?.(); extra = []; on = 1; grid(); file(); };
   $("wg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; on = +b.dataset.id; for (const o of $("wg").querySelectorAll("button")) o.setAttribute("aria-pressed", o === b); file(); };

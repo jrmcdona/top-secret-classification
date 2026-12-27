@@ -273,3 +273,4 @@ The control center is the whole site.
 - The map is in the order a tip travels: the agents in one column from top to bottom, and beside them the duty officer and the agencies. The router, the vault, the Exchange, and Sentinel work out of sight, and show up in the log.
 - The globe shows the red line of the signal on the screen, and no others.
 - **System logs** opens a page of its own: what the API and the agents write, from Log Analytics, as it comes in. It can be searched, filtered, and paused. It is there only where there is a back end.
+- In **Live**, the map goes to the place a tip names, such as Austin, Texas. Everywhere tips say this person was is numbered in order and joined by dashes, from the last known place on. These are alleged sightings: they are drawn, and change no mark, route, or case file. When no place is clearly named, the map stays at the last known one.
