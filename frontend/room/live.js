@@ -5,6 +5,7 @@ import * as api from "./api.js";
 import { LOOK, describe, unknown } from "../rules/subject.js";
 import { record, peaksOf, heard } from "./evidence.js";
 import { placeIn } from "./sightings.js";
+import { outcome } from "./filed.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NAMED = { Classification: "classify", "Fact Finder": "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison", Contact: "contact" };
 
@@ -149,6 +150,23 @@ export function startLive(x) {
   }
   const level = (l, hit) => { $("lvl").hidden = false; $("lvl").textContent = l; $("lvl").className = hit ? "hit" : ""; };
 
+  // ---- How it ends. A tip never just stops: an arrest, a question on the phone, or a folder that shows where it went ----
+  const acted = new Set(), closed = new Set();
+  /** Looks whether the agents are done with the tip on the screen, and plays its ending once */
+  async function finish() {
+    const me = cur; if (!me || acted.has(me.itemId)) return;
+    for (let i = 0; i < 9; i++) {
+      const it = await api.getItem(me.itemId).catch(() => null), l = past.get(me.itemId) ?? [], last = l.at(-1); if (cur !== me || q.length || !it || it.texting === "asked") return;
+      const waits = (it.review && it.review.state !== "closed") || ["waiting", "needs_listener", "failed"].includes(it.status), plain = it.status === "routed" && it.route?.endpoint === "rules", asking = last?.to === "contact" && last.kind === "ask";
+      if (!asking && (waits || plain || it.status === "done")) {
+        const told = [...new Set(l.filter((h) => h.from === "exchange" && ["full", "tearline"].includes(h.kind)).map((h) => h.to))], e = outcome({ told, waits, copy: plain && it.route.why.some((w) => w.includes("copy")) }, x.nameOf), key = [it.id, e.kind, told.length, it.thread?.length ?? 0].join(); if (closed.has(key)) return; closed.add(key);
+        item = it; answers(); const c = byCode(it.caseId), advice = it.steps?.case?.recommendation;
+        return x.ending(e, { name: c?.n, picture: c && `assets/${c.id}.jpg`, place: claim(it)?.name }, told.map(x.nameOf), waits ? (it.review?.state === "trying" ? "The agent tries again, or a person decides" : "A person decides") : { act: "Officers go and check", watch: "Watch, and wait for more" }[advice] ?? "Kept, in case more comes in");
+      }
+      await sleep(800);
+    }
+  }
+
   // ---- One message ----
   async function show(h) {
     const fresh = h.kind === "arrive"; if (fresh) heading(h, h.at); if (cur?.itemId !== h.itemId) await focus(h, fresh); keep(h); count(h);
@@ -162,12 +180,13 @@ export function startLive(x) {
     if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) { answers(); if ((h.from === "transcriber" || h.to === "contact") && item.text) await whereabouts(true); } } 
     if (h.from === "officer" || h.to === "officer" || h.from === "exchange") await review(true);
     if (h.from === "contact" && h.kind === "ask") await ring(h.itemId);
+    if (h.kind === "act") acted.add(h.itemId);
     if (h.kind === "act" && byCode(h.caseId)) { const p = byCode(h.caseId); $("queue").hidden = true; x.voice(`${p.n}. Move in`); await x.tick(1800); await x.film(p, (item && claim(item)?.name) || p.city); }
     x.total(); faces(); await x.tick(h.kind === "result" ? 1500 : 450);
   }
-  (async () => { for (;;) { if (!q.length) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!q.length && await read()) { answers(); faces(); } } await sleep(120); continue; } busy = true; let i = cur ? q.findIndex((h) => h.itemId === cur.itemId) : -1; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
+  (async () => { for (;;) { if (!q.length) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!q.length && await read()) { answers(); faces(); await finish().catch(console.error); } } await sleep(120); continue; } busy = true; let i = cur ? q.findIndex((h) => h.itemId === cur.itemId) : -1; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
   /** Empties the room, after a reset. The database keeps what was here */
-  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New tip to send one"); }
+  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); acted.clear(); closed.clear(); $("filed").hidden = true; phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New tip to send one"); }
   /** Puts back what happened before this page was opened */
   async function restore() {
     let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.idle("Waiting for a new tip", "Press New tip to send one"); x.voice("Waiting for a new tip"); return h.last; }
