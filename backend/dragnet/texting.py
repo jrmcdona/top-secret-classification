@@ -91,6 +91,8 @@ def may_ask(item: dict, danger: bool = False) -> bool:
     """Never when someone may be in danger: a phone that lights up can give a person away. Local Authorities are alerted for that.
     One exception, by the owner's decision: the name, when the only danger is that the wanted person is there now."""
     asked, read = sum(m["from"] == "contact" for m in item.get("thread") or []), item["steps"].get("intake") or {}
+    if ((item.get("cameras") or {}).get("score") or 0) >= 80:
+        return False  # a strong match on camera: there is enough to decide on, so nobody is bothered again. See cameras.STRONG
     if not item.get("followUp") or item.get("texting") != "idle" or asked >= QUESTIONS or danger:
         return False
     if (item["route"] or {}).get("alert") or read.get("danger"):

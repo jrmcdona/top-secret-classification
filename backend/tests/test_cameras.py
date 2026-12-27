@@ -110,3 +110,17 @@ def test_a_failing_check_stops_nothing(monkeypatch):
         await run(db)
         assert says(db) == [] and await held(db) == ["DN-401"]
     asyncio.run(go())
+
+
+@pytest.mark.parametrize("answers", [{"Objections": {"agrees": False, "objections": ["Thin"]}}, {"Finding": {"recommendation": "watch", "action": "Wait.", "confidence": .7, "reasons": ["Thin"]}}])
+def test_after_a_strong_match_nobody_is_texted_again(answers):
+    """A demo tip has one question: the address. If the agents still disagree, a person decides."""
+    async def go():
+        db = Memory()
+        i = await store.add_item(db, {**TIP, "text": TIP["text"].replace("4410 Quarry Road", "a motel"), "contact": "312 555 0142", "followUp": True})
+        await run(db)
+        await texting.reply(db, i, "4410 Quarry Road, room 9")
+        await run(db, **answers)
+        d = await store.get_item(db, i)
+        assert len(d["thread"]) == 2 and d["texting"] == "idle" and (d["review"]["state"] == "open" if "Objections" in answers else d["status"] == "done")
+    asyncio.run(go())

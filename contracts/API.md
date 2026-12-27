@@ -267,7 +267,7 @@ A tip with `followUp` may be answered with a question. The **Contact** agent (`c
 
 **It asks for the address first.** When a tip fits a case and names a place, but gives no street address, Contact asks for it before the case agent starts. Code writes this question. Without an answer the case agent starts by itself after three minutes, and at once after STOP. A later answer still counts. Any answer in words will do: it is asked once for each tip.
 
-**When it never does:** the tipper didn't agree, someone may be in danger (with one exception, below), three questions were asked already, the tipper said STOP, or a person has decided.
+**When it never does:** the tipper didn't agree, the camera check found a strong match, so that there is enough to decide on, someone may be in danger (with one exception, below), three questions were asked already, the tipper said STOP, or a person has decided.
 
 **The exception:** the question about the name may go out when the only danger is that the wanted person is there now. It may not when someone may be hurt, held, or threatened. Both must say so: the Fact Finder (`steps.intake.harm` is `false`), and a word list in code. A phone that lights up can give a person away, so nothing else is asked then.
 
