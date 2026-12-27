@@ -1,9 +1,10 @@
 # Back end
 
-The API in [contracts/API.md](../contracts/API.md) and six agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
+The API in [contracts/API.md](../contracts/API.md) and seven agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
 
 ```text
 tip -> api -> classify -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> release officer
+                       contact <- whenever something is missing, if the tipper may be texted. The answer starts the tip again
         \______________ each arrow is one saved change in Cosmos DB ______________/
 
 recording -> api -> transcriber -> api, and then as above

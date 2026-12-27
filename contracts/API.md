@@ -19,6 +19,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `GET /api/items/{id}` | One item: its mark, route, status, and what each agent answered | The [envelope](envelope.schema.json), or `404` |
 | `POST /api/recordings` | Takes a voice. Stores it, then returns. Calls no model. See [voice](#voice) | `202` with `{ "id": "itm_…" }`, `413`, `415`, `422`, `429`, or `503` while it is switched off |
 | `GET /api/items/{id}/audio` | The recording itself | The whole file, or `404` |
+| `POST /api/items/{id}/replies` | `{ "text": "Around noon." }`, 600 characters at most. What the tipper texts back. See [Follow-up questions](#follow-up-questions) | `204`, `404` if nobody is texted about it, or `409` if no question is waiting |
 | `GET /api/cases` and `/api/cases/{id}` | The twenty, then everyone added since, and one case with its timeline. All of it comes from Cosmos DB. A change made there shows within half a minute | Fields as in `frontend/people.js`, with `look`, `state` and `images` added. The list leaves out `trail`. `{id}` is the code, such as `DN-401` |
 | `POST /api/subjects` | Opens a case from a signal: `{ "itemId": "itm_…", "look": { … } }` | `201` with the new case, `404` if there is no such item, `409` if it already has a case |
 | `POST /api/arrests` | `{ "caseId": "DN-541" }`. For a person at the screen. See also [the automatic arrest](#the-automatic-arrest) | `201` with `id caseId at by`, `404`, or `409` if already in custody |
@@ -102,6 +103,7 @@ The CIA gets foreign matters: a cable, or a tip that names a country or a large 
 
 - `channel` and either `text` or `subject` are needed. Also allowed: `office`, `language`, `form`, `messages`.
 - Anything else is refused. The sender can't set the mark, the route, or where the item came from.
+- `followUp`: `true` lets the Contact agent text questions. Then `contact` must be a phone number, 7 to 15 digits. The phone is simulated: nothing is sent to a real one.
 - Files can't be sent yet. Only their text can. A voice goes to [`/api/recordings`](#voice).
 
 ## New people, and who has been arrested
@@ -167,7 +169,7 @@ One message crossing the network. The operations room already plays these, from 
   "from": "exchange", "to": "border", "kind": "tearline", "says": "Border: tear line only" }
 ```
 
-- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local transcriber intake case skeptic liaison`. The story mode of the control center also uses `host interpol ally`
+- `from` and `to`: `inbox docs calls tips stations classify vault router sentinel officer fbi exchange cia marshals border fusion state local transcriber intake case skeptic liaison contact`. The story mode of the control center also uses `host interpol ally`
 - `kind`: `arrive store mark read alert ask ok approve full tearline hold deny act result attack reset`
 - `act` is an arrest that the back end made by itself. See [the automatic arrest](#the-automatic-arrest)
 - The router sends a `read` to whoever gets the item next: `classify`, then `intake`. Or `officer`, or `fbi` when no agent needs to read it
@@ -225,7 +227,7 @@ An item is in the queue **from the first failure**, also while an agent is still
 ```
 
 - `state`: `trying` while an agent tries again by itself, `open` when only a person can help. A person may decide either way.
-- `kind`: `stuck` for what an agent could not finish, or `alert` for danger that nobody has looked at yet. An item that is both is `stuck`, with `danger` true. An `alert` has one choice, **`seen`**, which takes it off the list and stops nothing: the agents go on either way. Any other decision about an item counts as having seen its alert.
+- `kind`: `stuck` for what an agent could not finish, or `alert` for danger that nobody has looked at yet. An item that is both is `stuck`, with `danger` true. `texting` is `true` while a question to the tipper is waiting for its answer. An `alert` has one choice, **`seen`**, which takes it off the list and stops nothing: the agents go on either way. Any other decision about an item counts as having seen its alert.
 - `why` comes from code. `recommended` and `doubts` come from models: show them as text. `recommended` is `null` when the case agent never answered.
 - **`go_on`** accepts the recommendation, and the liaison goes on with it. The sharing rules and releases still apply. **`again`** lets the agent try once more, and counts toward the day's limit. **`file`** does nothing more with it. Offer only what is in `choices`.
 
@@ -241,6 +243,37 @@ An item is in the queue **from the first failure**, also while an agent is still
 | `officer` → `liaison`, `vault`, or the agent | `ok`, `result`, `read` | `A person decided: go ahead`, `A person decided: file it`, `A person asked for another try` |
 
 **Learning.** No model is retrained. Each `go_on` and `file` on a recommendation is kept as an example, with the facts, the doubts, and `why`. The case agent and the skeptic get the latest six with every new tip. `learnedFrom` in their step says how many. A reset keeps the examples. A wipe deletes them. An example is only advice: code still checks every quote, and decides who is told.
+
+## Follow-up questions
+
+A tip with `followUp` may be answered with a question. The **Contact** agent (`contact` in hops and `steps`) writes it. Code decides whether it goes out.
+
+**When it asks:** the Fact Finder finds no case or no fact, the case agent is too unsure, the skeptic still disagrees, or the recommendation is only to `watch`. In the second and third case the item is in the duty officer's queue as well, and whichever comes first settles it.
+
+**When it never does:** the tipper didn't agree, someone may be in danger, three questions were asked already, the tipper said STOP, or a person has decided.
+
+**What it knows:** only what the tipper wrote. It never sees the case file. Code refuses a question that asks for anything to be done, names something the tipper never wrote, says what we know, asks who they are, or was asked before.
+
+**An answer becomes part of the tip**, and the tip goes through every step again, from the rules on. The mark can go up, and never down. `steps` holds the latest answers. An agency that was told already isn't told twice.
+
+An item that may be texted has three more fields:
+
+```json
+{ "followUp": true, "texting": "asked",
+  "thread": [ { "from": "contact", "text": "What time was that?", "at": "…" }, { "from": "tipper", "text": "Around noon.", "at": "…" } ] }
+```
+
+- `texting`: `idle`, `asked` while a question waits, `stopped` after STOP, or `closed` when a person decided. Only `asked` takes a reply.
+- `text` stays what was sent first. Show `thread` as text: a model wrote the questions.
+- `steps.contact`: `{ "at", "model", "question", "about" }`, or `error` when none was sent.
+
+| `from` → `to` | `kind` | `says` |
+|---|---|---|
+| `intake` → `contact` | `ask` | `Something is missing. The tipper may know` |
+| `case`, `skeptic` or `liaison` → `contact` | `ask` | `The tipper may know more` |
+| `contact` → where the item came from | `ask` | `Question 1 of 3, by text` |
+| `contact` → `vault` | `result` | `No question was sent` |
+| where it came from → `contact` | `result` | `The tipper answered`, or `The tipper wants no more texts` |
 
 ## Cases abroad
 
@@ -260,7 +293,7 @@ The model may spell a name its own way: it wrote "Ray Coulter" for Ray Colter. T
 | Part | |
 |---|---|
 | `file` | `audio/webm`, `audio/mp4` or `audio/ogg` from a browser, `audio/wav` or `audio/mpeg` for tests. One sound track, no picture. 2 minutes and 5 MB at most, measured on the server. Give the part its type: `form.append("file", new Blob(chunks, { type: tape.mimeType }), "tip")` |
-| `caseHint`, `contact` | Optional, as in `POST /api/items` |
+| `caseHint`, `contact`, `followUp` | Optional, as in `POST /api/items` |
 | `draft` | Optional, 600 characters at most. The words the browser heard, perhaps corrected by the sender. Left out when there are none |
 
 | Answer | Means | The page should |

@@ -6,7 +6,7 @@ import { LOOK, describe, unknown } from "../rules/subject.js";
 import { record, peaksOf, heard } from "./evidence.js";
 import { placeIn } from "./sightings.js";
 const LEVELS = ["Top Secret", "Secret", "Sensitive", "Unclassified"], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const NAMED = { Classification: "classify", "Fact Finder": "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison" };
+const NAMED = { Classification: "classify", "Fact Finder": "intake", "Case agent": "case", Skeptic: "skeptic", Liaison: "liaison", Contact: "contact" };
 
 /** x: the tools of index.html */
 export function startLive(x) {
@@ -37,9 +37,9 @@ export function startLive(x) {
   $("item").addEventListener("click", (e) => { const b = e.target.closest("[data-at]"); if (!b || !tape) return; tape.currentTime = +b.dataset.at; x.hush(); tape.play().catch(() => {}); });
   // ---- The duty officer's list: danger first, then what an agent could not finish, then what waits to be sent ----
   const notes = new Map(), WANTS = { act: "Act on it", watch: "Watch", discard: "Discard it" }, OFFER = { go_on: ["Go ahead", "The Liaison goes on with it"], again: ["Let it try again", "The same agent has another go"], file: ["File it", "Nothing more is done with it"], seen: ["I’ve seen it", "Takes it off the list. The agents go on either way"] };
-  const STEP = { mark: "The router", hear: "The transcriber", transcriber: "The transcriber", intake: "Fact Finder", case: "The case agent", skeptic: "The skeptic", liaison: "The liaison" }, SAID = { go_on: "you said go ahead", again: "it tries again", file: "filed", seen: "you have seen the alert" };
+  const STEP = { mark: "The router", hear: "The transcriber", transcriber: "The transcriber", intake: "Fact Finder", case: "The case agent", skeptic: "The skeptic", liaison: "The liaison", contact: "Contact" }, SAID = { go_on: "you said go ahead", again: "it tries again", file: "filed", seen: "you have seen the alert" };
   const who = (code) => esc(byCode(code)?.n ?? "No match yet"), words = (q) => q.text || q.subject ? `<blockquote>${esc([q.subject, q.text].filter(Boolean).join(". "))}</blockquote>` : "";
-  const tip = (q) => `<li data-id="${esc(q.itemId)}"><h4>${who(q.caseId)}</h4><p class="st${q.state === "trying" ? " try" : ""}">${esc(q.why)}.${q.state === "trying" ? ` ${STEP[q.step]} is trying again by itself. You can decide now, or wait.` : ""}</p>${words(q)}${q.recommended || q.doubts.length ? `<dl>${q.recommended ? `<dt>It suggests</dt><dd>${esc(WANTS[q.recommended.recommendation] ?? "")}, ${Math.round(q.recommended.confidence * 100)}% sure. ${esc(q.recommended.action)}</dd>` : ""}${q.doubts.length ? `<dt>The doubts</dt><dd>${q.doubts.map(esc).join("<br>")}</dd>` : ""}</dl>` : ""}${q.recommended && q.choices.includes("go_on") ? `<label>Why? The agents learn from it<input maxlength="300" value="${esc(notes.get(q.itemId) ?? "")}"></label>` : ""}<div class="row">${q.choices.map((c) => `<button type="button" data-do="${c}" title="${OFFER[c][1]}"${c === "go_on" || c === "seen" ? ' class="go"' : ""}>${OFFER[c][0]}</button>`).join("")}</div><p class="err" role="alert"></p></li>`;
+  const tip = (q) => `<li data-id="${esc(q.itemId)}"><h4>${who(q.caseId)}</h4><p class="st${q.state === "trying" ? " try" : ""}">${esc(q.why)}.${q.state === "trying" ? ` ${STEP[q.step]} is trying again by itself. You can decide now, or wait.` : q.texting ? " Contact has texted the tipper a question. You can decide now, or wait for the answer." : ""}</p>${words(q)}${q.recommended || q.doubts.length ? `<dl>${q.recommended ? `<dt>It suggests</dt><dd>${esc(WANTS[q.recommended.recommendation] ?? "")}, ${Math.round(q.recommended.confidence * 100)}% sure. ${esc(q.recommended.action)}</dd>` : ""}${q.doubts.length ? `<dt>The doubts</dt><dd>${q.doubts.map(esc).join("<br>")}</dd>` : ""}</dl>` : ""}${q.recommended && q.choices.includes("go_on") ? `<label>Why? The agents learn from it<input maxlength="300" value="${esc(notes.get(q.itemId) ?? "")}"></label>` : ""}<div class="row">${q.choices.map((c) => `<button type="button" data-do="${c}" title="${OFFER[c][1]}"${c === "go_on" || c === "seen" ? ' class="go"' : ""}>${OFFER[c][0]}</button>`).join("")}</div><p class="err" role="alert"></p></li>`;
   /** One entry for each tip. Agencies that get the same words share one text, and each can be left out */
   const letter = ([id, rs]) => `<li data-rel="${esc(id)}"><h4>${who(rs[0].caseId)}</h4>${Object.values(Object.groupBy(rs, (r) => r.text)).map((g) => `<section><blockquote>${esc(g[0].text)}</blockquote><div class="to">${g.map((r) => `<label title="${esc(r.rule)}"><input type="checkbox" value="${esc(r.id)}" checked>${esc(x.nameOf(r.to))}</label>`).join("")}</div><div class="row"><button type="button" class="go" data-ok="1">${g[0].human === "after" ? "I agree" : "Send it"}</button><button type="button" data-ok="">${g[0].human === "after" ? "I don’t agree" : "Don’t send"}</button></div></section>`).join("")}<p class="err" role="alert"></p></li>`;
   function queue() {
@@ -77,6 +77,7 @@ export function startLive(x) {
   function rest() {
     if (busy || q.length || x.quiet() < 3500) return; const n = past.size, l = [...past.values()].at(-1)?.[0], at = l && new Date(l.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     if (item && WORKING.includes(item.status) && !["rules", "quarantine"].includes(item.route?.endpoint) && Date.now() - new Date(item.receivedAt) < 180000) return x.idle("The agents are working on it", "The next answer shows here by itself");
+    if (item?.texting === "asked") return x.idle("Waiting for the tipper to answer", "Text back on the phone, or send a new tip");
     x.idle("Waiting for a new tip", n ? `${n} so far. The last one came in at ${at}` : "Press New signal to send one"); if (cur && !$("kind").textContent.startsWith("Last tip")) $("kind").textContent = `Last tip: ${$("kind").textContent.toLowerCase()}`;
   }
   setInterval(() => { if (up) rest(); }, 700);
@@ -84,13 +85,14 @@ export function startLive(x) {
     if (!item) return; const s = item.steps ?? {}, yes = (v) => v ? "Yes" : "No", pc = (n) => `${Math.round(n * 100)}% sure`, off = (r) => r.error ? "No answer. A person decides" : null, rows = [["Rules", item.held ? `Held as Secret until it is words.${item.route?.alert ? " Danger now" : ""}` : item.mark ? `${s.classify?.ruled ?? item.mark.level}. ${item.route?.alert ? "Danger now" : "No danger found"}` : "Not marked yet"]];
     if (item.seconds != null) rows.push(["Transcriber", item.status === "needs_listener" ? "It couldn’t make out the words. A person has to listen" : item.transcript ? `Done. ${item.transcript.segments?.length ?? 0} lines` : "Working on it, or switched off while nobody uses the agents"]);
     if (s.classify) { rows.push(["Classification", s.classify.error ? "No answer. The mark from the rules stands" : s.classify.raised ? `Raised it from ${s.classify.ruled} to ${s.classify.level}` : s.classify.level === s.classify.ruled ? `Agrees: ${s.classify.level}` : `Suggested ${s.classify.level}. The mark from the rules stands`]); }
-    if (item.review && item.review.state !== "closed") rows.unshift(["Duty officer", `${item.review.why}. ${item.review.state === "trying" ? "It is trying again by itself" : "Waiting for you"}`]); else if (item.review) rows.push(["A person", item.review.by === "agent" ? "Not needed. It was solved on another try" : { go_on: "Said go ahead", file: "Filed it" }[item.review.decision] ?? "Asked for another try"]);
+    if (item.review && item.review.state !== "closed") rows.unshift(["Duty officer", `${item.review.why}. ${item.review.state === "trying" ? "It is trying again by itself" : "Waiting for you"}`]); else if (item.review) rows.push(["A person", item.review.by === "agent" ? "Not needed. It was solved on another try" : item.review.by === "tipper" ? "Not needed. The tipper answered" : { go_on: "Said go ahead", file: "Filed it" }[item.review.decision] ?? "Asked for another try"]);
     if (s.intake) rows.push(["Fact Finder", off(s.intake) ?? `Danger: ${yes(s.intake.danger)}. ${s.intake.facts.length} ${s.intake.facts.length === 1 ? "fact" : "facts"} with a quote${s.intake.dropped ? `, ${s.intake.dropped} thrown out` : ""}`]);
     if (s.case) rows.push(["Case agent", off(s.case) ?? `${{ act: "Act", watch: "Watch", discard: "Discard" }[s.case.recommendation]}, ${pc(s.case.confidence)}. ${s.case.action}`]);
     if (s.skeptic) rows.push(["Skeptic", off(s.skeptic) ?? `${s.skeptic.agrees ? "No strong objection" : "Disagrees"}${s.skeptic.objections[0] ? `. ${s.skeptic.objections[0]}` : ""}`]);
     if (s.liaison) rows.push(["Liaison", off(s.liaison) ?? `Asked for ${s.liaison.needs.map(x.nameOf).join(", ") || "no one"}`]);
+    if (item.followUp) rows.push(["Contact", item.texting === "asked" ? `Waits for an answer: ${item.thread.at(-1).text}` : item.texting === "stopped" ? "The tipper wants no more texts" : item.thread.length ? `${item.thread.length / 2} of 3 questions answered` : s.contact?.error ? "No question was sent" : "May text the tipper. Not needed so far"]);
     if (item.status === "routed" && !s.intake && !["rules", "quarantine"].includes(item.route?.endpoint)) rows.push(["Agents", "Waiting for them. They are switched off when nobody uses them"]);
-    $("cmp").innerHTML = `<table>${rows.map(([a, b]) => `<tr><td>${NAMED[a] ? `<button type="button" class="again" data-agent="${NAMED[a]}">${a}</button>` : a}</td><td>${esc(b)}</td></tr>`).join("")}</table>`; $("cmp").hidden = false; x.answered();
+    $("cmp").innerHTML = `<table>${rows.map(([a, b]) => `<tr><td>${NAMED[a] ? `<button type="button" class="again" data-agent="${NAMED[a]}">${a}</button>` : a}</td><td>${esc(b)}</td></tr>`).join("")}</table>`; $("cmp").hidden = false; x.answered(); if (phone.id === item.id && item.thread?.length && !$("phone").hidden) texts(item);
   }
   function person() {
     const c = byCode(cur.caseId); $("img").hidden = !c; if (!c) { $("img").removeAttribute("src"); x.stamp(null); $("name").textContent = "No match yet"; $("crime").textContent = "The network hasn’t tied it to a case"; return; }
@@ -100,11 +102,26 @@ export function startLive(x) {
     cur = { itemId: h.itemId, caseId: h.caseId }; item = null; const me = cur; $("item").dataset.id = ""; $("item").innerHTML = ""; $("cmp").hidden = true; $("lvl").hidden = true; $("who").innerHTML = ""; $("newp").hidden = true; $("kind").textContent = "Incoming";
     shownAt = ""; x.stage(byCode(h.caseId)); person(); await x.tick(fresh ? 1500 : 500); if (fresh) x.beacon(h.says);
     const before = fresh ? [] : past.get(h.itemId) ?? []; for (const p of before) { if (p.kind === "mark") level(levelOf(p)); shared(p); }
-    if (await read(fresh) && !fresh) { if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700); await whereabouts(fresh);
+    if (phone.id !== h.itemId && !phone.open) $("phone").hidden = true;
+    if (await read(fresh) && !fresh) { if (item.thread?.length && !phone.open) texts(item); if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700); await whereabouts(fresh);
   }
+  // ---- The tipper's phone, simulated. Contact's questions come in on it, and whoever is at the screen answers ----
+  const phone = { id: null, open: false };
+  function texts(it) {
+    const ask = it.texting === "asked"; phone.id = it.id; phone.open = ask; $("phone").hidden = false; $("phone").className = ask ? "ask" : ""; $("phn").textContent = it.contact ?? "The tipper";
+    $("phl").innerHTML = it.thread.map((m) => `<li class="${m.from === "contact" ? "contact" : "tipper"}">${esc(m.text)}</li>`).join(""); $("phl").scrollTop = 1e6;
+    $("phs").textContent = ask ? "Text STOP to end it" : { stopped: "No more texts", closed: "Closed. The duty officer has decided" }[it.texting] ?? (["done", "waiting", "failed"].includes(it.status) ? "Thanks. Nothing else to ask for now" : "The agents are reading the answer");
+  }
+  /** The message about a question can be faster than the question itself */
+  async function ring(id) { for (let i = 0; i < 8; i++) { const it = await api.getItem(id).catch(() => null); if (it?.texting === "asked") { $("pht").value = ""; texts(it); if (cur?.itemId === id) { item = it; answers(); } x.tone(880, .12, .2); setTimeout(() => x.tone(1175, .2, .2), 160); x.voice("Contact has a question for the tipper"); return; } await sleep(400); } }
+  $("phx").onclick = () => { $("phone").hidden = true; phone.open = false; };
+  $("phone").onsubmit = async (e) => {
+    e.preventDefault(); const t = $("pht").value.trim(), id = phone.id, b = $("phone").querySelector(".go"); if (!t || b.disabled) return; b.disabled = true;
+    try { await api.reply(id, t); $("pht").value = ""; texts(await api.getItem(id)); } catch (err) { if (err.status === 409) { const it = await api.getItem(id).catch(() => null); if (it) texts(it); } else $("phs").textContent = `${err.message}. Try again.`; } finally { b.disabled = false; }
+  };
   // ---- Alleged sightings: where the tips say someone was. Found in the words of each item, in the page, and only drawn ----
   const said = new Map(), day = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  function claim(it) { const words = [it.subject, it.text || it.draft].filter(Boolean).join(". "), place = placeIn(words); if (it.text) said.set(it.id, place && { ...place, day: it.receivedAt }); return place; }
+  function claim(it) { const words = [it.subject, it.text || it.draft, ...(it.thread ?? []).filter((m) => m.from === "tipper").map((m) => m.text)].filter(Boolean).join(". "), place = placeIn(words); if (it.text) said.set(it.id, place && { ...place, day: it.receivedAt }); return place; }
   /** Where the tips about one person place them, oldest first. One entry for each stay: tips in a row from the same place count as one */
   async function claims(code) {
     if (!code) return []; const ids = [...past].filter(([, l]) => l.at(-1).caseId === code || l.some((h) => h.caseId === code)).map(([i]) => i).slice(-40), ask = ids.filter((i) => !said.has(i));
@@ -142,14 +159,15 @@ export function startLive(x) {
     if (h.kind === "tearline") $("item").classList.add("cut");
     if (x.known(h.from) && x.known(h.to)) await x.send(h.from === "exchange" && sentBy.delete(`${h.itemId}|${h.to}`) ? { ...h, from: "officer" } : h); else await x.tick(400);
     shared(h); 
-    if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) { answers(); if (h.from === "transcriber" && item.text) await whereabouts(true); } } 
+    if (h.from === "officer" || h.kind === "result" || h.kind === "hold" || h.kind === "ok" || h.kind === "mark" || h.kind === "store" || h.from === "transcriber") { if (await read()) { answers(); if ((h.from === "transcriber" || h.to === "contact") && item.text) await whereabouts(true); } } 
     if (h.from === "officer" || h.to === "officer" || h.from === "exchange") await review(true);
+    if (h.from === "contact" && h.kind === "ask") await ring(h.itemId);
     if (h.kind === "act" && byCode(h.caseId)) { const p = byCode(h.caseId); $("queue").hidden = true; x.voice(`${p.n}. Move in`); await x.tick(1800); await x.film(p, (item && claim(item)?.name) || p.city); }
     x.total(); faces(); await x.tick(h.kind === "result" ? 1500 : 450);
   }
   (async () => { for (;;) { if (!q.length) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!q.length && await read()) { answers(); faces(); } } await sleep(120); continue; } busy = true; let i = cur ? q.findIndex((h) => h.itemId === cur.itemId) : -1; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
   /** Empties the room, after a reset. The database keeps what was here */
-  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New signal to send one"); }
+  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New signal to send one"); }
   /** Puts back what happened before this page was opened */
   async function restore() {
     let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.idle("Waiting for a new tip", "Press New signal to send one"); x.voice("Waiting for a new tip"); return h.last; }
@@ -179,14 +197,14 @@ export function startLive(x) {
   async function arrest(p) { try { await api.arrest(p.code); } catch (e) { if (e.status === 409) { custody.add(p.id); x.restamp(); x.say(`${p.n} is already in custody`); } else fail(e); return false; } return true; }
   $("loose").hidden = false; faces(); review();
   /** What one agent answered about the item on the screen */
-  const agent = (k) => cur ? { mode: "live", step: item?.steps?.[k], waiting: item?.status === "routed", about: cur.itemId } : { mode: "idle" };
+  const agent = (k) => cur ? { mode: "live", step: item?.steps?.[k], thread: item?.thread, waiting: item?.status === "routed", about: cur.itemId } : { mode: "idle" };
   /** The people found since. Their pictures only once they are ready, and only from a safe address */
   const added = async () => (await roster()).filter((c) => c.id > 20 && c.look).map((c) => ({ ...c, trail: [{ at: c.seen, place: c.city, why: "First seen in a signal" }], picture: c.images?.status === "ready" && /^https:\/\//.test(c.images.face ?? "") ? c.images.face : null }));
   const trailOf = async (p) => (await api.getCase(p.code)).trail ?? [];
   /** Sends a signal. A voice goes as sound. If the server can't take it, the words go instead, and the sender is told */
   async function send(t) {
-    const item = { channel: t.channel, text: t.plain, ...(t.code && { caseHint: t.code }), ...(t.contact && { contact: t.contact }) }, audio = t.sound?.audio; if (!audio) { await api.addItem(item); return null; }
-    try { await api.addRecording({ audio, draft: t.plain, caseHint: t.code, contact: t.contact }); return null; }
+    const item = { channel: t.channel, text: t.plain, ...(t.code && { caseHint: t.code }), ...(t.contact && { contact: t.contact }), ...(t.followUp && { followUp: true }) }, audio = t.sound?.audio; if (!audio) { await api.addItem(item); return null; }
+    try { await api.addRecording({ audio, draft: t.plain, caseHint: t.code, contact: t.contact, followUp: t.followUp }); return null; }
     catch (e) { if (![415, 429, 503].includes(e.status)) throw e; if (!t.plain) throw new api.ApiError(e.status, "The server can’t take the sound right now. Type what was said, and send that"); await api.addItem(item); return "The words were sent, but not the sound. The server can’t take recordings right now"; }
   }
   const sightings = (p) => claims(p.code);

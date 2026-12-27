@@ -1,6 +1,6 @@
-"""What the case agent, the skeptic, and the liaison are told, and the checks in code on what they answer.
+"""What the case agent, the skeptic, the liaison, and Contact are told, and the checks in code on what they answer.
 
-A prompt is a request. Whatever has to be true is checked in code: see case_ok, skeptic_ok, and plan_ok.
+A prompt is a request. Whatever has to be true is checked in code: see case_ok, skeptic_ok, plan_ok, and question_ok.
 The prompts of classification and intake are in agents.py. They were measured with real models (docs/EVALS.md), so change them only with a new measurement.
 After a change here, run `python evals/prompts.py`.
 """
@@ -79,6 +79,20 @@ Only what they need to act: who to look for, where, and what to do. It must stan
 Wrong: "A clerk at the motel says he paid cash at noon." Right: "He may be near the motels by Interstate 44. Watch for a white pickup."
 """
 
+CONTACT = """You text one person who sent a tip and said that we may ask. Write the next question.
+
+ASK
+One question that can be answered from memory in a few words. Choose what would help most to check this tip, and hasn't been said: when, where exactly, what they looked like, a car, who they were with, or which way they went. `missing` says why we ask.
+Plain, kind, and short: under 160 characters, with one question mark, at the end. Don't ask again what `conversation` already asked.
+
+NEVER
+- ask for something to be done: no going back, no following, no watching, no photos, no talking to anyone
+- put an answer in their mouth. Ask "What did her hands look like?", not "Did she have a tattoo?"
+- mention a name, place, or number that the tipper didn't write
+- say who we are looking for, what we know, or what happens next, and don't promise anything
+- ask who the tipper is, or where they live
+"""
+
 _WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 _TELLS = re.compile(r"\b(?:informants?|tipsters?|callers?|undercover|wiretaps?|intercept(?:s|ed)?|witness(?:es)?|anonymous(?:ly)?|according to|(?:our|a|the) (?:sources?|tip)|told us|tipped off|overheard)\b", re.I)
 _REACH = re.compile(r"[\w.+-]+@[\w-]+\.\w+|(?:\+?\d[\s().-]?){7,}")
@@ -115,5 +129,32 @@ def plan_ok(tip: str, contact: str | None, name: str):
             return "The tear line names the person who sent it. Leave that out"
         if any(tuple(said[i:i + COPIED]) in runs for i in range(len(said) - COPIED + 1)):
             return "The tear line repeats the sender's own words. Say it in other words"
+        return None
+    return check
+
+
+_ORDERS = re.compile(r"\b(?:follow(?:ed|ing)?|approach|confront|chase|photos?|pictures?|photograph|video|film|go back|return to|stay (?:there|with|near|close)|keep (?:watching|an eye|looking)|(?:can|could|would|will) you (?!(?:tell|remember|recall|describe|say|think)\b)|please (?!(?:tell|describe|say)\b))", re.I)
+_TOLD = re.compile(r"\b(?:FBI|CIA|police|officers?|agents?|warrants?|arrest(?:ed)?|suspects?|fugitives?|wanted|reward|our (?:case|files?|records?)|we (?:know|think|believe|suspect)|your (?:full )?(?:name|address|home|email|job))\b", re.I)
+
+
+def question_ok(said: str, before: list[str]):
+    """A text to a stranger. It must not send them after anyone, and must not tell them anything."""
+    known, asked = set(_list(said)), {" ".join(_list(q)) for q in before}
+
+    def check(a) -> str | None:
+        q = a.question
+        if q.count("?") != 1 or not q.endswith("?") or "\n" in q:
+            return "Ask exactly one question, and end with the question mark"
+        if m := _ORDERS.search(q):
+            return f"\"{m[0]}\" could send them into danger. Ask only about what they remember"
+        if m := _TOLD.search(q):
+            return f"\"{m[0]}\" gives something away, or asks who they are. Leave it out"
+        if _REACH.search(q) or "://" in q or "www." in q.lower():
+            return "No links, numbers to call, or addresses"
+        new = [w for w in _WORD.findall(q)[1:] if (w[0].isupper() and w != "I" or any(c.isdigit() for c in w)) and w.casefold() not in known]
+        if new:
+            return f"The tipper never wrote \"{new[0]}\". Leave it out"
+        if " ".join(_list(q)) in asked:
+            return "That was asked before. Ask something else"
         return None
     return check

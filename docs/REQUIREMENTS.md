@@ -184,6 +184,7 @@ The control center shows what the real network does, as it happens.
 - The four agents stand on the wall, also in story mode. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
 - Nobody signs in. Whoever opens the site can read items, play recordings, decide releases, open a case, make an arrest, and reset. That is the owner's choice for a demo with invented people. Only deleting everything for good needs a passcode.
 - The officer reads the exact text before it is released. What was sent at once, because a life was at risk, is reviewed afterwards.
+- **Follow-up questions.** If the tipper leaves a number and agrees, the Contact agent may text up to three questions. It never sees the case file, never asks for anything to be done, and never writes when someone may be in danger. The phone is simulated.
 - Only a person at the screen can open a case or reset. **An arrest is made by itself** when the case agent says act, the skeptic agrees, and the local police have been told. That is a rule in code. A person can also order one.
 - If the back end is down, the site says so, a tip is kept so that it can be sent again, and the story still plays.
 

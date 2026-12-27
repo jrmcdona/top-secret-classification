@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, field_validator, model_validator
 
+from .texting import is_phone
+
 
 def _text(limit: int):
     return Annotated[str, StringConstraints(strip_whitespace=True, max_length=limit)]
@@ -13,6 +15,12 @@ def _storable(v):
         if "\x00" in v or any(0xD800 <= ord(c) <= 0xDFFF for c in v):
             raise ValueError("contains characters that can't be stored")
         return v or None
+    return v
+
+
+def _reachable(v):
+    if v.followUp and not is_phone(v.contact):
+        raise ValueError("followUp needs a phone number in contact")
     return v
 
 
@@ -29,8 +37,10 @@ class NewItem(BaseModel):
     messages: int | None = Field(default=None, ge=1, le=10_000, strict=True)
     caseHint: _text(20) | None = None
     contact: _text(200) | None = None
+    followUp: StrictBool = False
 
     storable = field_validator("*")(_storable)
+    reachable = model_validator(mode="after")(_reachable)
 
     @model_validator(mode="after")
     def says_something(self):
@@ -78,8 +88,10 @@ class NewRecording(BaseModel):
     caseHint: _text(20) | None = None
     contact: _text(200) | None = None
     draft: _text(600) | None = None
+    followUp: bool = False
 
     storable = field_validator("*")(_storable)
+    reachable = model_validator(mode="after")(_reachable)
 
 
 class ReviewDecision(BaseModel):
@@ -89,6 +101,14 @@ class ReviewDecision(BaseModel):
     why: _text(300) | None = None
 
     storable = field_validator("why")(_storable)
+
+
+class NewReply(BaseModel):
+    """What the tipper texts back."""
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+
+    storable = field_validator("text")(_storable)
 
 
 class Decision(BaseModel):

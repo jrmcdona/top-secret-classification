@@ -4,12 +4,14 @@
 2. The skeptic disagrees: the case agent gets the doubts, and thinks again once. See agents.py.
 3. Still stuck, or too unsure: it stays in the queue until a person decides.
 
+If the tipper may be texted, the Contact agent asks a question meanwhile. An answer starts the tip again, and takes it off the queue. See texting.py.
 An alert about danger is in the queue too, until a person says that they have seen it.
 Whatever needs a person is there from the first moment, also while an agent is still trying. So nothing waits unseen.
 No model is retrained. What people decided is shown to the agents as examples, and code still decides what a model may only suggest.
 """
 import time
 
+from . import texting
 from .store import _since, add_hops, change_item, now_iso, tick, within_budget
 
 DELAYS = (20, 60, 180)  # seconds before each new try
@@ -18,7 +20,7 @@ LESSONS = 6  # the latest decisions that an agent gets to see
 
 def turn(item: dict) -> str:
     """Part of the name of a step's messages, so that a second round is not taken for a repeat of the first."""
-    n = [item.get(k, 0) for k in ("rounds", "fixes", "asked")]
+    n = [item.get(k, 0) for k in ("rounds", "fixes", "asked", "replies")]
     return f":{'.'.join(map(str, n))}" if any(n) else ""
 
 
@@ -77,11 +79,11 @@ async def queue(db) -> list[dict]:
 def _shown(d: dict) -> dict:
     s, alert = d["steps"], {"step": "intake" if (d["steps"].get("intake") or {}).get("danger") else "mark", "why": "Someone may be in danger", "at": d["receivedAt"], "state": "open", "tries": 0}
     found, doubts = s.get("case") or {}, s.get("skeptic") or {}
-    return {"itemId": d["id"], "caseId": d["caseId"], "receivedAt": d["receivedAt"], "channel": d["channel"], "subject": d["subject"], "text": d["text"] or d.get("draft"),
+    return {"itemId": d["id"], "caseId": d["caseId"], "receivedAt": d["receivedAt"], "channel": d["channel"], "subject": d["subject"], "text": texting.words({**d, "subject": None}) or d.get("draft"),
             "kind": "stuck" if _stuck(d) else "alert", "danger": _danger(d),
             **{k: (d["review"] if _stuck(d) else alert)[k] for k in ("step", "why", "at", "state", "tries")}, "choices": choices(d),
             "recommended": {k: found[k] for k in ("recommendation", "action", "confidence")} if "recommendation" in found else None,
-            "doubts": doubts.get("objections", [])}
+            "doubts": doubts.get("objections", []), "texting": d.get("texting") == "asked"}
 
 
 async def decide(db, item_id: str, decision: str, why: str | None, by: str, limit: int) -> str:
@@ -105,6 +107,8 @@ async def decide(db, item_id: str, decision: str, why: str | None, by: str, limi
         if decision == "seen":
             return
         step = d["review"]["step"]
+        if d.get("followUp") and decision != "again":
+            d["texting"] = "closed"  # an answer that comes later changes nothing any more
         d.update(claimedBy=None, claimUntil=0, tries=0, fixes=0, asked=d.get("asked", 0) + 1)
         if decision == "again":
             d.update(next="classify" if step == "mark" else step, status={"mark": "routed", "hear": "transcribing", "transcriber": "transcribing"}.get(step, "read"),

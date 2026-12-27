@@ -12,11 +12,11 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
-from . import audio, people, review, store, tracing, worker
+from . import audio, people, review, store, texting, tracing, worker
 from .auth import NAME, officer
 from .db import Unavailable
 from .logs import NoLogs
-from .models import Decision, NewArrest, NewItem, NewRecording, NewSubject, ReviewDecision, Wipe
+from .models import Decision, NewArrest, NewItem, NewRecording, NewReply, NewSubject, ReviewDecision, Wipe
 from .settings import Settings
 
 MAX_BODY = 300_000
@@ -131,6 +131,13 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
         if not found:
             raise HTTPException(404, "No such item")
         return found
+
+    @app.post("/api/items/{item_id}/replies", status_code=204)
+    async def add_reply(item_id: str, new: NewReply, request: Request):
+        result = await texting.reply(request.app.state.db, item_id, new.text) if item_id.isascii() and item_id.isprintable() else "missing"
+        if result != "ok":
+            raise HTTPException(*{"missing": (404, "Nobody is texted about this item"), "closed": (409, "No question is waiting for an answer")}[result])
+        return Response(status_code=204)
 
     @app.post("/api/recordings", status_code=202)
     async def add_recording(request: Request):

@@ -1,4 +1,4 @@
-"""The six agents. Each runs in a container of its own: python -m dragnet intake
+"""The seven agents. Each runs in a container of its own: python -m dragnet intake
 
 A model suggests here, and code decides: which case it is, whether a quote is real, what happens next, and who is told.
 What a model wrote is kept in the item's `steps`. It is never put in a hop.
@@ -7,14 +7,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from . import exchange, people, prompts, review
+from . import exchange, people, prompts, review, texting
 from .abroad import abroad
 from .audio import ENDING
 from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import spelled_right
 from .rules.classify import LEVELS
 from .rules.policy import AGENCIES
-from .rules.router import full_text, is_danger
+from .rules.router import is_danger
 from .store import FIRST, active, add_hops, case_of, cases, change_item, content_hash, known_case, now_iso
 from .worker import Result, Step, needs_listener, unchecked
 
@@ -115,7 +115,7 @@ MEANS = {
 
 async def classify(db, item: dict, llm) -> Result:
     """Judges how secret the item is. Code decides: the mark can go up because of real words in the item, and never down."""
-    ruled, text = item["mark"]["level"], full_text(item["subject"], item["text"])  # of a recording, the transcript. Never the draft
+    ruled, text = item["mark"]["level"], texting.words(item)  # of a recording, the transcript. Never the draft
     record = item["steps"].get("classify")
     if not record:
         try:
@@ -127,7 +127,7 @@ async def classify(db, item: dict, llm) -> Result:
                 "3. Is it about a wanted person or police work? Sensitive. 4. Otherwise Unclassified. "
                 "Judge what the words give away, also when they don't say it outright. But go by what is there: don't imagine a secret source behind an ordinary tip. "
                 "Give the exact words that decided it, copied letter by letter.",
-                {"channel": item["channel"], "from": item["from"], "subject": item["subject"], "text": item["text"], "levels": MEANS}, Marking)
+                {"channel": item["channel"], "from": item["from"], "subject": item["subject"], "text": texting.words({**item, "subject": None}), "levels": MEANS}, Marking)
             here = _words(text)
             reasons = [r.model_dump() for r in a.reasons if _words(r.quote) in here]
             record = {"model": model, "level": a.level, "reasons": reasons, "dropped": len(a.reasons) - len(reasons), "ruled": ruled,
@@ -150,7 +150,7 @@ async def classify(db, item: dict, llm) -> Result:
 
 
 async def intake(db, item: dict, llm) -> Result:
-    text = full_text(item["subject"], item["text"])
+    text = texting.words(item)
     try:
         if len(text) > MAX_TEXT:
             raise TooLong("too long for the agents")
@@ -161,7 +161,8 @@ async def intake(db, item: dict, llm) -> Result:
             "2. The wanted person is still there while the sender writes: \"he is at my counter\", \"I can see her\". "
             "A sighting in the past tense is not danger, even without a time and with a place: \"I saw him at the station\" can wait. "
             "Nor is where someone lives, what they drive, or danger that is over. Being wanted is not danger by itself.",
-            {"channel": item["channel"], "text": text, "fugitives": [{"code": c["code"], "name": c["n"], "aka": c["aka"], "car": c["car"]} for c in await cases(db)]}, Intake)
+            {"channel": item["channel"], "text": text, "fugitives": [{"code": c["code"], "name": c["n"], "aka": c["aka"], "car": c["car"]} for c in await cases(db)]}
+            | ({"conversation": item["thread"]} if texting.replies(item) else {}), Intake)
     except ModelFailed as e:
         return _person("intake", "A tip could not be checked for danger. A person has to read it now", e)
     here = _words(text)
@@ -173,7 +174,15 @@ async def intake(db, item: dict, llm) -> Result:
     go_on = bool(case_id and facts)
     hops.append(("intake", "case" if go_on else "vault", "result", f"Facts with a quote: {len(facts)}. {'Case ' + case_id if case_id else 'No case fits'}"))
     record = {"model": model, "danger": a.danger, "facts": facts, "dropped": len(a.facts) - len(facts)}
-    return Result(hops, "case" if go_on else None, "read" if go_on else "done", record, {"caseId": case_id})
+    ask = not go_on and texting.may_ask(item, a.danger)
+    if ask:
+        hops.append(("intake", "contact", "ask", "Something is missing. The tipper may know"))
+    return Result(hops, "case" if go_on else "contact" if ask else None, "read" if go_on else "done", record, {"caseId": case_id})
+
+
+def _or_ask(item: dict, step: str) -> tuple[list, str | None]:
+    """While a person is asked to decide, the tipper gets a question too. Whichever comes first settles it."""
+    return ([(step, "contact", "ask", "The tipper may know more")], "contact") if texting.may_ask(item) else ([], None)
 
 
 async def _evidence(db, item: dict) -> dict:
@@ -196,7 +205,8 @@ async def case(db, item: dict, llm) -> Result:
     if a.recommendation == "discard":
         return Result([("case", "vault", "result", "Doesn't fit the case. Filed")], None, "done", record)
     if a.confidence < SURE_ENOUGH:
-        return Result([("case", "officer", "hold", "Too unsure to go on. A person has to decide")], None, "waiting", record, stuck="The case agent is too unsure")
+        hop, following = _or_ask(item, "case")
+        return Result([("case", "officer", "hold", "Too unsure to go on. A person has to decide"), *hop], following, "waiting", record, stuck="The case agent is too unsure")
     return Result([("case", "skeptic", "ask", "A recommendation to check")], "skeptic", "read", record)
 
 
@@ -212,7 +222,8 @@ async def skeptic(db, item: dict, llm) -> Result:
     if not a.agrees and not item.get("rounds"):  # the two of them try to settle it first, once
         return Result([("skeptic", "case", "ask", "The skeptic disagrees. The case agent thinks again")], "case", "read", record, {"rounds": 1})
     if not a.agrees:
-        return Result([("skeptic", "officer", "hold", "The skeptic still disagrees. A person has to decide")], None, "waiting", record, stuck="The skeptic and the case agent disagree")
+        hop, following = _or_ask(item, "skeptic")
+        return Result([("skeptic", "officer", "hold", "The skeptic still disagrees. A person has to decide"), *hop], following, "waiting", record, stuck="The skeptic and the case agent disagree")
     return Result([("skeptic", "liaison", "ok", "No strong objection")], "liaison", "read", record)
 
 
@@ -222,22 +233,46 @@ async def liaison(db, item: dict, llm) -> Result:
         a, model = await llm.ask(REASON, prompts.LIAISON + prompts.HOUSE,
                                  {**await _evidence(db, item), "recommended": {k: found[k] for k in ("recommendation", "action")},
                                   "agencies": {k: v["name"] for k, v in AGENCIES.items() if k != "fbi"}}, Plan,
-                                 check=prompts.plan_ok(full_text(item["subject"], item["text"]), item["contact"], c["n"]))
+                                 check=prompts.plan_ok(texting.words(item), item["contact"], c["n"]))
     except ModelFailed as e:
         return _person("liaison", "Nobody has written this up for the other agencies. A person has to do it", e)
     needs = [n for n in dict.fromkeys(a.needs) if n != "fbi"]
     if found["recommendation"] == "act" and "local" not in needs:
         needs.append("local")  # someone has to go there. The sharing rules still decide what they may read
     packet = {"name": c["n"], "headline": spelled_right(a.headline, c["n"]), "tearline": spelled_right(a.tearline, c["n"]), "source": item["contact"] or "", "level": item["mark"]["level"], "origin": "fbi",
-              "foreign": item["from"] == "stations" or abroad(full_text(item["subject"], item["text"])), "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
+              "foreign": item["from"] == "stations" or abroad(texting.words(item)), "danger": item["route"]["alert"] or item["steps"]["intake"]["danger"], "usPerson": True,
               "originatorControl": False, "consent": False, "sourced": bool(facts), "needs": needs, "needsName": needs}
-    await add_hops(db, item["id"], item["caseId"], "liaison:ask", [("liaison", "exchange", "ask", f"Agencies that may need this: {len(needs)}")])
+    await add_hops(db, item["id"], item["caseId"], "liaison:ask" + review.turn(item), [("liaison", "exchange", "ask", f"Agencies that may need this: {len(needs)}")])
     decided = [await exchange.share(db, item["id"], item["caseId"], packet, to) for to in needs]
     await people.close_in(db, item["id"])
     record = {"model": model, **a.model_dump(), "decided": [{k: d[k] for k in ("to", "verdict", "rule", "human")} for d in decided]}
     # A release that waits has set the status already, and the officer may even have answered.
     held, asked = any(d["verdict"] == "hold" for d in decided), any(d["human"] != "none" for d in decided)
-    return Result([], None, "waiting" if held else None if asked else "done", record)
+    status = "waiting" if held else None if asked else "done"
+    if item.get("replies") and status is None:  # an earlier round may have left some of them waiting, or all of them decided
+        status = "waiting" if await db.find("waiting", 1, partition=item["id"]) else "done"
+    hop, following = _or_ask(item, "liaison") if found["recommendation"] == "watch" else ([], None)
+    return Result(hop, following, status, record)
 
 
-AGENTS: dict[str, Step] = {"transcriber": transcriber, "classify": classify, "intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison}
+class Question(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] = Field(description="One short question, as a text message")
+    about: Literal["who", "when", "where", "looks", "car", "company", "direction", "other"]
+
+
+async def contact(db, item: dict, llm) -> Result:
+    """Asks the tipper one thing. It sees only what the tipper said, and never the case file. Code checks the question before it goes out."""
+    if not texting.may_ask(item) or not await active(db, item["id"]):
+        return Result()
+    said, thread = texting.words(item), item["thread"]
+    try:
+        a, model = await llm.ask(FAST, prompts.CONTACT + prompts.HOUSE, {"tip": texting.words({**item, "thread": []})[:MAX_TEXT], "conversation": thread, "missing": texting.missing(item)}, Question,
+                                 check=prompts.question_ok(said, [m["text"] for m in thread if m["from"] == "contact"]))
+    except ModelFailed as e:  # nobody waits for this. What was stuck is with the duty officer already
+        return Result([("contact", "vault", "result", "No question was sent")], record={"model": None, "error": str(e)})
+    n = 1 + sum(m["from"] == "contact" for m in thread)
+    return Result([("contact", item["from"], "ask", f"Question {n} of {texting.QUESTIONS}, by text")], record={"model": model, **a.model_dump()},
+                  changes={"thread": [*thread, {"from": "contact", "text": a.question, "at": now_iso()}], "texting": "asked"})
+
+
+AGENTS: dict[str, Step] = {"transcriber": transcriber, "classify": classify, "intake": intake, "case": case, "skeptic": skeptic, "liaison": liaison, "contact": contact}
