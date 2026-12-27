@@ -3,8 +3,9 @@
 The API in [contracts/API.md](../contracts/API.md) and seven agents, in Python. Each runs in a container of its own, from one image. They share nothing but Cosmos DB.
 
 ```text
-tip -> api -> classify -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> release officer
+tip -> api -> classify -> intake -> case -> skeptic -> liaison -> the Exchange (code) -> agencies, or Local Authorities first
                        contact <- whenever something is missing, if the tipper may be texted. The answer starts the tip again
+                       cameras <- code, inside intake, when there is a street address. Simulated
         \______________ each arrow is one saved change in Cosmos DB ______________/
 
 recording -> api -> transcriber -> api, and then as above
@@ -20,7 +21,9 @@ Every item has a field `next`, with the name of the agent whose turn it is.
 
 An agent that dies leaves its claim behind, and the step starts again when the claim runs out. So a model may be paid twice, but an answer is saved once and a message appears once. An agent that is told to stop gives its item back at once.
 
-If a model fails or refuses, there is one retry, then another model, then a person. A refused danger check is an alert.
+If a model fails or refuses, there is one retry, then another model, then a person. A refused danger check is an alert. An agent that got no answer tries again after 20, 60, and 180 seconds, while the tip is in the queue already.
+
+A step can also wait: when Contact has asked for an address, the case agent starts by itself after three minutes without an answer.
 
 Classification is the exception: if it gives no answer, the rules' mark stands, an officer is told, and the item goes on to intake.
 
@@ -30,7 +33,7 @@ Classification is the exception: if it gives no answer, the rules' mark stands, 
 docker compose up --build      # from the top folder. Nothing is saved, and the models are stand-ins
 curl -X POST localhost:8080/api/items -H 'content-type: application/json' -d '{"channel":"web","text":"I saw Ray Colter at the truck stop.","caseHint":"DN-401"}'
 curl -N localhost:8080/api/events -H 'last-event-id: 0'
-curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
+curl localhost:8080/api/reviews
 ```
 
 ## What's here
@@ -41,6 +44,12 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 | `dragnet/__main__.py` | Starts one agent: `python -m dragnet intake` |
 | `dragnet/agents.py` | What each agent asks its model, and what code does with the answer |
 | `dragnet/worker.py` | Claims, retries, and handing on |
+| `dragnet/prompts.py` | What the case agent, the skeptic, the liaison, and Contact are told, and the checks in code on their answers |
+| `dragnet/review.py` | What happens when an agent is stuck: new tries, the queue for a person, and what the agents learn from it |
+| `dragnet/texting.py` | Follow-up questions: when one may be asked, links, addresses, and answers |
+| `dragnet/cameras.py` | The simulated camera check |
+| `dragnet/abroad.py` | Does a tip name a place outside the USA? Only for the CIA |
+| `dragnet/logs.py` | Reads Log Analytics for the System logs page |
 | `dragnet/llm.py` | The only place that calls a model |
 | `dragnet/store.py` | What is kept, and the rules for changing it |
 | `dragnet/db.py` | Cosmos DB, and a stand-in in memory for tests |
@@ -48,9 +57,9 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 | `dragnet/tracing.py` | One trace for each item, across all containers |
 | `dragnet/cases.json` | The twenty. Only fills an empty database, once. To change a case after that, change it in Cosmos DB |
 | `dragnet/names.py` | Finds a name that is spelled the way it sounds |
-| `dragnet/people.py` | The cases, new people, and who is in custody |
+| `dragnet/people.py` | The cases, new people, who is in custody, and the automatic arrest |
 | `dragnet/images.py` | Stores finished drawings: `python -m dragnet.images 21 face.jpg arrest.jpg` |
-| `dragnet/exchange.py` | Decides who may be told, and queues it for an officer |
+| `dragnet/exchange.py` | Decides who may be told, queues what a person has to see, and tells nobody twice |
 | `dragnet/rules/` | The rules from `frontend/rules/`, in Python |
 
 ## Settings
@@ -107,6 +116,8 @@ To start over without deleting, press **Reset** in the control center, or call `
 
 - The job that draws new people. They stay silhouettes until someone runs `tools/faces/` and stores the result.
 - The agents only know the twenty. A tip about a new person isn't matched to that person's case.
+- Real text messages, and real cameras. Both are simulated on purpose.
+- Foreign police. By the owner's choice, a place abroad is treated like one at home.
 - Files, such as scans. Text and recordings can be sent.
 - A limit on how often one sender may post. There is only the daily limit for the models.
 - Agencies share one database. In a real system each would have its own.

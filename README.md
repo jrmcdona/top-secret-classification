@@ -1,26 +1,53 @@
 # Dragnet
 
 **Top secret classification.** 
-A simulated national manhunt network, built to look like a dark thriller and to run like a production system. Leads arrive by email, document, web, and phone. AI agents connect them. People decide.
+A simulated national manhunt network, built to look like a dark thriller and to run like a production system. Tips arrive by email, document, web, and phone. Seven AI agents work on them. Rules in code decide who is told, and people step in when it matters.
+
+**See it:** https://jrmcdona.github.io/top-secret-classification/
 
 **Everything here is fiction.** The people, faces, cases, and phone numbers are invented, and no real agency is involved.
 
 | | |
 |---|---|
-| [Requirements](docs/REQUIREMENTS.md) | The eleven scenarios and what the system must do |
+| [Requirements](docs/REQUIREMENTS.md) | The scenarios and what the system must do |
 | [Architecture](docs/ARCHITECTURE.md) | Parts, routing, agents, data, failures |
 | [Evals](docs/EVALS.md) | How we measure it, and today's scores |
-| [Control center](frontend/index.html) | The whole site: leads cross the network between the CIA, FBI, and police. The most wanted and every way to send a signal open over it |
+| [Control center](frontend/index.html) | The whole site: tips cross the network between the CIA, FBI, and police. The most wanted and every way to send a tip open over it |
 
 ## Status
 
 | Part | State |
 |---|---|
-| Website | Works. Tips stay in the browser |
-| Control center | Works, worldwide. The sample cases are scripted. New signals are read live by a model when the page runs on claude.ai. The rules it follows are real code |
+| **Live** | Works. The page plays what the back end really does, one tip at a time |
+| **Demo** | Works without a back end. The cases are scripted. The rules it follows are real code |
 | Classification, routing, sharing, and Sentinel rules | Work, with evals. Danger detection and classification need a model |
-| API | Works on Cosmos DB, with 20 evals for each route. Not yet connected to the website |
-| Agents | Intake, case, skeptic, and liaison work, each in its own container. The others are a design |
+| API | Works on Cosmos DB: 19 routes and 2 health checks, with at least 20 evals for each of the 19 |
+| Agents | All seven work, each in its own container |
+| Simulated on purpose | The tipper's phone, and the camera check. Nothing is texted, and no camera is used |
+
+## The agents
+
+| Agent | Job | Model |
+|---|---|---|
+| Transcriber | Turns a recording into words | gpt-4o-transcribe-diarize |
+| Classification | Judges how secret a tip is. Can raise the mark, never lower it | GPT-6 Luna |
+| Fact Finder (`intake`) | Takes out the facts, with exact quotes, and says who it is about | GPT-6 Luna |
+| Case agent | Compares them with the person's file: act, watch, or discard | GPT-6.1 Sol |
+| Skeptic | Looks for what is wrong with that | gpt-oss-120b |
+| Liaison | Picks which agencies to alert, and writes the report | GPT-6.1 Sol |
+| Contact | Texts the tipper when something is missing | GPT-6 Luna |
+
+The Router, the sharing rules, Sentinel, the camera check, and the automatic arrest are code. Grok 4.7 and text-embedding-3-small are deployed too, and nothing uses them yet.
+
+## Show it to someone
+
+1. Open the site on a computer, and press **Live**. The agents have to be on: `bash infra/demo.sh on`.
+2. Open **Most wanted**, and pick someone who isn't in custody.
+3. At the bottom of their details, open **Secret: a tip that should pass**. Press **Use this tip**, then **Send it**. The address is copied.
+4. When the phone asks for the address, paste it, and press **Send**.
+5. The cameras look for a match, and the case agent and the skeptic decide. If they agree, there is an arrest.
+
+The models really decide, so it can end in a case folder instead. **Reset** clears the room for everyone, and sets all twenty loose.
 
 ## Run it
 
@@ -35,13 +62,13 @@ npm run evals
 ```text
 frontend/      the site: index.html is all of it. ops.html only forwards old links
   rules/       classification, routing, sharing, Sentinel. Runs in the browser and in the evals
-  room/        the control center's globe, places, and evidence screen
+  room/        the control center: globe, live room, phone, cameras, case folder, arrest film, and the demo tips
   assets/      portraits
 backend/       the API and the agents, in Python. Each runs in a container
 infra/         sets up Azure and deploys to it
 contracts/     what both sides must agree on: the API, the records, and golden answers
 evals/         labeled cases and scoring
-docs/          requirements, architecture, evals, and the prompt that starts the back end
+docs/          requirements, architecture, evals, a picture of the workflow, and older prompts
 tools/faces/   renders the portraits
 ```
 

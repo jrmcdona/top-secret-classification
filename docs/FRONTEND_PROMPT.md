@@ -1,5 +1,7 @@
 # Prompt for the front end
 
+> **Out of date.** This was one task, and it is done. See [the README](../README.md) for what exists, and [contracts/API.md](../contracts/API.md) for every route.
+
 Pull main and make a new branch from it. Don't use control-center any more: all of it is in main. The back end is live in Azure. Test the site against it, fix what doesn't match, then open a PR into main. Merging to main puts the site and the back end live, once the checks pass.
 
 Don't press Reset or call DELETE /api/data on the live system until the project's owner says so. The test data there is to stay.
