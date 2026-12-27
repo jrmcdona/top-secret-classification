@@ -31,6 +31,12 @@ export const history = () => call("/api/hops", { ms: 30000 });
 /** Makes everything so far inactive. Nothing is deleted. The route that does delete is left out of the pages on purpose */
 export const reset = () => call("/api/reset", { method: "POST", ms: 60000 });
 
+/** What the back end writes in its logs, newest first. The reason comes along when they can't be read */
+export async function logs() {
+  let r; try { r = await fetch(`${BASE}/api/logs`, { signal: AbortSignal.timeout(30000), credentials: "omit", cache: "no-store" }); } catch { throw new ApiError(0, SAYS[0]); }
+  const body = await r.json().catch(() => ({})); if (!r.ok) throw new ApiError(r.status, r.status === 503 && typeof body.detail === "string" ? body.detail : r.status === 404 ? "This back end doesn’t have the logs yet" : "The logs can’t be read right now"); return body.logs;
+}
+
 /** Live hops. Goes on where it was after a break, so none is missed. A fetch, because EventSource gives up for good after an error. */
 export function events(hop, state, from = null) {
   let last = from, stop = null, over = false;

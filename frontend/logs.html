@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dragnet system logs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#dcd9d2;--dim:#919a9a;--line:#1d2a2d;--teal:#7fbcc7;--red:#ff5a50;--amber:#e9b44c;--blood:#8f1215;--cd:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}body{margin:0;background:#020303;color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",system-ui,sans-serif;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+h1,p,ol{margin:0;padding:0}ol{list-style:none}[hidden]{display:none!important}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button,select,input{font:500 16px Barlow,system-ui,sans-serif;color:inherit;min-height:42px;background:#060a0b;border:1px solid #46595d;padding:0 13px}button{cursor:pointer}button:hover{border-color:var(--ink)}
+header{display:flex;align-items:center;gap:20px;padding:9px 18px;background:var(--blood);color:#fff}h1{font:600 24px/1 var(--cd)}#net{background:#fff;color:#7a0d10;font:600 18px/1 var(--cd);padding:6px 10px 4px}#net.bad{background:#000;color:#fff}header p{flex:1}header a{color:#fff;text-underline-offset:4px}
+#bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}#bar label{display:flex;align-items:center;gap:8px;color:var(--dim)}#q{width:min(360px,30vw)}#n{margin-left:auto;color:var(--dim)}
+#box{overflow:auto;position:relative}#list li{display:grid;grid-template-columns:104px 128px 84px minmax(0,1fr);gap:14px;padding:7px 18px;border-bottom:1px solid #0f1719;font:14px/1.5 ui-monospace,Consolas,"Cascadia Mono",Menlo,monospace}
+#list time{color:var(--dim);font-variant-numeric:tabular-nums}#list b{font:600 17px/1.25 var(--cd);color:var(--ink)}#list b.ai{color:#7ee6f2}#list i{font-style:normal;color:var(--dim)}#list pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+#list .warning i{color:var(--amber)}#list .error i{color:var(--red);font-weight:600}#list .error{background:#1c0709}#list .error pre{color:#ffd9d6}#list .new{animation:in 2.4s}@keyframes in{from{background:#0b4651}}
+#note{padding:60px 18px;max-width:62ch;margin:0 auto;font-size:19px;text-align:center}footer{padding:9px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:15px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header><h1>System logs</h1><b id="net" role="status">Connecting</b><p>What the API and the agents write, straight from Log Analytics.</p><a href="index.html">Control center</a></header>
+<div id="bar"><label for="app">From <select id="app"><option value="">Everything</option></select></label><label for="lv">Show <select id="lv"><option value="">All lines</option><option value="warning">Warnings and errors</option><option value="error">Errors only</option></select></label><label for="q">Find <input id="q" type="search" autocomplete="off"></label><button id="hold" type="button" aria-pressed="false">Pause</button><span id="n"></span></div>
+<main id="box" tabindex="0" aria-label="Log lines, newest first"><p id="note">Reading the logs.</p><ol id="list"></ol></main>
+<footer>A line usually shows up 20 seconds to 3 minutes after it was written, because Azure collects it first. Addresses and keys are hidden. Health checks are left out.</footer>
+<script src="config.js"></script>
+<script type="module">
+import * as api from "./room/api.js";
+import { AGENTS } from "./room/agents.js";
+const $=(i)=>document.getElementById(i),KEEP=2000,EVERY=5000,NAMES={api:"API",transcriber:"Transcriber",...Object.fromEntries(Object.entries(AGENTS).map(([k,[t]])=>[k,t]))},RANK={info:0,warning:1,error:2};
+let lines=[],known=new Set(),fresh=new Set(),held=false,first=true;
+const nameOf=(a)=>NAMES[a]??(a||"Unknown"),net=(t,bad)=>{$("net").textContent=t;$("net").className=bad?"bad":""};
+const fits=(l)=>(!$("app").value||l.app===$("app").value)&&RANK[l.level]>=(RANK[$("lv").value]??0)&&(!$("q").value.trim()||`${nameOf(l.app)} ${l.text}`.toLowerCase().includes($("q").value.trim().toLowerCase()));
+// Words in a log can come from a visitor, so they are only ever put in as text
+const row=(l)=>{const li=document.createElement("li"),t=document.createElement("time"),b=document.createElement("b"),i=document.createElement("i"),p=document.createElement("pre"),d=new Date(l.at);t.dateTime=l.at;t.textContent=d.toLocaleTimeString("en-GB");t.title=d.toLocaleString();b.textContent=nameOf(l.app);if(l.app!=="api")b.className="ai";i.textContent=l.source==="azure"&&l.level==="info"?"azure":l.level;p.textContent=l.text;li.className=l.level+(fresh.has(l.id)?" new":"");li.append(t,b,i,p);return li};
+function draw(){const show=lines.filter(fits),top=$("box").scrollTop,tall=$("box").scrollHeight;$("list").replaceChildren(...show.map(row));if(top>40)$("box").scrollTop=top+$("box").scrollHeight-tall;   // someone who is reading further down stays where they are
+  $("n").textContent=lines.length?`${show.length} of ${lines.length} lines`:"";$("note").hidden=show.length>0;if(!show.length)$("note").textContent=lines.length?"No line fits. Change what is shown above.":"No lines in the last day. The agents write only while they are on.";fresh.clear()}
+function apps(){const now=[...new Set(lines.map((l)=>l.app))].sort((a,b)=>nameOf(a).localeCompare(nameOf(b))),had=[...$("app").options].slice(1).map((o)=>o.value);if(now.join()===had.join())return;const v=$("app").value;$("app").length=1;for(const a of new Set([...now,...(v?[v]:[])]))$("app").add(new Option(nameOf(a),a));$("app").value=v}
+async function look(){
+  try{const got=(await api.logs()).filter((l)=>!known.has(l.id));if(held)return;for(const l of got){known.add(l.id);if(!first)fresh.add(l.id)}
+    if(got.length||first){lines=[...got,...lines].sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:0).slice(0,KEEP);known=new Set(lines.map((l)=>l.id));apps();first=false;draw()}net("Live")}
+  catch(e){if(held)return;net("No line",true);if(!lines.length){$("note").hidden=false;$("note").textContent=`${e.message.replace(/\.$/,"")}. Trying again.`}}}
+$("hold").onclick=()=>{held=!held;$("hold").textContent=held?"Go on":"Pause";$("hold").setAttribute("aria-pressed",held);net(held?"Paused":"Live");if(!held)look()};
+for(const i of ["app","lv"])$(i).onchange=draw;$("q").oninput=draw;
+if(api.on)(async()=>{for(;;){if(!held&&!document.hidden)await look();await new Promise((k)=>setTimeout(k,EVERY))}})();
+else{net("No line",true);$("note").textContent="This copy has no back end, so there are no logs to show."}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!held&&api.on)look()});
+</script>
+</body>
+</html>

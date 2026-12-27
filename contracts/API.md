@@ -26,6 +26,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `GET /api/hops` | What has happened since the last reset, so that a page doesn't open empty: the latest 400 messages. Anyone may read it, as with `events` | `{ "last": 123, "hops": [ … ] }`. Send `last` as `Last-Event-ID` to go on from there |
 | `POST /api/reset` | Starts over. Everything so far becomes inactive: kept, but not shown and not worked on | `204` |
 | `DELETE /api/data` | Deletes everything for good. **No page calls it.** Needs the passcode and `{ "confirm": "delete everything" }` | `200` with how many were `deleted`, `422` without the words |
+| `GET /api/logs` | What the API and the agents wrote in their logs, for the System logs page. The newest 500 lines of the last day. See [logs](#logs) | `{ "asOf": "…", "logs": [ … ] }`, or `503` with the reason |
 | `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
 | `GET /api/releases` | What is waiting for a release officer| Decisions with the exact text to be sent |
 | `POST /api/releases/{id}` | `{ "approve": true }` | `204`, `409` if already decided, or `404` |
@@ -64,6 +65,20 @@ A `500` is a mistake in the back end. Please report it. `GET /healthz` and `GET 
 ```bash
 curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
 ```
+
+## Logs
+
+```json
+{ "asOf": "2026-12-26T10:00:05Z", "logs": [
+  { "id": "9f2c…", "at": "2026-12-26T10:00:01Z", "app": "intake", "source": "app", "level": "info", "text": "INFO: intake is awake" } ] }
+```
+
+- Newest first. `source` is `app` for what our code wrote, and `azure` for what Azure says about the container. `level` is `info`, `warning` or `error`.
+- `id` is the same each time, so a page that asks again can tell which lines are new. **A line can arrive late, and between older ones.** Ask every 5 seconds. Asking faster gives the same answer.
+- They come from Log Analytics, which gets a line some time after it was written: 20 seconds to 3 minutes on average, by Azure's own account.
+- Addresses, keys, tokens, emails, and Azure's own numbers are replaced by words such as `[ip]`. The checks that keep the API awake, and calls to this route, are left out.
+- Show a line as text, never as HTML. Visitors can put words in it.
+- `503`: switched off, not allowed yet, or out of reach. `detail` says which.
 
 ## A new item
 

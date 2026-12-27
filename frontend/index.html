@@ -55,7 +55,7 @@ button,select{font:500 16px Barlow,system-ui,sans-serif;color:inherit;min-height
 </style>
 <div id="news" role="dialog" aria-label="A fictional FBI arrest" hidden></div>
 <div id="room">
-<header id="top"><h1>TOP SECRET</h1><b id="net" hidden></b><p>A work of fiction. No real case, person or system is shown.</p><ul id="zones" aria-label="World clocks"></ul><span id="clock">03:14</span><button type="button" id="board">Most wanted</button></header>
+<header id="top"><h1>TOP SECRET</h1><b id="net" hidden></b><p>A work of fiction. No real case, person or system is shown.</p><ul id="zones" aria-label="World clocks"></ul><span id="clock">03:14</span><a id="logs" href="logs.html" target="_blank" rel="noopener" hidden>System logs</a><button type="button" id="board">Most wanted</button></header>
 <div id="left"><section id="ev" aria-label="The evidence"><h2 id="kind">Waiting</h2><span id="lvl" class="scan" hidden></span><div id="item"></div><div id="cmp" aria-live="polite" hidden></div></section>
 <section id="file" aria-label="The person"><div id="face"><img id="img" alt="" hidden><p id="arrested" hidden><b>In custody</b></p></div><div id="about"><h2 id="name"></h2><p id="crime"></p><button id="newp" hidden>Open a new case</button><ul id="who" aria-label="Who may know"></ul></div></section></div>
 <style>
@@ -307,6 +307,7 @@ function goLive(){
   document.body.classList.add("live");$("net").hidden=false;$("net").textContent="Connecting";$("via").querySelector("[value=stations]").remove();$("cop").textContent="Say it or write it. It goes to the real network, and the agents read it. Invented people only.";$("play").textContent="Live";setInterval(()=>{const d=new Date();clock=d.getHours()*3600+d.getMinutes()*60;$("clock").textContent=hhmm();zones()},1000);
   LINKS.push(["transcriber","classify"]);
   net=startLive({$,hush,esc,say,log,send,tone,voice,evidence,type,wave,KIND,WORD,nameOf,verdict,stamp,answered:()=>{if(!opened||$("agent").hidden)return;if(net.agent(opened.k).about===opened.about)showAgent(opened.k)},restamp:()=>stamp(onCase),sum,total,tick,hhmm,stage,beacon,calm,empty:()=>{globe.arcs=[];stamp(null);stage(null);spot("No signals yet")},sentinel:sentinelSays,known:(k)=>!!(HQ[k]||BEHIND[k]||FIELD[k]||SRC.includes(k)),hurry:(v)=>{skip=v}})}
+if(api.on)$("logs").hidden=false;
 // Two ways in. The demo always works. Live needs the back end, so a copy without one sends you to the site that has it
 const enter=()=>{$("gate").classList.add("off");setTimeout(()=>$("gate").hidden=true,1700);sound(true);$("net").hidden=false};
 $("enter").onclick=()=>{$("net").textContent="Demo";enter();start()};

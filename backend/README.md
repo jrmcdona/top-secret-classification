@@ -63,6 +63,7 @@ curl localhost:8080/api/releases -H 'authorization: Bearer local-officer'
 | `AZURE_CLIENT_ID` | Which identity to use, in Azure. There are no keys |
 | `IMAGES_URL` | Where drawings are, such as `https://….blob.core.windows.net/subjects`. Without it none are shown |
 | `RECORDINGS_URL` | Where recordings are kept, such as `https://….blob.core.windows.net/recordings`. Without it `POST /api/recordings` answers `503` |
+| `LOGS_WORKSPACE` | The Log Analytics workspace for the System logs page. Without it `GET /api/logs` answers `503`, or on one machine shows what this process writes |
 | `DAILY_RECORDINGS` | How many recordings a day are taken. 50 unless set |
 | `CORS_ORIGINS` | Websites that may call the API, with commas between |
 | `DAILY_ITEMS` | How many items a day may go to the models. 200 unless set |
@@ -82,6 +83,16 @@ az containerapp secret show -g dragnet -n dragnet-api --secret-name officer-pass
 Copy the values that `setup.sh` prints into the repo's settings on GitHub. From then on, every push to `main` that passes the tests is deployed. The demo stays on or off, as it was.
 
 **Voice is switched on** by the variable `VOICE` with the value `true` in the repo's settings on GitHub. It costs about 0.006 dollars a minute of sound, at most about 0.60 a day, and one more container while the demo is on. To switch it off, delete the variable, deploy, and delete the app `dragnet-transcriber`. In a new resource group, run `infra/setup.sh` first.
+
+**The System logs page** reads Log Analytics. The API has to be allowed to, once, by the owner of the subscription. `infra/setup.sh` does it for a new resource group. In one that exists, run this in Cloud Shell. It costs nothing, and takes a few minutes to work:
+
+```bash
+az role assignment create --role "Log Analytics Reader" --assignee-principal-type ServicePrincipal \
+  --assignee-object-id "$(az identity show -g dragnet -n dragnet-app --query principalId -o tsv)" \
+  --scope "$(az monitor log-analytics workspace show -g dragnet -n dragnet-logs --query id -o tsv)"
+```
+
+Anyone with the link can open that page, as nobody signs in. `backend/dragnet/logs.py` takes out addresses, keys, and Azure's numbers first. So never write a tip's words, a contact, or a secret to a log.
 
 **To delete everything**, for good: tips, recordings, messages, releases, decisions, new people, and arrests. The twenty stay. No page can do this.
 

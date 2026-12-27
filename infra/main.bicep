@@ -15,6 +15,7 @@ var roles = {
   contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c'
   secretsUser: '4633458b-17de-408a-b874-0445c86b69e6'
   blobContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+  logsReader: '73c42c96-874c-492b-b04d-ab87d138a893' // Log Analytics Reader
   cognitiveServicesUser: 'a97b65f3-24c7-4388-baec-2e87135dc908'
 }
 
@@ -189,6 +190,17 @@ resource appPulls 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalId: appIdentity.properties.principalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.acrPull)
+  }
+}
+
+// For the System logs page. The API asks the workspace, and takes addresses and keys out before anyone sees a line.
+resource appReadsLogs 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(logs.id, appIdentity.id, roles.logsReader)
+  scope: logs
+  properties: {
+    principalId: appIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.logsReader)
   }
 }
 
