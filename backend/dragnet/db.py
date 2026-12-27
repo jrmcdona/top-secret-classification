@@ -38,7 +38,10 @@ QUERIES = {
     "subjects": Query("hops", "c.type = 'subject'", "number", lambda d, p: d["type"] == "subject"),
     "reviews": Query("items", "(c.review.state = 'open' or c.review.state = 'trying') and c.arrival > @since", "rank",
                      lambda d, p: (d.get("review") or {}).get("state") in ("open", "trying") and d["arrival"] > p["since"]),
+    "alerts": Query("items", "(c.route.alert = true or c.steps.intake.danger = true) and not is_defined(c.alertSeen) and c.arrival > @since", "arrival",
+                    lambda d, p: bool((d.get("route") or {}).get("alert") or (d["steps"].get("intake") or {}).get("danger")) and "alertSeen" not in d and d["arrival"] > p["since"]),
     "lessons": Query("releases", "c.type = 'lesson'", "rank", lambda d, p: d["type"] == "lesson"),
+    "told": Query("releases", "c.type = 'release'", "createdAt", lambda d, p: d["type"] == "release"),
     "waiting": Query("releases", "c.type = 'release' and c.status = 'waiting'", "rank", lambda d, p: d["type"] == "release" and d["status"] == "waiting"),
 }
 

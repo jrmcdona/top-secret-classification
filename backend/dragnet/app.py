@@ -190,7 +190,7 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
             raise HTTPException(409, "This item already has a case")
         return result
 
-    # For a person at the screen. No agent may call these, and nothing in agents.py leads here.
+    # For a person at the screen. No model decides an arrest. Code makes one by itself in one case only: see people.close_in.
     @app.post("/api/arrests", status_code=201)
     async def add_arrest(new: NewArrest, request: Request):
         result = await people.arrest(request.app.state.db, new.caseId, NAME)
@@ -283,6 +283,8 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
     async def decide(release_id: str, d: Decision, request: Request):
         ok = release_id.isascii() and release_id.isprintable()
         result = await store.decide_release(request.app.state.db, release_id, d.approve, NAME) if ok else "missing"
+        if result != "missing" and release_id.endswith("_local"):  # also when it was decided before: whoever did may have stopped right after
+            await people.close_in(request.app.state.db, "itm_" + release_id.removeprefix("rel_").rpartition("_")[0])
         if result == "missing":
             raise HTTPException(404, "No such release")
         if result == "decided":

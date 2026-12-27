@@ -149,7 +149,7 @@ The FBI goes into a hotel room and takes one of the twenty.
 
 - The control center sees it first, as **flash traffic** from the field team's camera: team in position, entry, subject in custody.
 - The public finds out last, outside in the rain, as **breaking news**. A command center doesn't call it that. A newsroom does.
-- It happens only in the USA, because the FBI can't arrest anyone abroad.
+- Abroad, the police of that country make it. The FBI works with them.
 - The person who is led out is the person who was arrested: the same face, hair, and build as their portrait.
 - A person presses the button. No agent can start it.
 - No weapons and no violence are shown. The word "Fiction" stays on screen the whole time, so a screenshot can't pass for news.
@@ -184,7 +184,7 @@ The control center shows what the real network does, as it happens.
 - The four agents stand on the wall, also in story mode. Press one to read its full answer: facts with the words that say so, reasons, doubts, what it wrote, and the model it used. In story mode the panel says that the answer is scripted.
 - Nobody signs in. Whoever opens the site can read items, play recordings, decide releases, open a case, make an arrest, and reset. That is the owner's choice for a demo with invented people. Only deleting everything for good needs a passcode.
 - The officer reads the exact text before it is released. What was sent at once, because a life was at risk, is reviewed afterwards.
-- Only a person at the screen can open a case, make an arrest, or reset. No agent does.
+- Only a person at the screen can open a case or reset. **An arrest is made by itself** when the case agent says act, the skeptic agrees, and the local police have been told. That is a rule in code. A person can also order one.
 - If the back end is down, the site says so, a tip is kept so that it can be sent again, and the story still plays.
 
 ## What the system must do
@@ -274,5 +274,5 @@ The control center is the whole site.
 - The globe shows the red line of the signal on the screen, and no others.
 - **System logs** opens a page of its own: what the API and the agents write, from Log Analytics, as it comes in. It can be searched, filtered, and paused. It is there only where there is a back end.
 - In **Live**, the map goes to the place a tip names, such as Austin, Texas. Everywhere tips say this person was is numbered in order and joined by dashes, from the last known place on. These are alleged sightings: they are drawn, and change no mark, route, or case file. When no place is clearly named, the map stays at the last known one.
-- **Needs a person** is the first button in **Live**, and is red with a number when something waits. It holds every tip that an agent could not finish: why it stopped, what it wanted to do, and the doubts. A person says go ahead, try again, or file it. An agent first tries to solve it itself, and learns from what people decide.
+- **Duty officer** is the first button in **Live**, and red with a number when something waits. **Duty officer** on the map shows the same number and opens the same list. One list, in this order: danger that nobody has looked at yet, tips that an agent could not finish, and messages that are ready to send to another agency. Nothing opens by itself. What a person sends travels from the duty officer across the map. An agent first tries to solve a problem itself, and learns from what people decide.
 - When nothing is happening, the room says **Waiting for a new tip**, how many came in so far, and when the last one did. The tip on the left is then marked as the last one.

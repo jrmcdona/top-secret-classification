@@ -139,5 +139,5 @@ def test_a_raised_mark_changes_what_the_exchange_decides():
     plan = {"needs": ["state"], "headline": "Our man inside says Ray Colter moves on Sunday.", "tearline": "Ray Colter may move on Sunday."}
     before = through(said("Sensitive"), Plan=plan)[0]
     after = through(said("Top Secret", REAL), Plan=plan)[0]
-    (a,), (b,) = ([r for r in db.docs["releases"].values() if r["type"] == "release"] for db in (before, after))
+    (a,), (b,) = ([r for r in db.docs["releases"].values() if r["type"] == "release" and r["to"] == "state"] for db in (before, after))
     assert (a["verdict"], b["verdict"]) == ("full", "tearline") and "inside" not in b["text"]
