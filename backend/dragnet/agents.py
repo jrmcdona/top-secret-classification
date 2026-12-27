@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from . import exchange
 from .audio import ENDING
-from .llm import FAST, MARKING, REASON, SKEPTIC, SPEECH, ModelFailed
+from .llm import FAST, REASON, SKEPTIC, SPEECH, ModelFailed
 from .names import spelled_right
 from .rules.classify import LEVELS
 from .rules.policy import AGENCIES
@@ -38,7 +38,7 @@ class Fact(BaseModel):
 
 
 class Intake(BaseModel):
-    danger: bool = Field(description="Someone is in danger or may soon be hurt, or a wanted person is at a known place at this moment")
+    danger: bool = Field(description="True if someone is being hurt, held, threatened, or may soon be, or if the words say that a wanted person is there now, while the sender writes")
     caseCode: str | None = Field(description="The code of the fugitive it is about, or null if it isn't clear")
     facts: Annotated[list[Fact], Field(max_length=8)]
 
@@ -117,7 +117,7 @@ async def classify(db, item: dict, llm) -> Result:
             if len(text) > MAX_TEXT:
                 raise ModelFailed("too long for the agents")
             a, model = await llm.ask(
-                MARKING, "You decide how secret one item for a manhunt network is. Ask in this order, and stop at the first yes. "
+                FAST, "You decide how secret one item for a manhunt network is. Ask in this order, and stop at the first yes. "
                 "1. Does it give away a secret way of knowing? Top Secret. 2. Could someone be hurt, or a planned operation fail, if it got out? Secret. "
                 "3. Is it about a wanted person or police work? Sensitive. 4. Otherwise Unclassified. "
                 "Judge what the words give away, also when they don't say it outright. But go by what is there: don't imagine a secret source behind an ordinary tip. "
@@ -151,7 +151,11 @@ async def intake(db, item: dict, llm) -> Result:
             raise ModelFailed("too long for the agents")
         a, model = await llm.ask(
             FAST, "You read one tip for a manhunt network. Take out the facts that could help to find a fugitive, each with the exact words that say so. "
-            "Say which fugitive it is about, and whether it suggests danger right now. Past sightings and danger that is over are not danger.",
+            "Say which fugitive it is about, and whether a duty officer must be woken for it now. There are two reasons to wake one. "
+            "1. Someone is being hurt, held, or threatened, or may soon be. It is often only hinted at. When in doubt about this one, say danger. "
+            "2. The wanted person is still there while the sender writes: \"he is at my counter\", \"I can see her\". "
+            "A sighting in the past tense is not danger, even without a time and with a place: \"I saw him at the station\" can wait. "
+            "Nor is where someone lives, what they drive, or danger that is over. Being wanted is not danger by itself.",
             {"channel": item["channel"], "text": text, "fugitives": [{"code": c["code"], "name": c["n"], "aka": c["aka"], "car": c["car"]} for c in await cases(db)]}, Intake)
     except ModelFailed as e:
         return _person("intake", "A tip could not be checked for danger. A person has to read it now", e)
