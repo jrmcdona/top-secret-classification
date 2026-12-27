@@ -20,7 +20,7 @@ RULES FOR EVERY ANSWER
 CASE = """You work one fugitive's case. Compare the new facts with what is known, and recommend what to do with the tip.
 
 COMPARE, one by one
-- Place and time: could this person be there, given the last known place and the days between? Look at the trail.
+- Place and time: could this person be there, given the last known place and the days between? Look at the trail. A new city or country alone never contradicts: only too little time to get there does.
 - Looks: height, hair, eyes, marks. A mark that few people have counts most.
 - Car, habits, and company.
 - Give each as: fits, contradicts, or not said. "Not said" never counts as "fits".
@@ -53,6 +53,7 @@ LOOK FOR
 - a recommendation that says more than the evidence does
 
 BE FAIR
+People on the run move. Another city or country than the last known one is what you should expect, and no contradiction. It only counts against the tip if there wasn't enough time to get there.
 To act means that officers go and check. It is not an arrest, and a tip is never proof, so missing proof is no reason to disagree. Neither is a detail that nobody mentioned.
 Disagree if something contradicts the match, or if fewer than two distinctive details support it. Otherwise agree.
 List real doubts either way, the strongest first, each about something in the evidence. No doubt is better than an invented one.

@@ -166,7 +166,7 @@ In Azure, the same cases can run in [Foundry evaluations](https://learn.microsof
 ## Places and demo tips
 
 - `evals/places.mjs`: does the globe find the place that a tip names? 34 of 34 tips, and all 80 places in the case files. It is only drawing: a miss changes no mark, route, or release.
-- `evals/demo-tips.mjs`: is each of the twenty secret tips about the right person, with a place the globe finds, and nothing that wakes anyone? 121 of 121 checks. **It doesn't show that the real agents say act.** That has been seen on the live system, and not measured.
+- `evals/demo-tips.mjs`: is each of the twenty secret tips about the right person, with a place the globe finds, and nothing that wakes anyone? 141 of 141 checks. **It doesn't show that the real agents say act.** That has been seen on the live system, and not measured.
 
 ## New people
 
