@@ -104,7 +104,7 @@ export function startLive(x) {
     shownAt = ""; x.stage(byCode(h.caseId)); person(); await x.tick(fresh ? 1500 : 500); if (fresh) x.beacon(h.says);
     const before = fresh ? [] : past.get(h.itemId) ?? []; for (const p of before) { if (p.kind === "mark") level(levelOf(p)); shared(p); }
     if (phone.id !== h.itemId && !phone.open) $("phone").hidden = true;
-    if (await read(fresh) && !fresh) { if (item.thread?.length && !phone.open) texts(item); if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700); await whereabouts(fresh);
+    if (await read(fresh) && !fresh) { if (item.thread?.length && !phone.open && (item.texting === "asked" || up)) texts(item); if (item.held) level("Secret"); else if (item.mark) level(item.mark.level); answers(); } if (fresh) await x.tick(1700); await whereabouts(fresh);
   }
   // ---- The tipper's phone, simulated. Contact's questions come in on it, and whoever is at the screen answers ----
   const phone = { id: null, open: false };
@@ -151,10 +151,10 @@ export function startLive(x) {
   const level = (l, hit) => { $("lvl").hidden = false; $("lvl").textContent = l; $("lvl").className = hit ? "hit" : ""; };
 
   // ---- How it ends. A tip never just stops: an arrest, a question on the phone, or a folder that shows where it went ----
-  const acted = new Set(), closed = new Set();
+  const acted = new Set(), closed = new Set(), moved = new Set();   // moved: something happened to it while this page was open. Older tips have had their ending
   /** Looks whether the agents are done with the tip on the screen, and plays its ending once */
   async function finish() {
-    const me = cur; if (!me || acted.has(me.itemId)) return;
+    const me = cur; if (!me || !moved.has(me.itemId) || acted.has(me.itemId)) return;
     for (let i = 0; i < 9; i++) {
       const it = await api.getItem(me.itemId).catch(() => null), l = past.get(me.itemId) ?? [], last = l.at(-1); if (cur !== me || q.length || !it || it.texting === "asked") return;
       const waits = (it.review && it.review.state !== "closed") || ["waiting", "needs_listener", "failed"].includes(it.status), plain = it.status === "routed" && it.route?.endpoint === "rules", asking = last?.to === "contact" && last.kind === "ask";
@@ -169,6 +169,7 @@ export function startLive(x) {
 
   // ---- One message ----
   async function show(h) {
+    moved.add(h.itemId);
     const fresh = h.kind === "arrive"; if (fresh) heading(h, h.at); if (cur?.itemId !== h.itemId) await focus(h, fresh); keep(h); count(h);
     if (h.caseId && h.caseId !== cur.caseId) { cur.caseId = h.caseId; name(h.itemId, h.caseId); person(); if (item && claim(item)) shownAt = ""; else x.stage(byCode(h.caseId)); await whereabouts(false); await x.tick(1500); }
     const bad = h.kind === "alert"; x.say(h.says); if (!fresh) x.log(h.says, bad ? "bad" : "", h.at); x.tone(bad ? 660 : h.kind === "deny" ? 110 : 320, .16, .1);
@@ -186,7 +187,7 @@ export function startLive(x) {
   }
   (async () => { for (;;) { if (!q.length) { if (busy) { busy = false; x.hurry(false); await sleep(600); if (!q.length && await read()) { answers(); faces(); await finish().catch(console.error); } } await sleep(120); continue; } busy = true; let i = cur ? q.findIndex((h) => h.itemId === cur.itemId) : -1; if (i < 0) i = 0; const [h] = q.splice(i, 1); if (h.kind === "reset") { clear(); x.log(h.says, "new", h.at); continue; } x.hurry(q.length > 24); try { await show(h); } catch (e) { console.error(e); } } })();
   /** Empties the room, after a reset. The database keeps what was here */
-  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); acted.clear(); closed.clear(); $("filed").hidden = true; phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New tip to send one"); }
+  function clear() { stopTape(); cur = item = null; busy = false; q.length = 0; waiting = []; stuck = []; notes.clear(); $("queue").hidden = true; past.clear(); heads.clear(); said.clear(); shownAt = ""; sentBy.clear(); custody.clear(); acted.clear(); closed.clear(); moved.clear(); $("filed").hidden = true; phone.id = null; phone.open = false; $("phone").hidden = true; $("item").replaceChildren(); $("who").replaceChildren(); $("log").replaceChildren(); $("cmp").hidden = $("lvl").hidden = $("newp").hidden = $("look").hidden = $("img").hidden = true; $("kind").textContent = "Incoming"; $("name").textContent = $("crime").textContent = ""; for (const k in x.sum) x.sum[k] = 0; x.total(); x.hurry(false); x.empty(); faces(); x.idle("Waiting for a new tip", "Press New tip to send one"); }
   /** Puts back what happened before this page was opened */
   async function restore() {
     let h; try { h = await api.history(); } catch (e) { x.log("What came in earlier can’t be read", "bad"); return null; } if (!h.hops.length) { x.empty(); x.idle("Waiting for a new tip", "Press New tip to send one"); x.voice("Waiting for a new tip"); return h.last; }
