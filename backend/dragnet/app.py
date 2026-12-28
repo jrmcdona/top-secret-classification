@@ -15,6 +15,7 @@ from starlette.datastructures import UploadFile
 from . import audio, people, review, store, texting, tracing, worker
 from .auth import NAME, officer
 from .db import Unavailable
+from .limits import SenderLimit
 from .logs import NoLogs
 from .models import Decision, NewArrest, NewItem, NewRecording, NewReply, NewSubject, ReviewDecision, Wipe
 from .settings import Settings
@@ -98,6 +99,7 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
     app.state.passcode = s.passcode
     senders = audio.Senders()
     app.add_middleware(BodyLimit)
+    app.add_middleware(SenderLimit, tips=s.tips, changes=s.changes)  # inside CORS, or a page could not read the answer
     if s.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(s.cors_origins), allow_methods=["GET", "POST", "DELETE"],
                            allow_headers=["authorization", "content-type", "last-event-id"])
@@ -208,8 +210,8 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
         return result
 
     @app.delete("/api/arrests", status_code=204)
-    async def free_everyone(request: Request):
-        await people.free_everyone(request.app.state.db, NAME)
+    async def free_everyone(request: Request, who: Officer):
+        await people.free_everyone(request.app.state.db, who)
         return Response(status_code=204)
 
     @app.get("/api/hops")
@@ -229,10 +231,10 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
 
     # No agent may call these either.
     @app.post("/api/reset", status_code=204)
-    async def reset(request: Request):
+    async def reset(request: Request, who: Officer):
         await store.reset(request.app.state.db)
-        await people.reset(request.app.state.db, NAME)
-        logging.getLogger("dragnet").warning("everything was reset by the %s", NAME)
+        await people.reset(request.app.state.db, who)
+        logging.getLogger("dragnet").warning("everything was reset by the %s", who)
         return Response(status_code=204)
 
     @app.delete("/api/data")

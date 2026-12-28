@@ -62,7 +62,7 @@ async def check(data: bytes, said: str) -> tuple[str, float]:
 
 
 class Senders:
-    """How many recordings each sender may send in an hour. Kept in memory only, so that nobody's address is ever stored.
+    """How much each sender may send in a while: here recordings in an hour, and in limits.py the rest. Kept in memory only, so that nobody's address is ever stored.
 
     Each copy of the API counts for itself. The limit for the day, in store.py, is the one that caps the cost.
     """

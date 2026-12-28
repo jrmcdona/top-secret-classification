@@ -1,4 +1,5 @@
-"""Nobody signs in: this is an open demo, and the project's owner chose that. Only deleting everything for good needs the passcode, from Key Vault.
+"""Nobody signs in: this is an open demo, and the project's owner chose that. Only what undoes everyone's work needs the passcode, from Key Vault:
+a reset, setting everyone loose, and deleting everything for good.
 Enough for invented people, not for real ones."""
 import secrets
 

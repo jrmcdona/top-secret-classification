@@ -2,6 +2,7 @@
 import os
 from dataclasses import dataclass, field
 
+from . import limits
 from .db import Cosmos, Memory
 from .llm import Fake, Foundry
 from .logs import Analytics, Here
@@ -17,6 +18,8 @@ class Settings:
     logs_workspace: str | None = None
     cors_origins: tuple[str, ...] = ()
     run_worker: bool = True
+    tips: tuple = limits.TIPS  # from one sender. Only a load test changes these
+    changes: tuple = limits.CHANGES
 
     @classmethod
     def from_env(cls) -> "Settings":
