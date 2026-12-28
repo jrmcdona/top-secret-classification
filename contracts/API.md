@@ -11,7 +11,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | **Demo** | `frontend/people.js` and the story in the browser | Not used |
 | **Live** | `GET /api/cases` and `GET /api/cases/{id}`, so from Cosmos DB. **Never from `people.js`** | Needed. If it is down, say so. Don't fill in with the demo's people |
 
-**Nobody signs in.** The project's owner chose this for the demo: anyone who has the address can read items, play recordings, decide releases, open cases, and make arrests. So only send invented people, and nothing private. **Three calls need the passcode:** `POST /api/reset`, `DELETE /api/arrests` and `DELETE /api/data`, with `Authorization: Bearer <passcode>`. Without it the answer is `401`. A person types it. Never keep it in code, a URL, or a log.
+**Nobody signs in.** The project's owner chose this for the demo: anyone who has the address can read items, play recordings, decide releases, open cases, make arrests, and reset. So only send invented people, and nothing private. **Two calls need the passcode:** `DELETE /api/arrests` and `DELETE /api/data`, with `Authorization: Bearer <passcode>`. Without it the answer is `401`. A person types it. Never keep it in code, a URL, or a log.
 
 **One sender can't flood it.** A sender is an internet address, so people in one office share these. Over a limit the answer is `429`, with a `Retry-After`. Reading is not limited.
 
@@ -33,7 +33,7 @@ The front end has [answered the back end's questions](#answers-from-the-front-en
 | `POST /api/arrests` | `{ "caseId": "DN-541" }`. For a person at the screen. See also [the automatic arrest](#the-automatic-arrest) | `201` with `id caseId at by`, `404`, or `409` if already in custody |
 | `DELETE /api/arrests` | Sets everyone loose, for the next demo. Needs the passcode | `204`, or `401` |
 | `GET /api/hops` | What has happened since the last reset, so that a page doesn't open empty: the latest 400 messages. Anyone may read it, as with `events` | `{ "last": 123, "hops": [ … ] }`. Send `last` as `Last-Event-ID` to go on from there |
-| `POST /api/reset` | Starts over. Everything so far becomes inactive: kept, but not shown and not worked on. Needs the passcode | `204`, or `401` |
+| `POST /api/reset` | Starts over. Everything so far becomes inactive: kept, but not shown and not worked on | `204` |
 | `DELETE /api/data` | Deletes everything for good. **No page calls it.** Needs the passcode and `{ "confirm": "delete everything" }` | `200` with how many were `deleted`, `422` without the words |
 | `GET /api/logs` | What the API and the agents wrote in their logs, for the System logs page. The newest 500 lines of the last day. See [logs](#logs) | `{ "asOf": "…", "logs": [ … ] }`, or `503` with the reason |
 | `GET /api/events` | Live messages for the operations room, as server-sent events named `hop`. Send `Last-Event-ID` to continue where you were | Hops, below |
@@ -49,7 +49,7 @@ Every error is JSON with a `detail`. It never repeats what was sent.
 | Status | Means | `detail` |
 |---|---|---|
 | `400` | A form that can't be read, or with more than one file. Only for `POST /api/recordings` | A sentence |
-| `401` | No passcode, or the wrong one. Only for `POST /api/reset`, `DELETE /api/arrests` and `DELETE /api/data`. Checked before anything else about the call, except how many came from you | A sentence |
+| `401` | No passcode, or the wrong one. Only for `DELETE /api/arrests` and `DELETE /api/data`. Checked before anything else about the call, except how many came from you | A sentence |
 | `404` | No such item, case, release, recording, or route. Also for an id that couldn't exist | A sentence |
 | `405` | The route is there, but not for this method | A sentence |
 | `409` | Already done: arrested, decided, or opened | A sentence |

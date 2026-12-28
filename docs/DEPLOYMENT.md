@@ -101,7 +101,7 @@ Everything is in one resource group, `dragnet`, in East US 2. Three files descri
 | AI resource `dragnet-ai-…` | Six models, paid by the token. An idle one costs nothing | By use. `DAILY_ITEMS` limits it to 200 tips a day |
 | Container registry | The images | About 5 dollars a month |
 | Storage | Recordings, for 90 days, and drawn faces | Very little |
-| Key Vault | One secret, `officer-passcode`. Only for a reset, setting everyone loose, and deleting everything | Very little |
+| Key Vault | One secret, `officer-passcode`. Only for setting everyone loose and deleting everything | Very little |
 | Log Analytics and Application Insights | Logs and traces, for 30 days | Limited to 1 GB a day |
 
 **With everything left on, expect about 30 to 100 dollars a month**, and the models on top. These are estimates from when it was set up. Look at Cost Management for the real numbers, and set a budget alert.
@@ -115,7 +115,7 @@ bash infra/setup.sh
 ```
 
 1. It shows what it will create and what that costs, and waits for you to type `yes`.
-2. It asks for a passcode of at least 20 characters. It is only needed to reset, to set everyone loose, and to delete everything.
+2. It asks for a passcode of at least 20 characters. It is only needed to set everyone loose and to delete everything.
 3. It prints the values for GitHub. Add them as above, and **`AZURE_RESOURCE_GROUP` last**.
 4. The next push to `main` deploys. The job's summary shows the address of the API.
 5. Put that address in `frontend/config.js`, and merge it.

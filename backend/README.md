@@ -110,7 +110,7 @@ Anyone with the link can open that page, as nobody signs in. `backend/dragnet/lo
 curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
 ```
 
-To start over without deleting, press **Reset** in the control center, or call `POST /api/reset` with the passcode in the same header.
+To start over without deleting, press **Reset** in the control center, or call `POST /api/reset`.
 
 ## What's missing
 

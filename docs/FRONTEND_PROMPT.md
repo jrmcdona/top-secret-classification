@@ -54,7 +54,7 @@ Read "Voice" in contracts/API.md. It is switched on in Azure. Each minute of sou
 
 ## Rules
 
-- Nobody signs in. The passcode is only for a reset, setting everyone loose, and deleting everything. Never put it in code, a URL, a commit or a log.
+- Nobody signs in. The passcode is only for setting everyone loose and deleting everything. Never put it in code, a URL, a commit or a log.
 - Everything is fiction. No real people, voices or cases, even in tests.
 - Subjects and arrests you create are real records, and subjects can't be deleted through the API. Create one or two, and list their codes in your report, so that the back end can remove them.
 - Cables are not built yet. Leave them out of live mode.

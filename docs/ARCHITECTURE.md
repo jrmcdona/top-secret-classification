@@ -278,7 +278,7 @@ A model call can be paid for twice if a worker dies between the answer and the s
 - **Access is enforced by a data service**, which adds the office filter to every query. Agents don't hold database credentials.
 - **Nobody opens a link** from a tipper, and no model sees one.
 - **No keys in code.** Services sign in with managed identities.
-- **Only the approval service can record a decision**, and only a person at the screen makes one. In this demo nobody signs in, so that can be anyone with the link. Only a reset, setting everyone loose, and deleting everything need a passcode. One sender can post 5 tips in a minute and 30 in an hour. Before real use, sign-in has to come back.
+- **Only the approval service can record a decision**, and only a person at the screen makes one. In this demo nobody signs in, so that can be anyone with the link. Only setting everyone loose and deleting everything need a passcode. One sender can post 5 tips in a minute and 30 in an hour. Before real use, sign-in has to come back.
 - **Before this ever touched real data** it would need legal review, call recording consent, privacy and bias reviews, and an owner accountable for errors. None of that is in scope.
 
 ## Decisions
