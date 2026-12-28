@@ -19,7 +19,7 @@ export function startLive(x) {
   const fail = (e) => { x.say(e.message); x.log(e.message, "bad"); };
 
   const due = () => stuck.length + waiting.length;
-  function faces() { const n = due(), o = $("n-officer"); $("revs").hidden = false; $("revs").className = n ? "due" : ""; $("revs").innerHTML = `Local Authorities${n ? `<b>${n}</b>` : ""}`; o.classList.toggle("due", n > 0); o.firstChild.textContent = n || ""; $("newp").hidden = !(cur && item && !item.caseId && ["done", "failed", "waiting"].includes(item.status)); }
+  function faces() { const n = due(), o = $("n-officer"); o.classList.toggle("due", n > 0); o.firstChild.textContent = n || ""; $("newp").hidden = !(cur && item && !item.caseId && ["done", "failed", "waiting"].includes(item.status)); }
 
   // ---- The item on the left ----
   const unread = () => { $("item").className = ""; $("item").innerHTML = `<div class="lead"><p>${esc(cur.itemId)}</p><p class="type">This tip can’t be read right now.</p></div>`; };
@@ -73,8 +73,8 @@ export function startLive(x) {
     const more = [...stuck.map((q) => q.itemId), ...waiting.map((r) => r.id)].some((k) => !had.has(k)); if (!$("queue").hidden && !typing()) queue();
     if (loud && more && $("queue").hidden) { x.tone(520, .5, .2, "square"); if (!was) x.voice("Local Authorities, you are needed"); }
   }
-  const openQueue = async () => { queue(); $("queue").hidden = false; $("qux").focus({ preventScroll: true }); await review(); }, shutQueue = () => { $("queue").hidden = true; went.clear(); $("revs").focus({ preventScroll: true }); };
-  $("revs").onclick = openQueue; $("qux").onclick = shutQueue; addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("queue").hidden) { e.preventDefault(); shutQueue(); } });
+  const openQueue = async () => { queue(); $("queue").hidden = false; $("qux").focus({ preventScroll: true }); await review(); }, shutQueue = () => { $("queue").hidden = true; went.clear(); $("n-officer").focus({ preventScroll: true }); };
+  $("qux").onclick = shutQueue; addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("queue").hidden) { e.preventDefault(); shutQueue(); } });
   { const o = $("n-officer"); o.setAttribute("role", "button"); o.dataset.open = "1"; o.addEventListener("click", openQueue); o.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openQueue(); } }); }
   $("qul").addEventListener("input", (e) => { if (e.target.type !== "checkbox") notes.set(e.target.closest("li").dataset.id, e.target.value); });
   $("qul").addEventListener("click", async (e) => {
