@@ -242,7 +242,7 @@ def test_burst_of_3000_over_http(monkeypatch):
     """None is lost, none is handled twice though two workers share the queue, and urgent ones go first."""
     async def go():
         db = Memory()
-        with Server(db, run_worker=False) as s:
+        with Server(db, run_worker=False, tips=()) as s:  # one sender, so without the limit for one
             sent = await asyncio.to_thread(subprocess.run, [sys.executable, str(Path(__file__).with_name("burst.py")), s.url], capture_output=True, text=True, check=True)
         ids, slow = json.loads(sent.stdout).values()
         assert len(set(ids)) == 3000 == len(db.docs["items"])
@@ -404,13 +404,35 @@ def test_drawing_failed():
 
 
 # ---- Settings and sign-in ----
-def test_only_the_wipe_needs_the_passcode():
+def test_one_sender_cannot_flood_it():
+    tip, office = {"channel": "web", "text": "Seen by the river today."}, "https://a.example"
+    with Server(Memory(), passcode=TOKEN, run_worker=False, cors_origins=(office,)) as s, httpx.Client(base_url=s.url) as http:
+        def send(who, method="POST", path="/api/items", **k):
+            return http.request(method, path, headers={"x-forwarded-for": who, "origin": office}, **k)
+        # A made-up address in front doesn't help: Azure adds the real one at the end.
+        got = [send(f"9.9.9.{n}, 1.2.3.4", json=tip) for n in range(7)]
+        assert [r.status_code for r in got] == [202] * 5 + [429] * 2
+        assert got[-1].headers["retry-after"] == "60" and got[-1].headers["access-control-allow-origin"] == office and "tips" in got[-1].json()["detail"]
+        assert send("5.6.7.8", json=tip).status_code == 202  # someone else is not held up
+        assert send("1.2.3.4", "GET", "/api/cases").status_code == 200  # and reading goes on
+        # Guessing the passcode counts, on any route
+        assert [send("1.2.3.4", *(("DELETE", "/api/arrests") if n % 2 else ("POST", "/api/reset"))).status_code for n in range(31)] == [401] * 30 + [429]
+
+
+def test_the_limit_for_an_hour():
+    with Server(Memory(), run_worker=False, tips=((5, 0.0), (3, 3600))) as s, httpx.Client(base_url=s.url) as http:
+        got = [http.post("/api/items", json={"channel": "web", "text": f"Seen by river {n}."}) for n in range(4)]
+        assert [r.status_code for r in got] == [202] * 3 + [429] and got[-1].headers["retry-after"] == "3600"
+
+
+def test_what_needs_the_passcode():
     wipe = {"method": "DELETE", "url": "/api/data", "json": {"confirm": "delete everything"}}
     with Server(Memory(), passcode=TOKEN, run_worker=False) as s, httpx.Client(base_url=s.url) as http:
         i = http.post("/api/items", json={"channel": "web", "text": "Seen by the river today."}).json()["id"]
         assert http.get(f"/api/items/{i}").status_code == http.get("/api/releases").status_code == 200
         for h in ({}, {"authorization": "Bearer"}, {"authorization": "Bearer wrong"}):
-            assert http.request(**wipe, headers=h).status_code == 401
+            for q in (wipe, {"method": "POST", "url": "/api/reset"}, {"method": "DELETE", "url": "/api/arrests"}):
+                assert http.request(**q, headers=h).status_code == 401
         assert http.get(f"/api/items/{i}").status_code == 200  # still there
         assert http.request(**wipe, headers={"authorization": f"Bearer {TOKEN}"}).status_code == 200
 

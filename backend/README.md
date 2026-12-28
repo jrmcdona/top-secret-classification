@@ -110,7 +110,7 @@ Anyone with the link can open that page, as nobody signs in. `backend/dragnet/lo
 curl -X DELETE "$API/api/data" -H "Authorization: Bearer $PASSCODE" -H "Content-Type: application/json" -d '{"confirm":"delete everything"}'
 ```
 
-To start over without deleting, press **Reset** in the control center, or call `POST /api/reset`.
+To start over without deleting, press **Reset** in the control center, or call `POST /api/reset` with the passcode in the same header.
 
 ## What's missing
 
@@ -119,5 +119,5 @@ To start over without deleting, press **Reset** in the control center, or call `
 - Real text messages, and real cameras. Both are simulated on purpose.
 - Foreign police. By the owner's choice, a place abroad is treated like one at home.
 - Files, such as scans. Text and recordings can be sent.
-- A limit on how often one sender may post. There is only the daily limit for the models.
+- A limit per sender that all copies of the API share. Each copy counts for itself, and a script with many addresses gets past it. The daily limits hold for everyone.
 - Agencies share one database. In a real system each would have its own.
