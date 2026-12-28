@@ -1,4 +1,5 @@
 """What is kept, and the rules for changing it. Works the same on Cosmos DB and in memory: see db.py."""
+import contextlib
 import asyncio
 import hashlib
 import json
@@ -305,6 +306,25 @@ async def decide_release(db, release_id: str, approve: bool, by: str) -> str:
     return answer
 
 
+async def close_releases(db, case_id: str, by: str) -> None:
+    """The arrest is made. What went out already needs no review, and what still waited for a yes is not sent."""
+    mine = [r for r in await db.find("waiting", 500) if r["caseId"] == case_id]
+    for r in mine:
+        with contextlib.suppress(Conflict):  # just decided by a person
+            await db.write("releases", r["itemId"], replace=[{**r, "status": "sent" if r["human"] == "after" else "closed", "closedBy": by}])
+    for item_id in {r["itemId"] for r in mine}:
+        await _all_decided(db, item_id)
+
+
+async def _all_decided(db, item_id: str) -> None:
+    if not await db.find("waiting", 1, partition=item_id):
+        def done(d):
+            if d["status"] != "waiting":
+                return False
+            d["status"] = "done"
+        await change_item(db, item_id, done)
+
+
 async def _announce(db, r: dict) -> None:
     ok, name = r["status"] == "approved", AGENCIES[r["to"]]["name"]
     if r["human"] == "after":
@@ -314,12 +334,7 @@ async def _announce(db, r: dict) -> None:
     else:
         hop = ("exchange", r["to"], "deny", f"{name}: refused by the release officer")
     await add_hops(db, r["itemId"], r["caseId"], f"decide:{r['to']}", [hop])
-    if not await db.find("waiting", 1, partition=r["itemId"]):
-        def done(d):
-            if d["status"] != "waiting":
-                return False
-            d["status"] = "done"
-        await change_item(db, r["itemId"], done)
+    await _all_decided(db, r["itemId"])
 
 
 def sent_says(name: str, verdict: str, masked: bool) -> str:

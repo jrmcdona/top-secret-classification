@@ -167,8 +167,9 @@ With `"human": "before"`, nothing is sent until someone approves. With `"after"`
 | It was sent, or a person approved it | `Local police: already told. Nothing new was sent` | `told` |
 | It still waits for Local Authorities | `Local police: still waiting for Local Authorities. Nothing new was sent` | `waiting` |
 | Local Authorities said no | `Local police: Local Authorities said no earlier. Nothing new was sent` | `refused` |
+| It was never sent, because the arrest came first | `Local police: not sent before the arrest. Nothing new was sent` | `closed` |
 
-The hop is `exchange` → `vault`, `result`. It is not a new share: don't count it, and don't add it to the list of who was told. `before` is only there in these three cases. A refusal by the rules is said again in each round, because the rules looked again.
+The hop is `exchange` → `vault`, `result`. It is not a new share: don't count it, and don't add it to the list of who was told. `before` is only there in these four cases. A refusal by the rules is said again in each round, because the rules looked again.
 
 ## A hop
 
@@ -241,6 +242,8 @@ An item is in the queue **from the first failure**, also while an agent is still
 - `kind`: `stuck` for what an agent could not finish, or `alert` for danger that nobody has looked at yet. An item that is both is `stuck`, with `danger` true. `texting` is `true` while a question to the tipper is waiting for its answer. An `alert` has one choice, **`seen`**, which takes it off the list and stops nothing: the agents go on either way. Any other decision about an item counts as having seen its alert.
 - `why` comes from code. `recommended` and `doubts` come from models: show them as text. `recommended` is `null` when the case agent never answered.
 - **`go_on`** accepts the recommendation, and the liaison goes on with it. The sharing rules and releases still apply. **`again`** lets the agent try once more, and counts toward the day's limit. **`file`** does nothing more with it. Offer only what is in `choices`.
+
+**An arrest clears the queue** of everything about that person that came in before it, whether the rules or a person made it. An alert gets `alertSeen` and a stuck item is filed, both with `by` `the arrest`. Messages to other agencies leave `GET /api/releases` too: what was already sent needs no review any more, and what still waited for a yes is **not sent**. A tip that comes in after the arrest can be in the queue again. No hop is sent, so read both lists again after an arrest.
 
 **Hops**
 

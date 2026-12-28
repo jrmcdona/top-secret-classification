@@ -5,14 +5,14 @@
 3. Still stuck, or too unsure: it stays in the queue until a person decides.
 
 If the tipper may be texted, the Contact agent asks a question meanwhile. An answer starts the tip again, and takes it off the queue. See texting.py.
-An alert about danger is in the queue too, until a person says that they have seen it.
+An alert about danger is in the queue too, until a person says that they have seen it, or the person it is about is arrested.
 Whatever needs a person is there from the first moment, also while an agent is still trying. So nothing waits unseen.
 No model is retrained. What people decided is shown to the agents as examples, and code still decides what a model may only suggest.
 """
 import time
 
 from . import texting
-from .store import _since, add_hops, change_item, now_iso, tick, within_budget
+from .store import _since, add_hops, close_releases, change_item, now_iso, tick, within_budget
 
 DELAYS = (20, 60, 180)  # seconds before each new try
 LESSONS = 6  # the latest decisions that an agent gets to see
@@ -131,6 +131,25 @@ async def decide(db, item_id: str, decision: str, why: str | None, by: str, limi
             "facts": [f["what"] for f in facts], "recommended": {k: found[k] for k in ("recommendation", "action", "confidence")},
             "doubts": (before["steps"].get("skeptic") or {}).get("objections", []), "decided": "went ahead" if decision == "go_on" else "did nothing with it", "why": why}])
     return "ok"
+
+
+async def settle(db, case_id: str) -> None:
+    """After an arrest, nobody has to decide about that person's tips any more. What comes in later can need a person again."""
+    since, by = (await _since(db))["tick"], "the arrest"
+
+    def change(d: dict):
+        if d["caseId"] != case_id or not choices(d):
+            return False
+        if _danger(d):
+            d["alertSeen"] = {"at": now_iso(), "by": by}
+        if _stuck(d) and not d["claimedBy"]:  # an agent that is working on it finishes first, like the one that led to the arrest
+            if d.get("followUp"):
+                d["texting"] = "closed"
+            d.update(claimedBy=None, claimUntil=0, tries=0, fixes=0, next=None, status="done", review={**d["review"], "state": "closed", "by": by})
+    for d in {d["id"]: d for name in ("reviews", "alerts") for d in await db.find(name, 500, since=since)}.values():
+        if d["caseId"] == case_id:
+            await change_item(db, d["id"], change)
+    await close_releases(db, case_id, by)
 
 
 async def lessons(db) -> list[dict]:

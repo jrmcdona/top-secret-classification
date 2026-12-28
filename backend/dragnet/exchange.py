@@ -5,7 +5,7 @@ from .rules.policy import AGENCIES, compose, decide
 from .rules.sentinel import Sentinel
 from .store import add_hops, add_release, change_item, sent_says
 
-AGAIN = {"told": "already told", "waiting": "still waiting for Local Authorities", "refused": "Local Authorities said no earlier"}
+AGAIN = {"told": "already told", "waiting": "still waiting for Local Authorities", "refused": "Local Authorities said no earlier", "closed": "not sent before the arrest"}
 
 
 async def share(db, item_id: str, case_id: str | None, packet: dict, to: str, turn: str = "") -> dict:
@@ -20,7 +20,7 @@ async def share(db, item_id: str, case_id: str | None, packet: dict, to: str, tu
     if old and old.get("turn", "") != turn:  # put to them in an earlier round. Whatever the rules say now, nothing goes out again
         # Its own message first, in case whoever shared it died before saying so. If it is there already, this does nothing.
         await add_hops(db, item_id, case_id, f"share:{to}{old.get('turn', '')}", [_says(name, to, old)])
-        before = {"waiting": "waiting", "refused": "refused"}.get(old["status"], "told") if old["human"] == "before" else "told"
+        before = {"waiting": "waiting", "refused": "refused", "closed": "closed"}.get(old["status"], "told") if old["human"] == "before" else "told"
         await add_hops(db, item_id, case_id, about, [("exchange", "vault", "result", f"{name}: {AGAIN[before]}. Nothing new was sent")])
         return {**d, **{k: old[k] for k in ("verdict", "rule", "human", "masked")}, "before": before}
     m = compose(packet, d)
