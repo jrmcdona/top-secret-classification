@@ -3,7 +3,10 @@
 All of it is in one partition, with one roster. Every change replaces the roster and adds its record in the same write, so a number
 is never given twice, and two officers can't both make the same arrest. Records are only ever added.
 """
-from .db import Conflict
+import contextlib
+
+from . import review
+from .db import Conflict, Unavailable
 from .store import PEOPLE as HERE, SEED, _pause, active, add_hops, cases, known_case, now_iso
 
 TWENTY = len(SEED)  # new people are numbered from here
@@ -74,9 +77,12 @@ async def arrest(db, code: str, by: str) -> dict | str:
         r = {"id": f"arrest_{roster['records']}", "type": "arrest", "caseId": code, "at": now_iso(), "by": by}
         try:
             await _save(db, roster, there, r)
-            return {k: r[k] for k in ("id", "caseId", "at", "by")}
         except Conflict:
             await _pause(attempt)
+            continue
+        with contextlib.suppress(Conflict, Unavailable):  # the arrest is made, whatever happens to the queue
+            await review.settle(db, code)
+        return {k: r[k] for k in ("id", "caseId", "at", "by")}
     raise Conflict("people")
 
 

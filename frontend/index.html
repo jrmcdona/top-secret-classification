@@ -172,7 +172,10 @@ const voices=()=>{const own=(synth?.getVoices()??[]).filter((v)=>/^en/i.test(v.l
   $("vo").innerHTML=list.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join("");const low=own.find((v)=>LOW.test(v.name))??own[0];$("vo").value=list.some(([k])=>k===chosen)?chosen:tts?"c:rounded":low?"b:"+low.voiceURI:"none"};
 // A browser may have no voices yet when the page opens, and may drop words that come right after a cancel. So those words wait a moment
 let unsaid=null,soon=0;const hush=()=>{unsaid=null;clearTimeout(soon);if(synth?.speaking||synth?.pending)synth.cancel();tts?.stop()};
-const speak=(t)=>{const v=$("vo").value,cut=synth?.speaking||synth?.pending;hush();if(v==="none"&&chosen!=="none"&&!synth?.getVoices().length){unsaid={t,at:Date.now()};return}if(v.startsWith("c:")&&tts)tts.speak(t,{voice:v.slice(2),rate:.92,language:"en"}).catch(()=>{});else if(v.startsWith("b:")&&synth){const u=new SpeechSynthesisUtterance(t);u.voice=synth.getVoices().find((q)=>q.voiceURI===v.slice(2))??null;u.lang=u.voice?.lang??"en-US";u.rate=.92;u.pitch=.6;soon=setTimeout(()=>{synth.resume();synth.speak(u)},cut?120:0)}};
+// With more than one tab or window open, only the one in use speaks
+const ME=`${Date.now()}${Math.random()}`,FRONT="dragnet-front",take=()=>{if(!document.hidden)try{localStorage.setItem(FRONT,ME)}catch{}},mine=()=>{if(document.hidden)return false;try{return(localStorage.getItem(FRONT)??ME)===ME}catch{return true}},leave=()=>{hush();try{if(localStorage.getItem(FRONT)===ME)localStorage.removeItem(FRONT)}catch{}};
+take();addEventListener("focus",take);addEventListener("pointerdown",take,true);addEventListener("pagehide",leave);addEventListener("pageshow",take);document.addEventListener("visibilitychange",()=>document.hidden?leave():take());addEventListener("storage",(e)=>{if(e.key===FRONT&&e.newValue&&e.newValue!==ME)hush()});
+const speak=(t)=>{if(!mine())return;const v=$("vo").value,cut=synth?.speaking||synth?.pending;hush();if(v==="none"&&chosen!=="none"&&!synth?.getVoices().length){unsaid={t,at:Date.now()};return}if(v.startsWith("c:")&&tts)tts.speak(t,{voice:v.slice(2),rate:.92,language:"en"}).catch(()=>{});else if(v.startsWith("b:")&&synth){const u=new SpeechSynthesisUtterance(t);u.voice=synth.getVoices().find((q)=>q.voiceURI===v.slice(2))??null;u.lang=u.voice?.lang??"en-US";u.rate=.92;u.pitch=.6;soon=setTimeout(()=>{synth.resume();synth.speak(u)},cut?120:0)}};
 window.claude?.use?.("tts").then((t)=>{tts=t;voices()}).catch(()=>{});synth?.addEventListener?.("voiceschanged",()=>{voices();const w=unsaid;if(w&&$("vo").value!=="none"){unsaid=null;if(Date.now()-w.at<8000)speak(w.t)}});
 const voice=(t)=>{if(ac?.state==="running"&&speed()>=.9)speak(t)};
 
@@ -317,7 +320,7 @@ $("bn").onclick=async()=>{const was=paused;if(run&&!paused&&$("play").textConten
   if(net&&!await net.arrest(p))return;await film(p);if(!was&&run&&$("play").textContent==="Continue")$("play").onclick()};
 /** Plays the arrest, where it happened */
 async function film(p,city){
-  const r=await broadcast(city?{...p,city}:p,{custody:net?.custody,speak:(t)=>ac?.state==="running"&&speak(t),hush,tone,now:hhmm});net?.custody.add(p.id);stamp(onCase);log(`${p.n} is in custody. ${r.left} still at large`,"bad");say(`${p.n} is in custody`)}
+  const r=await broadcast(city?{...p,city}:p,{custody:net?.custody,speak:(t)=>ac?.state==="running"&&speak(t),hush,tone,now:hhmm});net?.custody.add(p.id);stamp(onCase);net?.review();log(`${p.n} is in custody. ${r.left} still at large`,"bad");say(`${p.n} is in custody`)}
 $("morning").onclick=()=>$("brief").hidden?brief():$("brief").hidden=true;
 $("play").onclick=()=>{if($("play").textContent==="Run again")return start();paused=!paused;$("play").textContent=paused?"Continue":"Pause";if(paused){hush();tape?.pause()}else tape?.play().catch(()=>{})};
 $("skip").onclick=()=>{skip=true;if(paused)$("play").onclick()};$("n").onchange=()=>{if(run)start()};total();zones();voices();$("vo").onchange=()=>{chosen=$("vo").value;try{localStorage.setItem("dragnet-voice",chosen)}catch{}speak("Top Secret. A cable from overseas.")};
