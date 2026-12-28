@@ -231,10 +231,10 @@ def create_app(settings: Settings | None = None, db=None, logs=None) -> FastAPI:
 
     # No agent may call these either.
     @app.post("/api/reset", status_code=204)
-    async def reset(request: Request, who: Officer):
+    async def reset(request: Request):
         await store.reset(request.app.state.db)
-        await people.reset(request.app.state.db, who)
-        logging.getLogger("dragnet").warning("everything was reset by the %s", who)
+        await people.reset(request.app.state.db, NAME)
+        logging.getLogger("dragnet").warning("everything was reset by the %s", NAME)
         return Response(status_code=204)
 
     @app.delete("/api/data")

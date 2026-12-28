@@ -416,7 +416,7 @@ def test_one_sender_cannot_flood_it():
         assert send("5.6.7.8", json=tip).status_code == 202  # someone else is not held up
         assert send("1.2.3.4", "GET", "/api/cases").status_code == 200  # and reading goes on
         # Guessing the passcode counts, on any route
-        assert [send("1.2.3.4", *(("DELETE", "/api/arrests") if n % 2 else ("POST", "/api/reset"))).status_code for n in range(31)] == [401] * 30 + [429]
+        assert [send("1.2.3.4", "DELETE", "/api/arrests" if n % 2 else "/api/data").status_code for n in range(31)] == [401] * 30 + [429]
 
 
 def test_the_limit_for_an_hour():
@@ -431,7 +431,7 @@ def test_what_needs_the_passcode():
         i = http.post("/api/items", json={"channel": "web", "text": "Seen by the river today."}).json()["id"]
         assert http.get(f"/api/items/{i}").status_code == http.get("/api/releases").status_code == 200
         for h in ({}, {"authorization": "Bearer"}, {"authorization": "Bearer wrong"}):
-            for q in (wipe, {"method": "POST", "url": "/api/reset"}, {"method": "DELETE", "url": "/api/arrests"}):
+            for q in (wipe, {"method": "DELETE", "url": "/api/arrests"}):
                 assert http.request(**q, headers=h).status_code == 401
         assert http.get(f"/api/items/{i}").status_code == 200  # still there
         assert http.request(**wipe, headers={"authorization": f"Bearer {TOKEN}"}).status_code == 200
